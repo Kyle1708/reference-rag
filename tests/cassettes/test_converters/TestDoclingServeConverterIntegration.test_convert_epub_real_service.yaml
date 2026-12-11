@@ -1,0 +1,216 @@
+interactions:
+- request:
+    body: !!binary |
+      LS1jY2EzNGUwN2EwMzNmNzMxMWIxM2YxNzI1MTJiZGUyZg0KQ29udGVudC1EaXNwb3NpdGlvbjog
+      Zm9ybS1kYXRhOyBuYW1lPSJ0b19mb3JtYXRzIg0KDQpqc29uDQotLWNjYTM0ZTA3YTAzM2Y3MzEx
+      YjEzZjE3MjUxMmJkZTJmDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InRh
+      cmdldF90eXBlIg0KDQp6aXANCi0tY2NhMzRlMDdhMDMzZjczMTFiMTNmMTcyNTEyYmRlMmYNCkNv
+      bnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iZG9fb2NyIg0KDQp0cnVlDQotLWNj
+      YTM0ZTA3YTAzM2Y3MzExYjEzZjE3MjUxMmJkZTJmDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3Jt
+      LWRhdGE7IG5hbWU9ImZvcmNlX29jciINCg0KZmFsc2UNCi0tY2NhMzRlMDdhMDMzZjczMTFiMTNm
+      MTcyNTEyYmRlMmYNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0ib2NyX2Vu
+      Z2luZSINCg0KYXV0bw0KLS1jY2EzNGUwN2EwMzNmNzMxMWIxM2YxNzI1MTJiZGUyZg0KQ29udGVu
+      dC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJkb190YWJsZV9zdHJ1Y3R1cmUiDQoNCnRy
+      dWUNCi0tY2NhMzRlMDdhMDMzZjczMTFiMTNmMTcyNTEyYmRlMmYNCkNvbnRlbnQtRGlzcG9zaXRp
+      b246IGZvcm0tZGF0YTsgbmFtZT0icGRmX2JhY2tlbmQiDQoNCmRvY2xpbmdfcGFyc2UNCi0tY2Nh
+      MzRlMDdhMDMzZjczMTFiMTNmMTcyNTEyYmRlMmYNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0t
+      ZGF0YTsgbmFtZT0idGFibGVfbW9kZSINCg0KYWNjdXJhdGUNCi0tY2NhMzRlMDdhMDMzZjczMTFi
+      MTNmMTcyNTEyYmRlMmYNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0idGFi
+      bGVfY2VsbF9tYXRjaGluZyINCg0KdHJ1ZQ0KLS1jY2EzNGUwN2EwMzNmNzMxMWIxM2YxNzI1MTJi
+      ZGUyZg0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJpbWFnZXNfc2NhbGUi
+      DQoNCjIuMA0KLS1jY2EzNGUwN2EwMzNmNzMxMWIxM2YxNzI1MTJiZGUyZg0KQ29udGVudC1EaXNw
+      b3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJpbWFnZV9leHBvcnRfbW9kZSINCg0KcmVmZXJlbmNl
+      ZA0KLS1jY2EzNGUwN2EwMzNmNzMxMWIxM2YxNzI1MTJiZGUyZg0KQ29udGVudC1EaXNwb3NpdGlv
+      bjogZm9ybS1kYXRhOyBuYW1lPSJpbmNsdWRlX2ltYWdlcyINCg0KdHJ1ZQ0KLS1jY2EzNGUwN2Ew
+      MzNmNzMxMWIxM2YxNzI1MTJiZGUyZg0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBu
+      YW1lPSJpbmNsdWRlX3BhZ2VfaW1hZ2VzIg0KDQpmYWxzZQ0KLS1jY2EzNGUwN2EwMzNmNzMxMWIx
+      M2YxNzI1MTJiZGUyZg0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJkb19w
+      aWN0dXJlX2Rlc2NyaXB0aW9uIg0KDQpmYWxzZQ0KLS1jY2EzNGUwN2EwMzNmNzMxMWIxM2YxNzI1
+      MTJiZGUyZg0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJmaWxlcyI7IGZp
+      bGVuYW1lPSJsdW5hci5lcHViIg0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9vY3RldC1zdHJl
+      YW0NCg0KUEsDBBQAAAAAAOlbeF1vYassFAAAABQAAAAIAAAAbWltZXR5cGVhcHBsaWNhdGlvbi9l
+      cHViK3ppcFBLAwQUAAAAAADpW3hdHgvXyd0AAADdAAAAFgAAAE1FVEEtSU5GL2NvbnRhaW5lci54
+      bWw8P3htbCB2ZXJzaW9uPSIxLjAiPz48Y29udGFpbmVyIHZlcnNpb249IjEuMCIgeG1sbnM9InVy
+      bjpvYXNpczpuYW1lczp0YzpvcGVuZG9jdW1lbnQ6eG1sbnM6Y29udGFpbmVyIj48cm9vdGZpbGVz
+      Pjxyb290ZmlsZSBmdWxsLXBhdGg9Ik9FQlBTL2NvbnRlbnQub3BmIiBtZWRpYS10eXBlPSJhcHBs
+      aWNhdGlvbi9vZWJwcy1wYWNrYWdlK3htbCIvPjwvcm9vdGZpbGVzPjwvY29udGFpbmVyPlBLAwQU
+      AAAAAADpW3hdiaCegTUCAAA1AgAAEQAAAE9FQlBTL2NvbnRlbnQub3BmPD94bWwgdmVyc2lvbj0i
+      MS4wIj8+PHBhY2thZ2UgeG1sbnM9Imh0dHA6Ly93d3cuaWRwZi5vcmcvMjAwNy9vcGYiIHZlcnNp
+      b249IjMuMCIgdW5pcXVlLWlkZW50aWZpZXI9ImlkIj48bWV0YWRhdGEgeG1sbnM6ZGM9Imh0dHA6
+      Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIj48ZGM6aWRlbnRpZmllciBpZD0iaWQiPmx1bmFy
+      PC9kYzppZGVudGlmaWVyPjxkYzp0aXRsZT5MdW5hciBHdWlkZTwvZGM6dGl0bGU+PGRjOmxhbmd1
+      YWdlPmVuPC9kYzpsYW5ndWFnZT48L21ldGFkYXRhPjxtYW5pZmVzdD48aXRlbSBpZD0iYzIiIGhy
+      ZWY9InRleHQvYS54aHRtbCIgbWVkaWEtdHlwZT0iYXBwbGljYXRpb24veGh0bWwreG1sIi8+PGl0
+      ZW0gaWQ9ImMxIiBocmVmPSJ0ZXh0L2IueGh0bWwiIG1lZGlhLXR5cGU9ImFwcGxpY2F0aW9uL3ho
+      dG1sK3htbCIvPjxpdGVtIGlkPSJtb29uIiBocmVmPSJpbWFnZXMvbW9vbi5wbmciIG1lZGlhLXR5
+      cGU9ImltYWdlL3BuZyIvPjwvbWFuaWZlc3Q+PHNwaW5lPjxpdGVtcmVmIGlkcmVmPSJjMSIvPjxp
+      dGVtcmVmIGlkcmVmPSJjMiIvPjwvc3BpbmU+PC9wYWNrYWdlPlBLAwQUAAAAAADpW3hdxMqvNCUB
+      AAAlAQAAEgAAAE9FQlBTL3RleHQvYS54aHRtbDw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9
+      InV0Zi04Ij8+PGh0bWwgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGh0bWwiPjxoZWFk
+      Pjx0aXRsZT5DaGFwdGVyIFR3bzwvdGl0bGU+PC9oZWFkPjxib2R5PjxoMT5DaGFwdGVyIFR3bzwv
+      aDE+PHA+VGlkZXMgYXJlIGNhdXNlZCBieSBsdW5hciBncmF2aXR5LjwvcD48ZmlndXJlPjxpbWcg
+      c3JjPSIuLi9pbWFnZXMvbW9vbi5wbmciIGFsdD0nbW9vbicvPjxmaWdjYXB0aW9uPlRoZSBNb29u
+      PC9maWdjYXB0aW9uPjwvZmlndXJlPjwvYm9keT48L2h0bWw+UEsDBBQAAAAAAOlbeF3svve9zwAA
+      AM8AAAASAAAAT0VCUFMvdGV4dC9iLnhodG1sPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0i
+      dXRmLTgiPz48aHRtbCB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94aHRtbCI+PGhlYWQ+
+      PHRpdGxlPkNoYXB0ZXIgT25lPC90aXRsZT48L2hlYWQ+PGJvZHk+PGgxPkNoYXB0ZXIgT25lPC9o
+      MT48cD5UaGUgTW9vbiBvcmJpdHMgdGhlIEVhcnRoIGV2ZXJ5IDI3IGRheXMuPC9wPjwvYm9keT48
+      L2h0bWw+UEsDBBQAAAAAAOlbeF2TIEkcRgAAAEYAAAAVAAAAT0VCUFMvaW1hZ2VzL21vb24ucG5n
+      iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9
+      awAAAABJRU5ErkJgglBLAQIUAxQAAAAAAOlbeF1vYassFAAAABQAAAAIAAAAAAAAAAAAAACAAQAA
+      AABtaW1ldHlwZVBLAQIUAxQAAAAAAOlbeF0eC9fJ3QAAAN0AAAAWAAAAAAAAAAAAAACAAToAAABN
+      RVRBLUlORi9jb250YWluZXIueG1sUEsBAhQDFAAAAAAA6Vt4XYmgnoE1AgAANQIAABEAAAAAAAAA
+      AAAAAIABSwEAAE9FQlBTL2NvbnRlbnQub3BmUEsBAhQDFAAAAAAA6Vt4XcTKrzQlAQAAJQEAABIA
+      AAAAAAAAAAAAAIABrwMAAE9FQlBTL3RleHQvYS54aHRtbFBLAQIUAxQAAAAAAOlbeF3svve9zwAA
+      AM8AAAASAAAAAAAAAAAAAACAAQQFAABPRUJQUy90ZXh0L2IueGh0bWxQSwECFAMUAAAAAADpW3hd
+      kyBJHEYAAABGAAAAFQAAAAAAAAAAAAAAgAEDBgAAT0VCUFMvaW1hZ2VzL21vb24ucG5nUEsFBgAA
+      AAAGAAYAfAEAAHwGAAAAAA0KLS1jY2EzNGUwN2EwMzNmNzMxMWIxM2YxNzI1MTJiZGUyZi0tDQo=
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate, zstd
+      connection:
+      - keep-alive
+      content-length:
+      - '3647'
+      content-type:
+      - multipart/form-data; boundary=cca34e07a033f7311b13f172512bde2f
+      host:
+      - localhost:5001
+    method: POST
+    uri: http://localhost:5001/v1/convert/file/async
+  response:
+    headers:
+      content-length:
+      - '167'
+      content-type:
+      - application/json
+      vary:
+      - Origin
+    parsed_body:
+      error_message: null
+      failure: null
+      task_id: f000b312-1e56-4b93-b38b-621158e522c5
+      task_meta: null
+      task_position: 1
+      task_status: pending
+      task_type: convert
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate, zstd
+      connection:
+      - keep-alive
+      host:
+      - localhost:5001
+    method: GET
+    uri: http://localhost:5001/v1/status/poll/f000b312-1e56-4b93-b38b-621158e522c5
+  response:
+    headers:
+      content-length:
+      - '170'
+      content-type:
+      - application/json
+      vary:
+      - Origin
+    parsed_body:
+      error_message: null
+      failure: null
+      task_id: f000b312-1e56-4b93-b38b-621158e522c5
+      task_meta: null
+      task_position: null
+      task_status: started
+      task_type: convert
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate, zstd
+      connection:
+      - keep-alive
+      host:
+      - localhost:5001
+    method: GET
+    uri: http://localhost:5001/v1/status/poll/f000b312-1e56-4b93-b38b-621158e522c5
+  response:
+    headers:
+      content-length:
+      - '170'
+      content-type:
+      - application/json
+      vary:
+      - Origin
+    parsed_body:
+      error_message: null
+      failure: null
+      task_id: f000b312-1e56-4b93-b38b-621158e522c5
+      task_meta: null
+      task_position: null
+      task_status: success
+      task_type: convert
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate, zstd
+      connection:
+      - keep-alive
+      host:
+      - localhost:5001
+    method: GET
+    uri: http://localhost:5001/v1/result/f000b312-1e56-4b93-b38b-621158e522c5
+  response:
+    body:
+      string: !!binary |
+        UEsDBBQAAAAAAOlLeF0AAAAAAAAAAAAAAAAKAAAAYXJ0aWZhY3RzL1BLAwQUAAAACADpS3hdAnRV
+        A7cCAABjCwAACgAAAGx1bmFyLmpzb27FVsuOmzAU3ecrLNpdo4RXQpht22XVzeyqETLmAlYBI2My
+        ZUb599oeSJyEJEwVTbMhvg/7nMOxzesMIashOZQ4qnAJ1gOyvjFS0CqTj7aESlhzVbMF3lBWqbyz
+        cNyF/RYeeoq2wvwtxDjNqCp8lSM5LmkJoqt1Ga7rghIs5ExLqNv4ywutdZesi6mcooty3OSydOUE
+        jr/2XD8MXNd2N77dl6W0gKNVF2oiSyZ3evm05RUVLYcDggaKNOKQqpZPy0NBPyPJaZFwUJB/PQ0x
+        VgnJPSpwB1z1nXUNGCLOmIiGaIFjKFS4rZoaCE0pJAdsMUu6S7B0bgSRjqC+R2c/73sE/BHN0rb6
+        3G5+u9jdF+vnRb4mnH+hmnHW1s1eUkuvvuczADzRYOAz8LBqzJUDH8YZaYyn3MfEMxUZ0cSx9tld
+        /+/pMN0VZUwVBBUFGMg52xqG6veFKvya41oARz8ro1wBOU3ODF5XBXOmCnbJL2Nb4D3UFfgJzB9z
+        QD8YqxDjMRUNEnL8HXORI5DHS4fcACW4axbnskzunKyZ+9Em8wyTzW+11JSos8Z4Vx9qzcdndtma
+        KjlZZu991nT/mzVpAg2SCBHBbQMJijukbxeUcbylohsz5e2eyTr5U3U6d8a9pCLy9aob/h0b+fJG
+        7ZnPertaA+xbN4BB757GmbZF/Xtstp7BNRl7pZs7IZO1IHkSaI6XSeVtXTFxGqYlzuBYTfMTTaeX
+        dZVZh1PKSmoqc4FrhBr6cjyLjD3TRKiPN2dhz814DjTLxVti7BS0Wk715yEXNMVEEtYoIlv/Imez
+        CtabGALfDgLPJeE6djcr7K291Cd26PtJEKa253gxuOCHHnFIGHtxHK4cgv1ks1BszvyBKykO3r+I
+        pxPHChwXhnTWb+iiLS5aiKiA0kikjJensVqiV8PX3Wz3F1BLAwQUAAAACADpS3hdma//SD8AAABG
+        AAAAWwAAAGFydGlmYWN0cy9pbWFnZV8wMDAwMDBfMTg1NzY4YmU3NDA3NzMyYzk2YjI4NWEzNjNm
+        NGMwOTQ0ZDc5ZjAzMTNiZTJlNDkzYzFjOWIzYmI5NTFjYTRkOC5wbmfrDPBz5+WS4mJgYOD19HAJ
+        AtKMIMzBBiTlRY90giVcHEMq5iQn/DgfwM/A3MhYv+SMGSdQgsHT1c9lnVNCEwBQSwECFAMUAAAA
+        AADpS3hdAAAAAAAAAAAAAAAACgAAAAAAAAAAABAA7UEAAAAAYXJ0aWZhY3RzL1BLAQIUAxQAAAAI
+        AOlLeF0CdFUDtwIAAGMLAAAKAAAAAAAAAAAAAACkgSgAAABsdW5hci5qc29uUEsBAhQDFAAAAAgA
+        6Ut4XZmv/0g/AAAARgAAAFsAAAAAAAAAAAAAAKSBBwMAAGFydGlmYWN0cy9pbWFnZV8wMDAwMDBf
+        MTg1NzY4YmU3NDA3NzMyYzk2YjI4NWEzNjNmNGMwOTQ0ZDc5ZjAzMTNiZTJlNDkzYzFjOWIzYmI5
+        NTFjYTRkOC5wbmdQSwUGAAAAAAMAAwD5AAAAvwMAAAAA
+    headers:
+      content-disposition:
+      - attachment; filename="lunar.zip"
+      content-length:
+      - '1230'
+      content-type:
+      - application/zip
+      vary:
+      - Origin
+    status:
+      code: 200
+      message: OK
+version: 1

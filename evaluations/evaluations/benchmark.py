@@ -15,10 +15,10 @@ from evaluations.population import populate_db
 from evaluations.qa import run_live_qa_benchmark, run_qa_benchmark
 from evaluations.results import check_run_name, default_results_path, read_results
 from evaluations.retrieval import run_retrieval_benchmark
-from haiku.rag.config import AppConfig, find_config_file, load_yaml_config
-from haiku.rag.config.models import ModelConfig
-from haiku.rag.logging import configure_cli_logging
-from haiku.rag.telemetry import configure as configure_telemetry
+from reference_rag.config import AppConfig, find_config_file, load_yaml_config
+from reference_rag.config.models import ModelConfig
+from reference_rag.logging import configure_cli_logging
+from reference_rag.telemetry import configure as configure_telemetry
 
 load_dotenv(find_dotenv(usecwd=True))
 
@@ -197,7 +197,7 @@ def _resolve_datasets(dataset: str) -> list[DatasetSpec]:
 def run(
     dataset: str = typer.Argument(..., help="Dataset key to evaluate."),
     config: Path | None = typer.Option(
-        None, "--config", help="Path to haiku.rag YAML config file."
+        None, "--config", help="Path to reference-rag YAML config file."
     ),
     db: Path | None = typer.Option(
         None,
@@ -255,7 +255,7 @@ def run(
         "--results",
         help=(
             "Directory for the per-case result file. Defaults to "
-            "evaluations/results/ in the haiku.rag data directory."
+            "evaluations/results/ in the reference-rag data directory."
         ),
     ),
 ) -> None:

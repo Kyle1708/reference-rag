@@ -1,11 +1,11 @@
 ---
 name: debug-ingestion
-description: Debug haiku.rag ingestion in Logfire. Use when asked to look at Logfire for ingestion, find failed or dead ingestion jobs, investigate retries or circuit-breaker events, trace a document through convert/chunk/embed/store, find which docling-serve instance served a request, spot slow conversions, or tell concurrent ingesters apart. Drives the Logfire MCP against the `haiku-ingester` service.
+description: Debug reference-rag ingestion in Logfire. Use when asked to look at Logfire for ingestion, find failed or dead ingestion jobs, investigate retries or circuit-breaker events, trace a document through convert/chunk/embed/store, find which docling-serve instance served a request, spot slow conversions, or tell concurrent ingesters apart. Drives the Logfire MCP against the `reference-rag-ingester` service.
 ---
 
 # Debug ingestion in Logfire
 
-The ingester ships spans to Logfire under `service_name = 'haiku-ingester'` (or a
+The ingester ships spans to Logfire under `service_name = 'reference-rag-ingester'` (or a
 custom `OTEL_SERVICE_NAME` if set per process). This skill finds failing jobs,
 traces a document through the pipeline, and pinpoints the docling-serve instance
 that served a request. Read-only.
@@ -14,26 +14,26 @@ that served a request. Read-only.
 
 1. Confirm the current schema with `mcp__logfire__query_schema_reference` (spans
    and logs share the `records` table).
-2. Run SQL with `mcp__logfire__query_run` (`query` + `project: "haiku"` +
+2. Run SQL with `mcp__logfire__query_run` (`query` + `project: "reference-rag"` +
    `start_timestamp`/`end_timestamp`, max 14 days). The remote MCP is
-   org-scoped, so `project` is required; the ingester ships to project `haiku`.
+   org-scoped, so `project` is required; the ingester ships to project `reference-rag`.
    The same SQL works pasted into Logfire's Explore UI.
 3. Read span attributes as JSON: `attributes->>'key'`, cast when needed
    (`(attributes->>'attempt')::int`).
 4. Hand back a clickable trace with
-   `mcp__logfire__project_logfire_link(trace_id, project="haiku")`.
+   `mcp__logfire__project_logfire_link(trace_id, project="reference_rag")`.
 5. For recent exceptions tied to a file,
    `mcp__logfire__query_find_exceptions_in_file` accepts
    `client/documents.py`, `ingester/workers/pool.py`, or
    `ingester/pollers/base.py`.
 
 Adjust `service_name` if the operator set `OTEL_SERVICE_NAME` (e.g. per tenant).
-Interactive `haiku-rag` ingests emit the same `document.*` spans under the CLI's
-service name (or `unknown_service` for older runs), not `haiku-ingester`.
+Interactive `reference-rag` ingests emit the same `document.*` spans under the CLI's
+service name (or `unknown_service` for older runs), not `reference-rag-ingester`.
 
 ## Vocabulary
 
-Span tree (all scope `haiku.rag`), each level nests under the one above and
+Span tree (all scope `reference-rag`), each level nests under the one above and
 shares its `trace_id`:
 
 - Poller: `ingester.poller.sweep` | `ingester.poller.dry_run` |
@@ -105,7 +105,7 @@ SELECT attributes->>'source_id' AS source_id,
        is_exception,
        count(*) AS n
 FROM records
-WHERE service_name='haiku-ingester' AND span_name='ingester.job'
+WHERE service_name='reference-rag-ingester' AND span_name='ingester.job'
 GROUP BY 1,2,3
 ORDER BY n DESC;
 ```
@@ -117,7 +117,7 @@ SELECT attributes->>'uri' AS uri,
        (attributes->>'attempt')::int AS attempt,
        exception_type, exception_message, trace_id
 FROM records
-WHERE service_name='haiku-ingester' AND span_name='ingester.job'
+WHERE service_name='reference-rag-ingester' AND span_name='ingester.job'
   AND is_exception=true
 ORDER BY start_timestamp DESC
 LIMIT 50;
@@ -132,7 +132,7 @@ SELECT attributes->>'uri' AS uri,
        attributes->>'op' AS op,
        exception_type, trace_id
 FROM records
-WHERE service_name='haiku-ingester' AND span_name='ingester.job'
+WHERE service_name='reference-rag-ingester' AND span_name='ingester.job'
   AND (is_exception=true OR (attributes->>'attempt')::int > 1)
 ORDER BY start_timestamp DESC
 LIMIT 50;
@@ -157,7 +157,7 @@ SELECT start_timestamp,
        attributes->>'source_id' AS source_id,
        (attributes->>'cooldown_s')::float AS cooldown_s
 FROM records
-WHERE service_name='haiku-ingester'
+WHERE service_name='reference-rag-ingester'
   AND span_name='ingester.worker breaker opened'
 ORDER BY start_timestamp DESC
 LIMIT 50;
@@ -171,7 +171,7 @@ SELECT attributes->>'url' AS instance,
        is_exception,
        count(*) AS n
 FROM records
-WHERE service_name='haiku-ingester' AND span_name='docling_serve.request'
+WHERE service_name='reference-rag-ingester' AND span_name='docling_serve.request'
 GROUP BY 1,2,3
 ORDER BY n DESC;
 ```
@@ -183,7 +183,7 @@ SELECT span_name,
        attributes->>'uri' AS uri,
        duration, trace_id
 FROM records
-WHERE service_name='haiku-ingester'
+WHERE service_name='reference-rag-ingester'
   AND span_name IN ('document.convert','docling_serve.request','document.embed',
                     'document.chunk','document.items','document.store')
 ORDER BY duration DESC
@@ -200,7 +200,7 @@ SELECT span_name, count(*) AS n,
        avg(duration) AS avg_s,
        sum(duration) AS total_s
 FROM records
-WHERE service_name='haiku-ingester'
+WHERE service_name='reference-rag-ingester'
   AND span_name IN ('document.fetch','document.convert','document.chunk',
                     'document.embed','document.items','document.store')
 GROUP BY 1
@@ -216,7 +216,7 @@ SELECT attributes->>'uri' AS uri,
        duration AS store_s,
        trace_id
 FROM records
-WHERE service_name='haiku-ingester' AND span_name='document.store'
+WHERE service_name='reference-rag-ingester' AND span_name='document.store'
 ORDER BY lock_wait_ms DESC
 LIMIT 20;
 ```
@@ -232,7 +232,7 @@ SELECT ceil(((attributes->>'chunks_embedded')::int
        duration,
        attributes->>'uri' AS uri
 FROM records
-WHERE service_name='haiku-ingester' AND span_name='document.embed'
+WHERE service_name='reference-rag-ingester' AND span_name='document.embed'
   AND (attributes->>'chunks_embedded')::int > 0
 ORDER BY duration DESC
 LIMIT 20;
@@ -247,7 +247,7 @@ SELECT attributes->>'source_id' AS source_id,
        sum((attributes->>'unchanged')::int) AS unchanged,
        max(attributes->>'skip_reason') AS last_skip_reason
 FROM records
-WHERE service_name='haiku-ingester' AND span_name='ingester.poller.sweep'
+WHERE service_name='reference-rag-ingester' AND span_name='ingester.poller.sweep'
 GROUP BY 1;
 ```
 
@@ -281,6 +281,6 @@ Span names or attributes may have changed. Probe:
 
 ```sql
 SELECT DISTINCT span_name
-FROM records WHERE service_name='haiku-ingester'
+FROM records WHERE service_name='reference-rag-ingester'
 ORDER BY 1;
 ```

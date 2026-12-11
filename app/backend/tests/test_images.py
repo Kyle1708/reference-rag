@@ -4,7 +4,7 @@ import json
 import pytest
 from starlette.exceptions import HTTPException
 
-from haiku_rag_app.images import checked_image
+from reference_rag_app.images import checked_image
 from tests.support import image_bytes, png
 
 
@@ -108,7 +108,7 @@ def _broken_load(self):
         (png(2049, 1), None, None, "2048"),
         (_halved(image_bytes("PNG", 64, 64)), None, None, "not an image"),
         (png()[: len(png()) // 2 // 4 * 4], None, None, "not an image"),
-        (png(), None, ("haiku_rag_app.images.MAX_IMAGE_BYTES", 10), "exceeds 10 bytes"),
+        (png(), None, ("reference_rag_app.images.MAX_IMAGE_BYTES", 10), "exceeds 10 bytes"),
         (png(), None, ("PIL.Image.MAX_IMAGE_PIXELS", 10), "not an image"),
         (
             png(),

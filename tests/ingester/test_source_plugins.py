@@ -3,19 +3,19 @@ from datetime import UTC, datetime
 
 import pytest
 
-from haiku.rag.config import PluginSourceConfig
-from haiku.rag.ingester.pollers.factory import build_source
-from haiku.rag.ingester.pollers.periodic import PeriodicPoller
-from haiku.rag.ingester.queue.models import JobOp
-from haiku.rag.sources import plugins as plugins_module
-from haiku.rag.sources import resolve_configured_source
-from haiku.rag.sources.base import (
+from reference_rag.config import PluginSourceConfig
+from reference_rag.ingester.pollers.factory import build_source
+from reference_rag.ingester.pollers.periodic import PeriodicPoller
+from reference_rag.ingester.queue.models import JobOp
+from reference_rag.sources import plugins as plugins_module
+from reference_rag.sources import resolve_configured_source
+from reference_rag.sources.base import (
     FetchResult,
     Source,
     SourceEvent,
     SourceEventKind,
 )
-from haiku.rag.sources.plugins import (
+from reference_rag.sources.plugins import (
     ENTRY_POINT_GROUP,
     load_source_factories,
 )

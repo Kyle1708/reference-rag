@@ -12,18 +12,18 @@ import lancedb
 import pytest
 from rich.console import Console
 
-from haiku.rag.app import HaikuRAGApp
-from haiku.rag.client import RebuildMode
-from haiku.rag.client.scope import DatabaseScope
-from haiku.rag.config.models import (
+from reference_rag.app import ReferenceRAGApp
+from reference_rag.client import RebuildMode
+from reference_rag.client.scope import DatabaseScope
+from reference_rag.config.models import (
     AppConfig,
     LanceDBConfig,
     PromptsConfig,
     StorageConfig,
 )
-from haiku.rag.store.engine import Store
-from haiku.rag.store.models.chunk import Chunk, SearchResult
-from haiku.rag.store.models.document import Document
+from reference_rag.store.engine import Store
+from reference_rag.store.models.chunk import Chunk, SearchResult
+from reference_rag.store.models.document import Document
 from tests.conftest import DOCUMENTED_SECRETS, documented_secret_shapes, for_path
 from tests.store.minimal_database import openai_settings
 
@@ -35,7 +35,7 @@ def client():
 
 @pytest.fixture
 def app(tmp_path, client, monkeypatch):
-    class StubHaikuRAG:
+    class StubReferenceRAG:
         @classmethod
         def _covering(cls, *args, **kwargs):
             return cls()
@@ -46,10 +46,10 @@ def app(tmp_path, client, monkeypatch):
         async def __aexit__(self, *exc):
             return False
 
-    monkeypatch.setattr("haiku.rag.app.HaikuRAG", StubHaikuRAG)
+    monkeypatch.setattr("reference_rag.app.ReferenceRAG", StubReferenceRAG)
     db = tmp_path / "db.lancedb"
     db.mkdir()
-    application = HaikuRAGApp(scope=for_path(db), config=AppConfig())
+    application = ReferenceRAGApp(scope=for_path(db), config=AppConfig())
     application.console = Console(record=True, width=200)
     return application
 
@@ -245,12 +245,12 @@ async def test_a_result_names_its_database_only_across_several(tmp_path):
     )
     hit = SearchResult(content="hit", score=0.9, chunk_id="c1", source="alpha")
 
-    covering = HaikuRAGApp(scope=DatabaseScope.resolve(config), config=config)
+    covering = ReferenceRAGApp(scope=DatabaseScope.resolve(config), config=config)
     covering.console = Console(record=True, width=200)
     covering._rich_print_search_result(hit)
     assert "database: alpha" in covering.console.export_text()
 
-    narrowed = HaikuRAGApp(
+    narrowed = ReferenceRAGApp(
         scope=DatabaseScope.resolve(config, database_name="alpha"), config=config
     )
     narrowed.console = Console(record=True, width=200)
@@ -280,7 +280,7 @@ async def test_a_result_renders_names_that_look_like_markup(tmp_path):
         headings=["Chapter [/dim]"],
     )
 
-    app = HaikuRAGApp(scope=DatabaseScope.resolve(config), config=config)
+    app = ReferenceRAGApp(scope=DatabaseScope.resolve(config), config=config)
     app.console = Console(record=True, width=200)
     app._rich_print_search_result(hit)
 
@@ -324,7 +324,7 @@ async def test_ask_prints_question_answer_and_citations(app, client, monkeypatch
     async def no_citations(citations, client=None, full=False):
         return ["citation block"]
 
-    monkeypatch.setattr("haiku.rag.app.format_citations_rich", no_citations)
+    monkeypatch.setattr("reference_rag.app.format_citations_rich", no_citations)
 
     await app.ask("why?", filter="uri LIKE 'x%'")
 
@@ -343,7 +343,7 @@ async def test_ask_attaches_image_bytes(app, client, monkeypatch, tmp_path):
     async def no_citations(citations, client=None, full=False):
         return []
 
-    monkeypatch.setattr("haiku.rag.app.format_citations_rich", no_citations)
+    monkeypatch.setattr("reference_rag.app.format_citations_rich", no_citations)
 
     await app.ask("why?", images=[image])
 
@@ -360,7 +360,7 @@ async def test_full_citations_reaches_the_formatter(app, client, monkeypatch):
         seen.append(full)
         return []
 
-    monkeypatch.setattr("haiku.rag.app.format_citations_rich", record)
+    monkeypatch.setattr("reference_rag.app.format_citations_rich", record)
 
     await app.ask("why?", full_citations=True)
     await app.ask("why?")
@@ -511,13 +511,13 @@ async def test_create_index_reports_a_build_that_found_too_few_chunks(app, clien
 
 def test_show_settings_hides_credentials_in_urls_and_headers():
     config = documented_secret_shapes()
-    app = HaikuRAGApp(scope=DatabaseScope.resolve(config), config=config)
+    app = ReferenceRAGApp(scope=DatabaseScope.resolve(config), config=config)
     app.console = Console(record=True, width=200)
 
     app.show_settings()
 
     printed = app.console.export_text()
-    assert "haiku.rag configuration" in printed
+    assert "reference-rag configuration" in printed
     assert "dav.example/remote/" in printed
     for secret in DOCUMENTED_SECRETS:
         assert secret not in printed
@@ -525,14 +525,14 @@ def test_show_settings_hides_credentials_in_urls_and_headers():
 
 def test_show_settings_renders_the_shape_a_config_file_has(tmp_path):
     """Nesting is indented and a path is its string: what is read here is what
-    `haiku.rag.yaml` holds."""
+    `reference-rag.yaml` holds."""
     import yaml
 
     config = AppConfig(
         lancedb=LanceDBConfig(databases={"alpha": "/tmp/a.lancedb"}),
         storage=StorageConfig(data_dir=tmp_path),
     )
-    app = HaikuRAGApp(scope=DatabaseScope.resolve(config), config=config)
+    app = ReferenceRAGApp(scope=DatabaseScope.resolve(config), config=config)
     app.console = Console(record=True, width=200)
 
     app.show_settings()
@@ -543,7 +543,7 @@ def test_show_settings_renders_the_shape_a_config_file_has(tmp_path):
     # apart.
     assert "{'" not in printed
     assert "\n    alpha: /tmp/a.lancedb" in printed
-    body = printed.split("haiku.rag configuration", 1)[1]
+    body = printed.split("reference-rag configuration", 1)[1]
     parsed = yaml.safe_load(body)
     assert parsed["lancedb"]["databases"] == {"alpha": "/tmp/a.lancedb"}
     assert parsed["storage"]["data_dir"] == str(tmp_path)
@@ -554,17 +554,17 @@ def test_show_settings_survives_a_narrow_console_and_bracketed_values(tmp_path):
     parseable line, however narrow the console."""
     import yaml
 
-    long_dir = tmp_path / "Application Support" / "haiku.rag" / "collections" / "one"
+    long_dir = tmp_path / "Application Support" / "reference-rag" / "collections" / "one"
     config = AppConfig(
         storage=StorageConfig(data_dir=long_dir),
         prompts=PromptsConfig(domain_preamble="[INST] keep this [/INST]"),
     )
-    app = HaikuRAGApp(scope=for_path(long_dir / "db", config), config=config)
+    app = ReferenceRAGApp(scope=for_path(long_dir / "db", config), config=config)
     app.console = Console(record=True, width=60)
 
     app.show_settings()
 
-    body = app.console.export_text().split("haiku.rag configuration", 1)[1]
+    body = app.console.export_text().split("reference-rag configuration", 1)[1]
     parsed = yaml.safe_load(body)
     assert parsed["prompts"]["domain_preamble"] == "[INST] keep this [/INST]"
     assert parsed["storage"]["data_dir"] == str(long_dir)
@@ -572,7 +572,7 @@ def test_show_settings_survives_a_narrow_console_and_bracketed_values(tmp_path):
 
 def test_remote_uri_is_the_display_path(tmp_path):
     config = AppConfig(lancedb=LanceDBConfig(databases={"path": "s3://bucket/path"}))
-    app = HaikuRAGApp(scope=for_path(None, config), config=config)
+    app = ReferenceRAGApp(scope=for_path(None, config), config=config)
 
     assert app.display_path == "s3://bucket/path"
     assert app._is_local is False
@@ -596,7 +596,7 @@ def store_stub(monkeypatch):
         async def __aexit__(self, *exc):
             return False
 
-    monkeypatch.setattr("haiku.rag.store.engine.Store", StubStore)
+    monkeypatch.setattr("reference_rag.store.engine.Store", StubStore)
     return store
 
 
@@ -608,7 +608,7 @@ async def test_init_reports_an_existing_database(app):
 
 @pytest.mark.parametrize("command", ["info", "history"])
 async def test_a_command_reports_a_missing_path(tmp_path, command):
-    application = HaikuRAGApp(scope=for_path(tmp_path / "gone"), config=AppConfig())
+    application = ReferenceRAGApp(scope=for_path(tmp_path / "gone"), config=AppConfig())
     application.console = Console(record=True, width=200)
 
     await getattr(application, command)()
@@ -641,7 +641,7 @@ async def test_list_tags_reports_none(app, monkeypatch):
 
 
 async def test_list_tags_flags_a_partial_tag(app, monkeypatch):
-    from haiku.rag.store.engine import TagInfo
+    from reference_rag.store.engine import TagInfo
 
     store = AsyncMock()
     store.list_tags.return_value = {
@@ -682,7 +682,7 @@ async def test_create_and_delete_tag_confirm(app, monkeypatch):
     ],
 )
 async def test_tag_operations_require_the_database(tmp_path, method, args):
-    application = HaikuRAGApp(scope=for_path(tmp_path / "gone"), config=AppConfig())
+    application = ReferenceRAGApp(scope=for_path(tmp_path / "gone"), config=AppConfig())
 
     with pytest.raises(ValueError, match="does not exist"):
         await getattr(application, method)(*args)
@@ -725,7 +725,7 @@ def test_search_result_rendering_includes_provenance(app):
 
 async def test_run_mcp_http(app, client, monkeypatch):
     server = AsyncMock()
-    monkeypatch.setattr("haiku.rag.app._mcp_server_covering", lambda *a, **kw: server)
+    monkeypatch.setattr("reference_rag.app._mcp_server_covering", lambda *a, **kw: server)
 
     await app.run_mcp(host="0.0.0.0", port=9001)
 
@@ -737,7 +737,7 @@ async def test_run_mcp_http(app, client, monkeypatch):
 async def test_run_mcp_survives_interruption(app, client, monkeypatch):
     server = AsyncMock()
     server.run_stdio_async.side_effect = KeyboardInterrupt
-    monkeypatch.setattr("haiku.rag.app._mcp_server_covering", lambda *a, **kw: server)
+    monkeypatch.setattr("reference_rag.app._mcp_server_covering", lambda *a, **kw: server)
 
     await app.run_mcp(transport="stdio")
 
@@ -754,7 +754,7 @@ def _as_cm(store):
 
 
 async def test_doctor_renders_the_report(app, monkeypatch):
-    from haiku.rag.doctor import CheckResult, DoctorReport, Severity
+    from reference_rag.doctor import CheckResult, DoctorReport, Severity
 
     doctor_report = DoctorReport(
         results=[
@@ -764,7 +764,7 @@ async def test_doctor_renders_the_report(app, monkeypatch):
                 severity=Severity.WARN,
                 message="2 orphaned chunks",
                 details=["chunk #1", "chunk #2"],
-                remediation="run haiku-rag rebuild",
+                remediation="run reference-rag rebuild",
             ),
             CheckResult(
                 name="provider:ollama",
@@ -778,7 +778,7 @@ async def test_doctor_renders_the_report(app, monkeypatch):
         kwargs["on_progress"]("checking tables")
         return doctor_report
 
-    monkeypatch.setattr("haiku.rag.doctor.run_doctor", report)
+    monkeypatch.setattr("reference_rag.doctor.run_doctor", report)
 
     failed = await app.doctor()
 
@@ -787,14 +787,14 @@ async def test_doctor_renders_the_report(app, monkeypatch):
     assert "tables present" in printed
     assert "2 orphaned chunks" in printed
     assert "chunk #1" in printed
-    assert "run haiku-rag rebuild" in printed
+    assert "run reference-rag rebuild" in printed
     # providers are reported under their own rule
     assert "ollama unreachable" in printed
     assert "1 ok" in printed and "1 warning(s)" in printed and "1 failure(s)" in printed
 
 
 async def test_doctor_prints_details_holding_markup_as_text(app, monkeypatch):
-    from haiku.rag.doctor import CheckResult, DoctorReport, Severity
+    from reference_rag.doctor import CheckResult, DoctorReport, Severity
 
     doctor_report = DoctorReport(
         results=[
@@ -811,7 +811,7 @@ async def test_doctor_prints_details_holding_markup_as_text(app, monkeypatch):
     async def report(*args, **kwargs):
         return doctor_report
 
-    monkeypatch.setattr("haiku.rag.doctor.run_doctor", report)
+    monkeypatch.setattr("reference_rag.doctor.run_doctor", report)
 
     await app.doctor()
 
@@ -822,12 +822,12 @@ async def test_doctor_prints_details_holding_markup_as_text(app, monkeypatch):
 
 
 async def test_doctor_reports_the_duplicates_export(app, monkeypatch, tmp_path):
-    from haiku.rag.doctor import DoctorReport
+    from reference_rag.doctor import DoctorReport
 
     async def report(*args, **kwargs):
         return DoctorReport()
 
-    monkeypatch.setattr("haiku.rag.doctor.run_doctor", report)
+    monkeypatch.setattr("reference_rag.doctor.run_doctor", report)
     target = tmp_path / "dupes.yaml"
 
     assert await app.doctor(duplicates_out=target) is False
@@ -835,7 +835,7 @@ async def test_doctor_reports_the_duplicates_export(app, monkeypatch, tmp_path):
 
 
 async def test_download_models_reports_each_stage(app, monkeypatch):
-    from haiku.rag.client.downloads import DownloadProgress
+    from reference_rag.client.downloads import DownloadProgress
 
     events = [
         DownloadProgress(status="start", model="docling"),
@@ -866,7 +866,7 @@ async def test_download_models_reports_each_stage(app, monkeypatch):
         for event in events:
             yield event
 
-    monkeypatch.setattr("haiku.rag.client.downloads.download_models", stream)
+    monkeypatch.setattr("reference_rag.client.downloads.download_models", stream)
 
     await app.download_models()
 
@@ -889,7 +889,7 @@ async def test_document_content_is_truncated_in_lists(app, client):
 
 def _database_info(vector_index, chunk_rows=300):
     """A complete DatabaseInfo: info() indexes every required table by name."""
-    from haiku.rag.store.info import (
+    from reference_rag.store.info import (
         DatabaseInfo,
         EmbeddingsInfo,
         TableInfo,
@@ -920,7 +920,7 @@ def _database_info(vector_index, chunk_rows=300):
         vector_index=VectorIndexInfo(**vector_index),
         # info() indexes these by name when printing the version block.
         packages={
-            "haiku_rag": "0.75.0",
+            "reference_rag": "0.75.0",
             "lancedb": "0.26.0",
             "docling": "2.102.2",
             "pydantic_ai": "2.18.0",
@@ -940,7 +940,7 @@ async def test_info_reports_unindexed_chunks_and_document_meta_versions(
         return info
 
     # info() imports it inside the method, so patch where it is looked up.
-    monkeypatch.setattr("haiku.rag.store.info.gather_database_info", stub_info)
+    monkeypatch.setattr("reference_rag.store.info.gather_database_info", stub_info)
 
     await app.info()
 
@@ -959,16 +959,16 @@ async def test_info_suggests_creating_an_index_when_there_are_enough_chunks(
         return info
 
     # info() imports it inside the method, so patch where it is looked up.
-    monkeypatch.setattr("haiku.rag.store.info.gather_database_info", stub_info)
+    monkeypatch.setattr("reference_rag.store.info.gather_database_info", stub_info)
 
     await app.info()
 
-    assert "haiku-rag create-index" in out(app)
+    assert "reference-rag create-index" in out(app)
 
 
 async def test_doctor_updates_a_terminal_status(app, monkeypatch):
     """On a terminal the checks report progress through console.status."""
-    from haiku.rag.doctor import DoctorReport
+    from reference_rag.doctor import DoctorReport
 
     labels: list[str] = []
 
@@ -986,7 +986,7 @@ async def test_doctor_updates_a_terminal_status(app, monkeypatch):
         def update(self, label):
             labels.append(label)
 
-    monkeypatch.setattr("haiku.rag.doctor.run_doctor", report)
+    monkeypatch.setattr("reference_rag.doctor.run_doctor", report)
     monkeypatch.setattr(type(app.console), "is_terminal", property(lambda self: True))
     monkeypatch.setattr(app.console, "status", lambda label: Status())
 
@@ -1008,8 +1008,8 @@ async def test_history_limits_the_versions_shown(app, store_stub):
     assert "v1" not in printed
 
 
-def _real_app(path) -> HaikuRAGApp:
-    application = HaikuRAGApp(scope=for_path(path), config=AppConfig())
+def _real_app(path) -> ReferenceRAGApp:
+    application = ReferenceRAGApp(scope=for_path(path), config=AppConfig())
     application.console = Console(record=True, width=200)
     return application
 

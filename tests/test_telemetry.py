@@ -5,7 +5,7 @@ import logfire
 import pytest
 from opentelemetry import trace
 
-from haiku.rag import telemetry
+from reference_rag import telemetry
 from tests.conftest import capture_logs
 
 
@@ -31,7 +31,7 @@ def test_service_name_variable_overrides_default(
     monkeypatch.delenv("LOGFIRE_SERVICE_NAME", raising=False)
     monkeypatch.setenv(variable, "customer-ingester")
 
-    telemetry.configure(service_name="haiku-ingester")
+    telemetry.configure(service_name="reference-rag-ingester")
 
     # service_name=None lets logfire read the variable, so the variable wins over
     # the default.
@@ -42,14 +42,14 @@ def test_service_name_and_version_without_env(captured_configure, monkeypatch):
     monkeypatch.delenv("OTEL_SERVICE_NAME", raising=False)
     monkeypatch.delenv("LOGFIRE_SERVICE_NAME", raising=False)
 
-    telemetry.configure(service_name="haiku-ingester")
+    telemetry.configure(service_name="reference-rag-ingester")
 
-    assert captured_configure["service_name"] == "haiku-ingester"
-    assert captured_configure["service_version"] == metadata.version("haiku.rag-slim")
+    assert captured_configure["service_name"] == "reference-rag-ingester"
+    assert captured_configure["service_version"] == metadata.version("reference-rag-slim")
 
 
 def test_scrubbing_defaults_to_enabled(captured_configure):
-    telemetry.configure(service_name="haiku-rag")
+    telemetry.configure(service_name="reference-rag")
 
     # None is logfire's "scrubbing enabled" default.
     assert captured_configure["scrubbing"] is None
@@ -80,8 +80,8 @@ def test_configure_failure_logs_a_warning_and_returns(monkeypatch):
 
     monkeypatch.setattr(logfire, "configure", _failing_configure)
 
-    with capture_logs(logging.getLogger("haiku.rag"), logging.WARNING) as records:
-        telemetry.configure(service_name="haiku-rag")
+    with capture_logs(logging.getLogger("reference_rag"), logging.WARNING) as records:
+        telemetry.configure(service_name="reference-rag")
 
     assert [record.getMessage() for record in records] == [
         "Logfire configuration failed: bad token"

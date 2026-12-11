@@ -8,17 +8,17 @@ from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
 from lancedb.index import FTS, BTree
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config.models import (
+from reference_rag.client import ReferenceRAG
+from reference_rag.config.models import (
     AppConfig,
     EmbeddingModelConfig,
     EmbeddingsConfig,
     StorageConfig,
 )
-from haiku.rag.store.engine import MAX_VECTOR_INDEX_SEGMENTS, ConnectionMode, Store
-from haiku.rag.store.exceptions import ReadOnlyError
-from haiku.rag.store.models.chunk import Chunk
-from haiku.rag.store.schema import has_vector_index
+from reference_rag.store.engine import MAX_VECTOR_INDEX_SEGMENTS, ConnectionMode, Store
+from reference_rag.store.exceptions import ReadOnlyError
+from reference_rag.store.models.chunk import Chunk
+from reference_rag.store.schema import has_vector_index
 
 DIM = 32
 CONFIG = AppConfig(
@@ -27,7 +27,7 @@ CONFIG = AppConfig(
 )
 
 
-async def _import(client: HaikuRAG, chunks: int, uri: str) -> None:
+async def _import(client: ReferenceRAG, chunks: int, uri: str) -> None:
     rng = random.Random(uri)
     doc = DoclingDocument(name=uri)
     doc.add_text(label=DocItemLabel.TEXT, text=uri)
@@ -45,7 +45,7 @@ async def _import(client: HaikuRAG, chunks: int, uri: str) -> None:
     )
 
 
-async def _vector_index_stats(client: HaikuRAG):
+async def _vector_index_stats(client: ReferenceRAG):
     return await client.store.chunks_table.index_stats("vector_idx")
 
 
@@ -90,7 +90,7 @@ async def _not_done(task: asyncio.Task) -> bool:
 
 
 async def test_builds_an_index_and_reports_it(temp_db_path):
-    async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+    async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
         await _import(client, 256, "test://a")
 
         assert await client.create_vector_index() is True
@@ -101,7 +101,7 @@ async def test_builds_an_index_and_reports_it(temp_db_path):
 
 
 async def test_builds_nothing_below_256_chunks(temp_db_path):
-    async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+    async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
         await _import(client, 255, "test://a")
 
         assert await client.create_vector_index() is False
@@ -110,7 +110,7 @@ async def test_builds_nothing_below_256_chunks(temp_db_path):
 
 
 async def test_retrains_an_existing_index(temp_db_path):
-    async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+    async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
         await _import(client, 256, "test://a")
         await client.create_vector_index()
         await _import(client, 10, "test://b")
@@ -124,14 +124,14 @@ async def test_retrains_an_existing_index(temp_db_path):
         assert stats.num_indexed_rows == 266
 
 
-async def _vector_index_partitions(client: HaikuRAG) -> list[int]:
+async def _vector_index_partitions(client: ReferenceRAG) -> list[int]:
     dataset = await client.store.chunks_table.to_lance()
     segments = dataset.stats.index_stats("vector_idx")["indices"]
     return [segment["num_partitions"] for segment in segments]
 
 
 async def test_vacuum_bounds_the_vector_index_segments(temp_db_path):
-    async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+    async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
         await _import(client, 256, "test://base")
         await client.create_vector_index()
 
@@ -146,7 +146,7 @@ async def test_vacuum_bounds_the_vector_index_segments(temp_db_path):
 
 
 async def test_vacuum_still_splits_vector_index_partitions(temp_db_path):
-    async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+    async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
         await _import(client, 256, "test://base")
         await client.create_vector_index()
         assert await _vector_index_partitions(client) == [1]
@@ -159,7 +159,7 @@ async def test_vacuum_still_splits_vector_index_partitions(temp_db_path):
 
 
 async def test_builds_nothing_on_lancedb_cloud(temp_db_path):
-    async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+    async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
         await _import(client, 256, "test://a")
         with patch.object(Store, "_connection_mode", ConnectionMode.CLOUD):
             assert await client.create_vector_index() is False
@@ -168,16 +168,16 @@ async def test_builds_nothing_on_lancedb_cloud(temp_db_path):
 
 
 async def test_refuses_a_read_only_client(temp_db_path):
-    async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+    async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
         await _import(client, 256, "test://a")
 
-    async with HaikuRAG(temp_db_path, CONFIG, read_only=True) as client:
+    async with ReferenceRAG(temp_db_path, CONFIG, read_only=True) as client:
         with pytest.raises(ReadOnlyError):
             await client.create_vector_index()
 
 
 async def test_a_write_waits_for_the_build(temp_db_path):
-    async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+    async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
         await _import(client, 256, "test://a")
 
         with Gate() as gate:
@@ -196,7 +196,7 @@ async def test_a_write_waits_for_the_build(temp_db_path):
 
 
 async def test_a_vacuum_waits_for_the_build(temp_db_path):
-    async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+    async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
         await _import(client, 256, "test://a")
 
         with Gate() as gate:
@@ -214,8 +214,8 @@ async def test_a_vacuum_waits_for_the_build(temp_db_path):
 async def test_a_rebuild_waits_for_the_build_and_retrains_it(temp_db_path, monkeypatch):
     """An embed-only rebuild recreates the chunks table, so it runs after the
     build and retrains the new index."""
-    from haiku.rag import embeddings
-    from haiku.rag.client import RebuildMode
+    from reference_rag import embeddings
+    from reference_rag.client import RebuildMode
 
     rng = random.Random(0)
 
@@ -230,7 +230,7 @@ async def test_a_rebuild_waits_for_the_build_and_retrains_it(temp_db_path, monke
         async for _ in client.rebuild_database(mode=RebuildMode.EMBED_ONLY):
             pass
 
-    async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+    async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
         await _import(client, 256, "test://a")
 
         with Gate() as gate:
@@ -248,7 +248,7 @@ async def test_a_rebuild_waits_for_the_build_and_retrains_it(temp_db_path, monke
 
 
 async def test_a_tag_operation_during_the_build_fails_fast(temp_db_path):
-    async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+    async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
         await _import(client, 256, "test://a")
 
         with Gate() as gate:
@@ -264,7 +264,7 @@ async def test_a_tag_operation_during_the_build_fails_fast(temp_db_path):
 
 @pytest.mark.parametrize("ending", ["fails", "cancelled"])
 async def test_an_unfinished_build_releases_its_locks(temp_db_path, ending):
-    async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+    async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
         await _import(client, 256, "test://a")
 
         with Gate() as gate:
@@ -286,14 +286,14 @@ async def test_an_unfinished_build_releases_its_locks(temp_db_path, ending):
 
 class TestHasVectorIndex:
     async def test_an_index_on_the_vector_column(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+        async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
             await _import(client, 256, "test://a")
             await client.create_vector_index()
 
             assert await has_vector_index(client.store.chunks_table)
 
     async def test_scalar_and_full_text_indexes_only(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, CONFIG, create=True) as client:
+        async with ReferenceRAG(temp_db_path, CONFIG, create=True) as client:
             await _import(client, 10, "test://a")
             indexes = await client.store.chunks_table.list_indices()
             assert {i.index_type for i in indexes} >= {

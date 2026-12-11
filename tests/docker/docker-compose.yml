@@ -11,9 +11,9 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: haiku
+      POSTGRES_USER: reference_rag
       POSTGRES_PASSWORD: secret
-      POSTGRES_DB: haiku_rag_test
+      POSTGRES_DB: reference_rag_test
     ports:
       - "55432:5432"
     tmpfs:

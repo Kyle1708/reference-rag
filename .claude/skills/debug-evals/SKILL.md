@@ -1,6 +1,6 @@
 ---
 name: debug-evals
-description: Debug haiku.rag evaluation runs in Logfire. Use when asked to look at Logfire for an eval run, find failing or low-scoring eval cases, compare runs, check citation quality (cited_map) or judge pass rate (answer_equivalent), or explain why an eval case failed. Drives the Logfire MCP against the `evals` service, or the Logfire HTTP query API when the MCP is not loaded. Also covers monitoring a run that is still in flight.
+description: Debug reference-rag evaluation runs in Logfire. Use when asked to look at Logfire for an eval run, find failing or low-scoring eval cases, compare runs, check citation quality (cited_map) or judge pass rate (answer_equivalent), or explain why an eval case failed. Drives the Logfire MCP against the `evals` service, or the Logfire HTTP query API when the MCP is not loaded. Also covers monitoring a run that is still in flight.
 ---
 
 # Debug eval runs in Logfire
@@ -28,14 +28,14 @@ requests inside a case, and live conversation runs, which write no file.
 
 1. Confirm the current schema with `mcp__logfire__query_schema_reference` (spans
    and logs share the `records` table).
-2. Run SQL with `mcp__logfire__query_run` (`query` + `project: "haiku"` +
+2. Run SQL with `mcp__logfire__query_run` (`query` + `project: "reference-rag"` +
    `start_timestamp`/`end_timestamp`, max 14 days). The remote MCP is
-   org-scoped, so `project` is required; eval runs land in project `haiku`.
+   org-scoped, so `project` is required; eval runs land in project `reference-rag`.
    The same SQL works pasted into Logfire's Explore UI.
 3. Read span attributes as JSON: `attributes->>'key'`, nested as
    `attributes->'a'->'b'->>'c'`. Cast when needed: `(...)::float`, `(...)::int`.
 4. Hand back a clickable trace with
-   `mcp__logfire__project_logfire_link(trace_id, project="haiku")`.
+   `mcp__logfire__project_logfire_link(trace_id, project="reference_rag")`.
 
 ## When the Logfire MCP is not available
 
@@ -61,8 +61,8 @@ Content-Type: application/json
   1. wrong region → `HTTP 401 Invalid read token` on the other host;
   2. wrong project → auth succeeds, `count(*)` over months is 0;
   3. right project → `SELECT service_name, count(*) ... GROUP BY service_name` shows
-     `evals`, `haiku-rag`, `haiku-ingester`.
-  Eval runs live in project **`haiku`**. There is an empty project named `evals`,
+     `evals`, `reference-rag`, `reference-rag-ingester`.
+  Eval runs live in project **`reference-rag`**. There is an empty project named `evals`,
   which is the natural wrong guess.
 - **The API caps returned rows and does not say so.** Aggregate server-side
   (`count(*)`, `avg(...)`, `sum(CASE WHEN ...)`) rather than pulling rows and counting

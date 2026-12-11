@@ -11,13 +11,13 @@ import anyio.to_thread
 import pytest
 from watchfiles import Change
 
-from haiku.rag.config import FSSourceConfig, HTTPSourceConfig
-from haiku.rag.ingester.pollers import fs, watch
-from haiku.rag.ingester.pollers.manager import PollerManager
+from reference_rag.config import FSSourceConfig, HTTPSourceConfig
+from reference_rag.ingester.pollers import fs, watch
+from reference_rag.ingester.pollers.manager import PollerManager
 from tests.conftest import capture_logs
 
-_WATCH_LOGGER = logging.getLogger("haiku.rag.ingester.pollers.watch")
-_POLLER_LOGGER = logging.getLogger("haiku.rag.ingester.pollers.base")
+_WATCH_LOGGER = logging.getLogger("reference_rag.ingester.pollers.watch")
+_POLLER_LOGGER = logging.getLogger("reference_rag.ingester.pollers.base")
 
 
 @contextmanager
@@ -651,7 +651,7 @@ async def test_watcher_problems_are_logfire_events(tmp_path, jobs, sync, monkeyp
         _config(tmp_path / "present", "present"),
         _config(tmp_path / "missing", "missing"),
     )
-    pollers_logger = logging.getLogger("haiku.rag.ingester.pollers")
+    pollers_logger = logging.getLogger("reference_rag.ingester.pollers")
     with capture_logs(pollers_logger, logging.WARNING) as records:
         await manager.start()
         try:

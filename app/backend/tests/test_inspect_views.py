@@ -3,15 +3,15 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.store.models import Chunk
+from reference_rag.client import ReferenceRAG
+from reference_rag.store.models import Chunk
 from tests.support import letter_pdf, png, served
 
 
 @pytest.fixture
 def query_embedding(query_embedding, monkeypatch, seeded):
     """Also embeds an image query."""
-    from haiku.rag.embeddings import EmbedderWrapper
+    from reference_rag.embeddings import EmbedderWrapper
 
     config, _ = seeded
     dim = config.embeddings.model.vector_dim
@@ -27,7 +27,7 @@ async def picture_chunk(seeded):
     """A chunk of the alpha document holding its first stored picture."""
     config, ids = seeded
     dim = config.embeddings.model.vector_dim
-    async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+    async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
         [chunk] = await rag.chunk_repository.create(
             [
                 Chunk(
@@ -71,7 +71,7 @@ async def two_pages(seeded):
 
     config, _ = seeded
     dim = config.embeddings.model.vector_dim
-    async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+    async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
         document = await rag.import_document(
             doc,
             [
@@ -229,7 +229,7 @@ async def test_an_image_search_needs_an_embedder_that_embeds_images(client):
 async def test_an_image_search_runs_on_a_multimodal_embedder(
     client, query_embedding, monkeypatch
 ):
-    from haiku.rag.embeddings import EmbedderWrapper
+    from reference_rag.embeddings import EmbedderWrapper
 
     monkeypatch.setattr(EmbedderWrapper, "supports_images", True)
     response = await client.post(
@@ -242,7 +242,7 @@ async def test_an_image_search_runs_on_a_multimodal_embedder(
 async def test_an_unacceptable_search_image_is_refused(
     client, query_embedding, monkeypatch
 ):
-    from haiku.rag.embeddings import EmbedderWrapper
+    from reference_rag.embeddings import EmbedderWrapper
 
     monkeypatch.setattr(EmbedderWrapper, "supports_images", True)
     response = await client.post("/api/search", json={"image": "not base64!"})
@@ -252,7 +252,7 @@ async def test_an_unacceptable_search_image_is_refused(
 
 async def test_info_reports_tables_tags_and_history(client, seeded):
     config, _ = seeded
-    async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+    async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
         await rag.store.create_tag("before-review")
     body = (await client.get("/api/inspect/alpha/info")).json()
     assert body["info"]["exists"] is True
@@ -279,10 +279,10 @@ async def _info(config, name: str, sessions_path) -> dict:
 
 
 async def test_info_reads_a_configured_tag(tmp_path, seeded):
-    from haiku.rag.config.models import AppConfig, DatabaseEntry, LanceDBConfig
+    from reference_rag.config.models import AppConfig, DatabaseEntry, LanceDBConfig
 
     config, _ = seeded
-    async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+    async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
         await rag.store.create_tag("frozen")
     location = config.lancedb.databases["alpha"]
     tagged = AppConfig(
@@ -296,7 +296,7 @@ async def test_info_reads_a_configured_tag(tmp_path, seeded):
 
 
 async def test_info_reports_an_existing_database_the_client_refuses(tmp_path, seeded):
-    from haiku.rag.config.models import AppConfig
+    from reference_rag.config.models import AppConfig
 
     config, _ = seeded
     model = config.embeddings.model.model_dump()
@@ -314,7 +314,7 @@ async def test_info_reports_an_existing_database_the_client_refuses(tmp_path, se
 
 
 async def test_a_search_body_over_the_limit_is_refused(client, monkeypatch):
-    from haiku_rag_app import inspect
+    from reference_rag_app import inspect
 
     monkeypatch.setattr(inspect, "MAX_SEARCH_BODY", 16)
 

@@ -1,5 +1,5 @@
-from haiku.rag.circuit_breaker import CircuitBreaker
-from haiku.rag.config import CircuitBreakerConfig
+from reference_rag.circuit_breaker import CircuitBreaker
+from reference_rag.config import CircuitBreakerConfig
 
 
 class _Clock:

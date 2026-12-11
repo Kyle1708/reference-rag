@@ -5,19 +5,19 @@ from pathlib import Path
 
 import pytest
 
-from haiku.rag import embeddings
-from haiku.rag.client import HaikuRAG, RebuildMode, documents
-from haiku.rag.client import rebuild as rebuild_module
-from haiku.rag.client.documents import (
+from reference_rag import embeddings
+from reference_rag.client import RebuildMode, ReferenceRAG, documents
+from reference_rag.client import rebuild as rebuild_module
+from reference_rag.client.documents import (
     DocumentImport,
     _reconcile_pdf_attachments,
     parent_uri_filter,
 )
-from haiku.rag.client.exceptions import SourceOwnedError
-from haiku.rag.config import get_config
-from haiku.rag.sources.fs import FSSource
-from haiku.rag.store.models.chunk import Chunk
-from haiku.rag.store.models.document import Document
+from reference_rag.client.exceptions import SourceOwnedError
+from reference_rag.config import get_config
+from reference_rag.sources.fs import FSSource
+from reference_rag.store.models.chunk import Chunk
+from reference_rag.store.models.document import Document
 from tests.conftest import build_pdf, writing
 from tests.documents import docling_doc
 from tests.locks import ObservedLock, assert_waiting_for_lock
@@ -33,7 +33,7 @@ def source_file() -> Iterator[Path]:
         yield path
 
 
-async def _import(client: HaikuRAG, uri: str, **kwargs) -> Document:
+async def _import(client: ReferenceRAG, uri: str, **kwargs) -> Document:
     dim = get_config().embeddings.model.vector_dim
     doc = await client.import_document(
         docling_doc("d", "body"),
@@ -45,7 +45,7 @@ async def _import(client: HaikuRAG, uri: str, **kwargs) -> Document:
     return doc
 
 
-async def _ingest(client: HaikuRAG, path: Path, **kwargs) -> Document:
+async def _ingest(client: ReferenceRAG, path: Path, **kwargs) -> Document:
     doc = await client.create_document_from_source(path, **kwargs)
     assert isinstance(doc, Document) and doc.id is not None
     return doc
@@ -54,7 +54,7 @@ async def _ingest(client: HaikuRAG, path: Path, **kwargs) -> Document:
 async def test_edit_sets_title_and_editor_metadata_and_keeps_other_keys(
     temp_db_path,
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _import(client, "mem://a", title="Old", metadata={"team": "x"})
         await client.set_document_source([doc.id], "src")
 
@@ -68,7 +68,7 @@ async def test_edit_sets_title_and_editor_metadata_and_keeps_other_keys(
 
 
 async def test_edit_leaves_an_omitted_field_unchanged(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _import(client, "mem://a", title="Old")
 
         await client.edit_document(doc.id, user_metadata=EDITED)
@@ -81,7 +81,7 @@ async def test_edit_leaves_an_omitted_field_unchanged(temp_db_path):
 
 
 async def test_edit_replaces_the_whole_editor_metadata(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _import(client, "mem://a")
 
         await client.edit_document(doc.id, user_metadata=EDITED)
@@ -93,13 +93,13 @@ async def test_edit_replaces_the_whole_editor_metadata(temp_db_path):
 
 
 async def test_edit_of_a_missing_document_raises(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with pytest.raises(ValueError, match="not found"):
             await client.edit_document("missing", title="New")
 
 
 async def test_edit_keeps_metadata_written_while_it_waited(temp_db_path, monkeypatch):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _import(client, "mem://a")
 
         lock = ObservedLock()
@@ -119,7 +119,7 @@ async def test_edit_keeps_metadata_written_while_it_waited(temp_db_path, monkeyp
 
 
 async def test_import_drops_caller_editor_metadata(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _import(client, "mem://a", metadata={"user": EDITED, "team": "x"})
 
     assert doc.metadata == {"team": "x"}
@@ -127,7 +127,7 @@ async def test_import_drops_caller_editor_metadata(temp_db_path):
 
 async def test_batch_import_drops_caller_editor_metadata(temp_db_path):
     dim = get_config().embeddings.model.vector_dim
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         [doc] = await client.import_documents(
             [
                 DocumentImport(
@@ -143,7 +143,7 @@ async def test_batch_import_drops_caller_editor_metadata(temp_db_path):
 
 
 async def test_import_over_a_stored_uri_keeps_editor_metadata(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _import(client, "mem://a", title="Old")
         await client.edit_document(doc.id, title="Edited", user_metadata=EDITED)
 
@@ -158,7 +158,7 @@ async def test_import_over_a_stored_uri_keeps_editor_metadata(temp_db_path):
 
 @pytest.mark.vcr()
 async def test_create_document_over_a_stored_uri_keeps_editor_metadata(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _import(client, "mem://a")
         await client.edit_document(doc.id, title="Edited", user_metadata=EDITED)
 
@@ -175,7 +175,7 @@ async def test_create_document_over_a_stored_uri_keeps_editor_metadata(temp_db_p
 
 
 async def test_metadata_update_keeps_editor_metadata(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _import(client, "mem://a")
         await client.edit_document(doc.id, user_metadata=EDITED)
 
@@ -190,7 +190,7 @@ async def test_metadata_update_keeps_editor_metadata(temp_db_path):
 async def test_source_reingest_keeps_edited_title_and_editor_metadata(
     temp_db_path, source_file
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _ingest(client, source_file)
         await client.edit_document(doc.id, title="Edited", user_metadata=EDITED)
 
@@ -207,7 +207,7 @@ async def test_source_reingest_keeps_edited_title_and_editor_metadata(
 async def test_source_reingest_keeps_an_edit_made_during_conversion(
     temp_db_path, source_file, monkeypatch
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _ingest(client, source_file)
         convert = documents.convert
 
@@ -227,7 +227,7 @@ async def test_source_reingest_keeps_an_edit_made_during_conversion(
 async def test_source_reingest_of_a_document_deleted_during_conversion_writes_nothing(
     temp_db_path, source_file, monkeypatch
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _ingest(client, source_file)
         convert = documents.convert
 
@@ -259,7 +259,7 @@ async def test_source_ingest_drops_provider_and_source_editor_metadata(
         return {"user": {"from": "provider"}, "team": "x"}
 
     monkeypatch.setattr(FSSource, "fetch", fetch_with_user)
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _ingest(client, source_file, metadata_provider=provider)
         await client.edit_document(doc.id, user_metadata=EDITED)
         source_file.write_text("Changed content from the source file.")
@@ -274,7 +274,7 @@ async def test_source_ingest_drops_provider_and_source_editor_metadata(
 async def test_full_rebuild_keeps_an_edit_made_during_conversion(
     temp_db_path, source_file, monkeypatch
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _ingest(client, source_file)
         await client.edit_document(doc.id, user_metadata={"before": "rebuild"})
         convert = documents.convert
@@ -298,7 +298,7 @@ async def test_full_rebuild_keeps_an_edit_made_during_conversion(
 async def test_rebuild_from_stored_content_keeps_an_edit_made_during_embedding(
     temp_db_path, monkeypatch, mode
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _import(client, "mem://a", title="Old")
         embed_chunks = embeddings.embed_chunks
 
@@ -319,7 +319,7 @@ async def test_rebuild_from_stored_content_keeps_an_edit_made_during_embedding(
 async def test_title_only_rebuild_keeps_an_edit_made_while_it_titled(
     temp_db_path, monkeypatch
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _import(client, "mem://a")
         untouched = await _import(client, "mem://b")
         assert doc.title is None and untouched.title is None
@@ -344,7 +344,7 @@ async def test_title_only_rebuild_keeps_an_edit_made_while_it_titled(
 async def test_forced_attachment_reingest_keeps_editor_metadata(temp_db_path):
     pdf_bytes = build_pdf([("notes.txt", b"plain text payload")])
     parent_uri = "file:///fixtures/parent.pdf"
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         session = writing(client)
         parent = await session.document_repository.create(
             Document(
@@ -368,7 +368,7 @@ async def test_forced_attachment_reingest_keeps_editor_metadata(temp_db_path):
 async def test_delete_of_an_unowned_document_only_refuses_a_source_owned_one(
     temp_db_path,
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         owned = await _import(client, "mem://owned")
         unowned = await _import(client, "mem://unowned")
         await client.set_document_source([owned.id], "src")
@@ -384,7 +384,7 @@ async def test_delete_of_an_unowned_document_only_refuses_a_source_owned_one(
 async def test_delete_of_an_unowned_document_refuses_one_owned_while_it_waited(
     temp_db_path, monkeypatch
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await _import(client, "mem://a")
 
         lock = ObservedLock()

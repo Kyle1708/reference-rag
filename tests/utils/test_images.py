@@ -4,7 +4,7 @@ import pypdfium2 as pdfium
 import pytest
 from PIL import Image
 
-from haiku.rag.utils.images import original_layout, render_original_pages
+from reference_rag.utils.images import original_layout, render_original_pages
 
 
 def _pdf(*sizes: tuple[float, float]) -> bytes:

@@ -1,4 +1,4 @@
-from haiku.rag.utils.sql import build_document_id_filter, title_or_uri_filter
+from reference_rag.utils.sql import build_document_id_filter, title_or_uri_filter
 
 
 def test_build_document_id_filter_empty():
@@ -18,13 +18,13 @@ def test_build_document_id_filter_escapes_quotes():
 
 
 def test_escape_sql_string_doubles_quotes():
-    from haiku.rag.utils.sql import escape_sql_string
+    from reference_rag.utils.sql import escape_sql_string
 
     assert escape_sql_string("x' OR title LIKE '%") == "x'' OR title LIKE ''%"
 
 
 def test_escape_like_pattern_makes_wildcards_literal():
-    from haiku.rag.utils.sql import escape_like_pattern
+    from reference_rag.utils.sql import escape_like_pattern
 
     assert escape_like_pattern("a_b%c\\d") == "a\\_b\\%c\\\\d"
 

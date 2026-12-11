@@ -2,11 +2,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from haiku.rag.config.models import AppConfig, ModelConfig, RerankingConfig
-from haiku.rag.reranking import get_reranker
-from haiku.rag.reranking.base import RerankerBase, scored_text
-from haiku.rag.store.models.chunk import Chunk
-from haiku.rag.utils.dependencies import raise_missing_extra
+from reference_rag.config.models import AppConfig, ModelConfig, RerankingConfig
+from reference_rag.reranking import get_reranker
+from reference_rag.reranking.base import RerankerBase, scored_text
+from reference_rag.store.models.chunk import Chunk
+from reference_rag.utils.dependencies import raise_missing_extra
 
 # Providers whose constructor loads a model in-process. Factory-routing tests
 # patch the loader so they assert dispatch without paying the model load.
@@ -46,7 +46,7 @@ async def test_reranker_base():
 @pytest.mark.vcr()
 async def test_cohere_reranker():
     try:
-        from haiku.rag.reranking.cohere import CohereReranker
+        from reference_rag.reranking.cohere import CohereReranker
 
         reranker = CohereReranker()
         reranker._model = "rerank-v3.5"
@@ -64,7 +64,7 @@ async def test_cohere_reranker():
 @pytest.mark.vcr()
 async def test_zeroentropy_reranker():
     try:
-        from haiku.rag.reranking.zeroentropy import ZeroEntropyReranker
+        from reference_rag.reranking.zeroentropy import ZeroEntropyReranker
 
         reranker = ZeroEntropyReranker("zerank-1")
 
@@ -136,7 +136,7 @@ class TestGetReranker:
             get_reranker(config)
 
     def test_vllm_provider_api_key_from_config(self):
-        pytest.importorskip("haiku.rag.reranking.vllm")
+        pytest.importorskip("reference_rag.reranking.vllm")
 
         config = AppConfig(
             reranking=RerankingConfig(
@@ -163,8 +163,8 @@ class TestGetReranker:
             get_reranker(config)
 
     def test_multimodal_vllm_provider_builds_reranker(self):
-        pytest.importorskip("haiku.rag.reranking.vllm")
-        from haiku.rag.reranking.vllm import VLLMReranker
+        pytest.importorskip("reference_rag.reranking.vllm")
+        from reference_rag.reranking.vllm import VLLMReranker
 
         config = AppConfig(
             reranking=RerankingConfig(
@@ -184,7 +184,7 @@ class TestGetReranker:
             (
                 "cohere",
                 "rerank-english-v3.0",
-                "haiku.rag.reranking.cohere",
+                "reference_rag.reranking.cohere",
                 "CohereReranker",
                 {},
                 {"_model": "rerank-english-v3.0"},
@@ -193,7 +193,7 @@ class TestGetReranker:
             (
                 "vllm",
                 "BAAI/bge-reranker-v2-m3",
-                "haiku.rag.reranking.vllm",
+                "reference_rag.reranking.vllm",
                 "VLLMReranker",
                 {"base_url": "http://localhost:8000"},
                 {
@@ -205,7 +205,7 @@ class TestGetReranker:
             (
                 "zeroentropy",
                 "zerank-1",
-                "haiku.rag.reranking.zeroentropy",
+                "reference_rag.reranking.zeroentropy",
                 "ZeroEntropyReranker",
                 {},
                 {"_model": "zerank-1"},
@@ -214,7 +214,7 @@ class TestGetReranker:
             (
                 "zeroentropy",
                 "",
-                "haiku.rag.reranking.zeroentropy",
+                "reference_rag.reranking.zeroentropy",
                 "ZeroEntropyReranker",
                 {},
                 {"_model": "zerank-1"},
@@ -223,7 +223,7 @@ class TestGetReranker:
             (
                 "jina",
                 "jina-reranker-v3",
-                "haiku.rag.reranking.jina",
+                "reference_rag.reranking.jina",
                 "JinaReranker",
                 {},
                 {"_model": "jina-reranker-v3"},
@@ -232,7 +232,7 @@ class TestGetReranker:
             (
                 "jina-local",
                 "jinaai/jina-reranker-v3",
-                "haiku.rag.reranking.jina_local",
+                "reference_rag.reranking.jina_local",
                 "JinaLocalReranker",
                 {},
                 {"_model": "jinaai/jina-reranker-v3"},
@@ -241,7 +241,7 @@ class TestGetReranker:
             (
                 "cross-encoder",
                 "cross-encoder/ms-marco-MiniLM-L-6-v2",
-                "haiku.rag.reranking.cross_encoder",
+                "reference_rag.reranking.cross_encoder",
                 "CrossEncoderReranker",
                 {},
                 {"_model": "cross-encoder/ms-marco-MiniLM-L-6-v2"},
@@ -326,7 +326,7 @@ class _PoolStats:
 async def test_vllm_reranker_reuses_pooled_client(monkeypatch):
     """One httpx client is built and reused across rerank calls; aclose
     releases it."""
-    from haiku.rag.reranking.vllm import VLLMReranker
+    from reference_rag.reranking.vllm import VLLMReranker
 
     stats = _PoolStats({"results": [{"index": 0, "relevance_score": 0.9}]})
     monkeypatch.setattr("httpx.AsyncClient", stats.client_class)
@@ -347,7 +347,7 @@ async def test_vllm_reranker_reuses_pooled_client(monkeypatch):
 async def test_vllm_reranker_accepts_base_url_with_or_without_v1(monkeypatch, base_url):
     """`reranking.model.base_url` is the same endpoint as the embedder's, which
     carries /v1, so both spellings must post to /v1/rerank exactly once."""
-    from haiku.rag.reranking.vllm import VLLMReranker
+    from reference_rag.reranking.vllm import VLLMReranker
 
     stats = _PoolStats({"results": [{"index": 0, "relevance_score": 0.9}]})
     monkeypatch.setattr("httpx.AsyncClient", stats.client_class)
@@ -364,8 +364,8 @@ async def test_vllm_reranker_retries_dropped_connection():
 
     import httpx
 
-    from haiku.rag.reranking.vllm import VLLMReranker
-    from haiku.rag.utils import http
+    from reference_rag.reranking.vllm import VLLMReranker
+    from reference_rag.utils import http
     from tests.conftest import capture_logs
 
     calls = []
@@ -393,7 +393,7 @@ async def test_vllm_reranker_builds_multimodal_documents(monkeypatch):
     chunks stay strings in the same request."""
     import base64
 
-    from haiku.rag.reranking.vllm import VLLMReranker
+    from reference_rag.reranking.vllm import VLLMReranker
 
     captured: dict = {}
     _capturing_rerank_client(monkeypatch, captured, 3)
@@ -432,7 +432,7 @@ async def test_jina_reranker_reuses_pooled_client(monkeypatch):
     """One httpx client is built and reused across rerank calls; aclose
     releases it."""
     monkeypatch.setenv("JINA_API_KEY", "test-api-key")
-    from haiku.rag.reranking.jina import JinaReranker
+    from reference_rag.reranking.jina import JinaReranker
 
     stats = _PoolStats({"results": [{"index": 0, "relevance_score": 0.9}]})
     monkeypatch.setattr("httpx.AsyncClient", stats.client_class)
@@ -460,7 +460,7 @@ async def test_reranker_base_aclose_is_noop():
 def test_jina_reranker_missing_api_key(monkeypatch):
     monkeypatch.delenv("JINA_API_KEY", raising=False)
 
-    from haiku.rag.reranking.jina import JinaReranker
+    from reference_rag.reranking.jina import JinaReranker
 
     with pytest.raises(ValueError, match="JINA_API_KEY environment variable required"):
         JinaReranker("jina-reranker-v3")
@@ -474,7 +474,7 @@ async def test_jina_reranker(monkeypatch):
     if not os.environ.get("JINA_API_KEY"):
         monkeypatch.setenv("JINA_API_KEY", "test-api-key")
 
-    from haiku.rag.reranking.jina import JinaReranker
+    from reference_rag.reranking.jina import JinaReranker
 
     reranker = JinaReranker("jina-reranker-v3")
 
@@ -491,7 +491,7 @@ async def test_jina_reranker(monkeypatch):
 @pytest.mark.integration
 async def test_jina_local_reranker():
     try:
-        from haiku.rag.reranking.jina_local import JinaLocalReranker
+        from reference_rag.reranking.jina_local import JinaLocalReranker
 
         reranker = JinaLocalReranker("jinaai/jina-reranker-v3")
 
@@ -510,7 +510,7 @@ async def test_jina_local_reranker():
 @pytest.mark.integration
 async def test_cross_encoder_reranker():
     try:
-        from haiku.rag.reranking.cross_encoder import CrossEncoderReranker
+        from reference_rag.reranking.cross_encoder import CrossEncoderReranker
 
         reranker = CrossEncoderReranker("cross-encoder/ms-marco-MiniLM-L-6-v2")
 
@@ -530,7 +530,7 @@ def test_cross_encoder_loads_model_kwargs_dtype():
     try:
         import torch
 
-        from haiku.rag.reranking.cross_encoder import CrossEncoderReranker
+        from reference_rag.reranking.cross_encoder import CrossEncoderReranker
 
         reranker = CrossEncoderReranker(
             "cross-encoder/ms-marco-MiniLM-L-6-v2", {"dtype": "float16"}
@@ -547,7 +547,7 @@ async def test_cross_encoder_separates_saturated_scores():
     strongly-relevant candidate rounds to exactly 1.0. Squashing the logits
     ourselves keeps them apart."""
     try:
-        from haiku.rag.reranking.cross_encoder import CrossEncoderReranker
+        from reference_rag.reranking.cross_encoder import CrossEncoderReranker
 
         saturating = [
             Chunk(content=content, document_id=str(i))
@@ -581,7 +581,7 @@ async def test_cross_encoder_reranks_via_model_ranking(monkeypatch):
 
     import torch
 
-    from haiku.rag.reranking import cross_encoder as ce_module
+    from reference_rag.reranking import cross_encoder as ce_module
 
     class _StubCrossEncoder:
         def __init__(self, model, model_kwargs=None):
@@ -615,7 +615,7 @@ async def test_cross_encoder_reranks_via_model_ranking(monkeypatch):
 
 
 def test_cross_encoder_factory_forwards_model_kwargs(monkeypatch):
-    from haiku.rag.reranking import cross_encoder as ce_module
+    from reference_rag.reranking import cross_encoder as ce_module
 
     loader = MagicMock()
     monkeypatch.setattr(ce_module, "CrossEncoder", loader)
@@ -637,7 +637,7 @@ def test_missing_reranker_dependency_raises(monkeypatch):
     silently disable reranking."""
     import sys
 
-    monkeypatch.setitem(sys.modules, "haiku.rag.reranking.zeroentropy", None)
+    monkeypatch.setitem(sys.modules, "reference_rag.reranking.zeroentropy", None)
 
     config = AppConfig(
         reranking=RerankingConfig(
@@ -657,7 +657,7 @@ def test_missing_extra_names_the_install_command():
         raise_missing_extra("cohere", "cohere", exc)
 
     message = str(excinfo.value)
-    assert "haiku.rag-slim[cohere]" in message
+    assert "reference-rag-slim[cohere]" in message
     assert excinfo.value.__cause__ is exc
 
 
@@ -713,7 +713,7 @@ def _capturing_rerank_client(monkeypatch, captured, n_results: int):
 
 class TestOpenRouterRerankerFactory:
     def test_builds_without_base_url(self, monkeypatch):
-        from haiku.rag.reranking.openrouter import OpenRouterReranker
+        from reference_rag.reranking.openrouter import OpenRouterReranker
 
         monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-env")
         reranker = get_reranker(_openrouter_rerank_config())
@@ -722,7 +722,7 @@ class TestOpenRouterRerankerFactory:
         assert reranker._headers["Authorization"] == "Bearer sk-or-env"
 
     def test_config_api_key_wins_over_environment(self, monkeypatch):
-        from haiku.rag.reranking.openrouter import OpenRouterReranker
+        from reference_rag.reranking.openrouter import OpenRouterReranker
 
         monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-env")
         reranker = get_reranker(_openrouter_rerank_config(api_key="sk-or-config"))
@@ -730,7 +730,7 @@ class TestOpenRouterRerankerFactory:
         assert reranker._headers["Authorization"] == "Bearer sk-or-config"
 
     def test_base_url_override(self):
-        from haiku.rag.reranking.openrouter import OpenRouterReranker
+        from reference_rag.reranking.openrouter import OpenRouterReranker
 
         reranker = get_reranker(
             _openrouter_rerank_config(base_url="https://proxy.test/api/v1")
@@ -739,7 +739,7 @@ class TestOpenRouterRerankerFactory:
         assert reranker._base_url == "https://proxy.test/api/v1"
 
     def test_multimodal_allowed(self):
-        from haiku.rag.reranking.openrouter import OpenRouterReranker
+        from reference_rag.reranking.openrouter import OpenRouterReranker
 
         reranker = get_reranker(_openrouter_rerank_config(multimodal=True))
         assert isinstance(reranker, OpenRouterReranker)
@@ -776,7 +776,7 @@ async def test_http_rerankers_score_title_and_headings(monkeypatch, provider):
     untitled = Chunk(content="other body")
 
     if provider == "vllm":
-        from haiku.rag.reranking.vllm import VLLMReranker
+        from reference_rag.reranking.vllm import VLLMReranker
 
         reranker = VLLMReranker(model="m", base_url="http://localhost:8000")
     else:
@@ -917,6 +917,6 @@ async def test_base_reranker_cannot_score_a_picture_without_text():
     picture._picture_data = b"\x89PNG\r\n\x1a\n"
     assert await StubReranker().rerank("q", [picture]) == []
 
-    from haiku.rag.reranking.vllm import VLLMReranker
+    from reference_rag.reranking.vllm import VLLMReranker
 
     assert VLLMReranker(model="m", base_url="http://x:8000")._scoreable(picture)

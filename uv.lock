@@ -19,9 +19,9 @@ resolution-markers = [
 [manifest]
 members = [
     "reference-rag",
-    "haiku-rag-app",
-    "haiku-rag-evals",
-    "haiku-rag-slim",
+    "reference-rag-app",
+    "reference-rag-evals",
+    "reference-rag-slim",
 ]
 excludes = ["opencv-python"]
 
@@ -1796,18 +1796,18 @@ name = "reference-rag"
 version = "0.114.1"
 source = { editable = "." }
 dependencies = [
-    { name = "haiku-rag-slim", extra = ["cohere", "cross-encoder", "docling", "jina", "tui", "voyageai", "zeroentropy"] },
+    { name = "reference-rag-slim", extra = ["cohere", "cross-encoder", "docling", "jina", "tui", "voyageai", "zeroentropy"] },
 ]
 
 [package.optional-dependencies]
 cross-encoder = [
-    { name = "haiku-rag-slim", extra = ["cross-encoder"] },
+    { name = "reference-rag-slim", extra = ["cross-encoder"] },
 ]
 ingester = [
-    { name = "haiku-rag-slim", extra = ["ingester"] },
+    { name = "reference-rag-slim", extra = ["ingester"] },
 ]
 s3 = [
-    { name = "haiku-rag-slim", extra = ["s3"] },
+    { name = "reference-rag-slim", extra = ["s3"] },
 ]
 tui = [
     { name = "textual" },
@@ -1816,9 +1816,9 @@ tui = [
 [package.dev-dependencies]
 dev = [
     { name = "filelock" },
-    { name = "haiku-rag-app" },
-    { name = "haiku-rag-evals" },
-    { name = "haiku-rag-slim", extra = ["ingester"] },
+    { name = "reference-rag-app" },
+    { name = "reference-rag-evals" },
+    { name = "reference-rag-slim", extra = ["ingester"] },
     { name = "pre-commit" },
     { name = "pydantic-ai-slim", extra = ["anthropic", "bedrock", "google", "groq", "mistral"] },
     { name = "pytest" },
@@ -1833,10 +1833,10 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "haiku-rag-slim", extras = ["cross-encoder"], marker = "extra == 'cross-encoder'", editable = "haiku_rag_slim" },
-    { name = "haiku-rag-slim", extras = ["docling", "voyageai", "cohere", "zeroentropy", "tui", "cross-encoder", "jina"], editable = "haiku_rag_slim" },
-    { name = "haiku-rag-slim", extras = ["ingester"], marker = "extra == 'ingester'", editable = "haiku_rag_slim" },
-    { name = "haiku-rag-slim", extras = ["s3"], marker = "extra == 's3'", editable = "haiku_rag_slim" },
+    { name = "reference-rag-slim", extras = ["cross-encoder"], marker = "extra == 'cross-encoder'", editable = "reference_rag_slim" },
+    { name = "reference-rag-slim", extras = ["docling", "voyageai", "cohere", "zeroentropy", "tui", "cross-encoder", "jina"], editable = "reference_rag_slim" },
+    { name = "reference-rag-slim", extras = ["ingester"], marker = "extra == 'ingester'", editable = "reference_rag_slim" },
+    { name = "reference-rag-slim", extras = ["s3"], marker = "extra == 's3'", editable = "reference_rag_slim" },
     { name = "textual", marker = "extra == 'tui'", specifier = ">=8.2.4" },
 ]
 provides-extras = ["tui", "s3", "cross-encoder", "ingester"]
@@ -1844,9 +1844,9 @@ provides-extras = ["tui", "s3", "cross-encoder", "ingester"]
 [package.metadata.requires-dev]
 dev = [
     { name = "filelock", specifier = ">=3.25.2" },
-    { name = "haiku-rag-app", editable = "app/backend" },
-    { name = "haiku-rag-evals", editable = "evaluations" },
-    { name = "haiku-rag-slim", extras = ["ingester"], editable = "haiku_rag_slim" },
+    { name = "reference-rag-app", editable = "app/backend" },
+    { name = "reference-rag-evals", editable = "evaluations" },
+    { name = "reference-rag-slim", extras = ["ingester"], editable = "reference_rag_slim" },
     { name = "pre-commit", specifier = ">=4.5.1" },
     { name = "pydantic-ai-slim", extras = ["anthropic"] },
     { name = "pydantic-ai-slim", extras = ["bedrock"] },
@@ -1864,12 +1864,12 @@ dev = [
 ]
 
 [[package]]
-name = "haiku-rag-app"
+name = "reference-rag-app"
 version = "0.114.1"
 source = { editable = "app/backend" }
 dependencies = [
     { name = "aiosqlite" },
-    { name = "haiku-rag-slim" },
+    { name = "reference-rag-slim" },
     { name = "logfire", extra = ["starlette"] },
     { name = "pydantic-ai-slim", extra = ["ag-ui", "anthropic", "openai"] },
     { name = "python-dotenv" },
@@ -1880,7 +1880,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "aiosqlite", specifier = ">=0.20" },
-    { name = "haiku-rag-slim", editable = "haiku_rag_slim" },
+    { name = "reference-rag-slim", editable = "reference_rag_slim" },
     { name = "logfire", extras = ["starlette"], specifier = ">=3.17.0" },
     { name = "pydantic-ai-slim", extras = ["ag-ui", "anthropic", "openai"], specifier = ">=2.71.0,<2.72.0" },
     { name = "python-dotenv", specifier = ">=1.2.1" },
@@ -1889,13 +1889,13 @@ requires-dist = [
 ]
 
 [[package]]
-name = "haiku-rag-evals"
+name = "reference-rag-evals"
 version = "0.114.1"
 source = { editable = "evaluations" }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "datasets" },
-    { name = "haiku-rag-slim" },
+    { name = "reference-rag-slim" },
     { name = "huggingface-hub" },
     { name = "pydantic-ai-slim", extra = ["evals", "logfire"] },
     { name = "python-dotenv" },
@@ -1907,7 +1907,7 @@ dependencies = [
 requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.12.0" },
     { name = "datasets", specifier = ">=4.6.1" },
-    { name = "haiku-rag-slim", editable = "haiku_rag_slim" },
+    { name = "reference-rag-slim", editable = "reference_rag_slim" },
     { name = "huggingface-hub", specifier = ">=0.20.0" },
     { name = "pydantic-ai-slim", extras = ["evals", "logfire"], specifier = ">=1.81.0" },
     { name = "python-dotenv", specifier = ">=1.2.2" },
@@ -1916,9 +1916,9 @@ requires-dist = [
 ]
 
 [[package]]
-name = "haiku-rag-slim"
+name = "reference-rag-slim"
 version = "0.114.1"
-source = { editable = "haiku_rag_slim" }
+source = { editable = "reference_rag_slim" }
 dependencies = [
     { name = "charset-normalizer" },
     { name = "docling-core" },
@@ -2019,7 +2019,7 @@ requires-dist = [
     { name = "docling-parse", marker = "extra == 'docling'", specifier = "==7.27.1" },
     { name = "fastapi", marker = "extra == 'ingester'", specifier = ">=0.125" },
     { name = "fastmcp", specifier = ">=4.0.2,<5.0.0" },
-    { name = "haiku-rag-slim", extras = ["s3"], marker = "extra == 'ingester'", editable = "haiku_rag_slim" },
+    { name = "reference-rag-slim", extras = ["s3"], marker = "extra == 'ingester'", editable = "reference_rag_slim" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "jinja2", specifier = ">=3.1.0" },
     { name = "lancedb", specifier = "==0.41.0" },

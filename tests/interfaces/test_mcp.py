@@ -5,11 +5,11 @@ from unittest.mock import AsyncMock
 import pytest
 from fastmcp.exceptions import ToolError
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.mcp import DocumentInfo, create_mcp_server
-from haiku.rag.mcp import _covering as _mcp_covering
-from haiku.rag.store.exceptions import UnknownDatabaseError
-from haiku.rag.store.models import Chunk, Document, SearchResult
+from reference_rag.client import ReferenceRAG
+from reference_rag.mcp import DocumentInfo, create_mcp_server
+from reference_rag.mcp import _covering as _mcp_covering
+from reference_rag.store.exceptions import UnknownDatabaseError
+from reference_rag.store.models import Chunk, Document, SearchResult
 from tests.multi_db.helpers import _config, _seed, _seed_expandable
 
 
@@ -18,7 +18,7 @@ def mock_embedder(monkeypatch):
     """Monkeypatch the embedder to return deterministic vectors."""
     import random
 
-    from haiku.rag.embeddings import EmbedderWrapper
+    from reference_rag.embeddings import EmbedderWrapper
 
     async def fake_embed_query(self, text):
         random.seed(hash(text) % (2**32))
@@ -38,7 +38,7 @@ def mock_embedder(monkeypatch):
 @pytest.fixture
 def multimodal_embedder(monkeypatch):
     """An embedder reporting image support, so the image-query tool registers."""
-    from haiku.rag.embeddings import EmbedderWrapper
+    from reference_rag.embeddings import EmbedderWrapper
 
     class StubMultimodal(EmbedderWrapper):
         supports_images = True
@@ -47,14 +47,14 @@ def multimodal_embedder(monkeypatch):
             super().__init__(embedder=None, vector_dim=2560)
 
     monkeypatch.setattr(
-        "haiku.rag.embeddings.get_embedder", lambda *a, **kw: StubMultimodal()
+        "reference_rag.embeddings.get_embedder", lambda *a, **kw: StubMultimodal()
     )
 
 
 @pytest.fixture
 async def mcp_db(temp_db_path):
     """Create a test database with sample documents."""
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await rag.create_document(
             "Artificial intelligence is transforming industries worldwide.",
             title="AI Overview",
@@ -79,7 +79,7 @@ async def two_dbs(tmp_path):
 
 
 def _covering_all(config):
-    from haiku.rag.client.scope import DatabaseScope
+    from reference_rag.client.scope import DatabaseScope
 
     return _mcp_covering(DatabaseScope.resolve(config), config)
 
@@ -156,10 +156,10 @@ class TestMCPReadTools:
     @pytest.mark.filterwarnings("ignore:Found propagated trace context:RuntimeWarning")
     async def test_search_documents_carries_the_matched_chunks_metadata(self, mcp_db):
         """The chunk's own metadata reaches the text the model reads, over the
-        wire, without haiku.rag's structural keys."""
+        wire, without reference-rag's structural keys."""
         from fastmcp import Client
 
-        async with HaikuRAG(mcp_db, create=True) as rag:
+        async with ReferenceRAG(mcp_db, create=True) as rag:
             doc = await rag.get_document_by_uri("test://ai-overview")
             embedding = (await rag.embedder.embed_documents(["x"]))[0]
             await rag.chunk_repository.create(
@@ -250,8 +250,8 @@ async def outlined_db(temp_db_path):
 
     Rows are written through the repositories, so no embedder is involved.
     Returns the path and the document id."""
-    from haiku.rag.store.models.document import Document as DocumentModel
-    from haiku.rag.store.models.document_item import DocumentItem
+    from reference_rag.store.models.document import Document as DocumentModel
+    from reference_rag.store.models.document_item import DocumentItem
 
     def header(pos, level, text):
         return DocumentItem(
@@ -274,7 +274,7 @@ async def outlined_db(temp_db_path):
             page_numbers=[pos // 4 + 1],
         )
 
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         doc = await rag.document_repository.create(
             DocumentModel(content="x", uri="test://outlined", title="Outlined")
         )
@@ -343,8 +343,8 @@ class TestMCPDocumentNavigation:
     async def test_a_section_stops_at_the_next_heading_across_a_position_gap(
         self, temp_db_path
     ):
-        from haiku.rag.store.models.document import Document as DocumentModel
-        from haiku.rag.store.models.document_item import DocumentItem
+        from reference_rag.store.models.document import Document as DocumentModel
+        from reference_rag.store.models.document_item import DocumentItem
 
         def item(pos, label, text, level=0):
             return DocumentItem(
@@ -356,7 +356,7 @@ class TestMCPDocumentNavigation:
                 heading_level=level,
             )
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             doc = await rag.document_repository.create(
                 DocumentModel(content="x", uri="test://gapped", title="Gapped")
             )
@@ -415,9 +415,9 @@ class TestMCPDocumentNavigation:
         assert section.structured_content["content"] == "Methods\n\npara9"
 
     async def test_source_routes_to_the_database_holding_the_document(self, two_dbs):
-        from haiku.rag.store.models.document_item import DocumentItem
+        from reference_rag.store.models.document_item import DocumentItem
 
-        async with HaikuRAG(config=two_dbs, sources=["beta"]) as beta:
+        async with ReferenceRAG(config=two_dbs, sources=["beta"]) as beta:
             [doc] = await beta.list_documents()
             await beta.document_item_repository.create_items(
                 doc.id,
@@ -458,7 +458,7 @@ class TestMCPSearchResultShape:
         async def fake_search(self, *args, **kwargs):
             return results
 
-        monkeypatch.setattr(HaikuRAG, "search", fake_search)
+        monkeypatch.setattr(ReferenceRAG, "search", fake_search)
 
     async def test_text_ranks_then_one_image_per_distinct_picture(
         self, mcp_db, monkeypatch
@@ -554,10 +554,10 @@ class TestMCPSearchResultShape:
         section tools."""
         import re
 
-        from haiku.rag.store.models.document_item import DocumentItem
+        from reference_rag.store.models.document_item import DocumentItem
 
         for name in ("alpha", "beta"):
-            async with HaikuRAG(config=two_dbs, sources=[name]) as rag:
+            async with ReferenceRAG(config=two_dbs, sources=[name]) as rag:
                 [doc] = await rag.list_documents()
                 await rag.document_item_repository.create_items(
                     doc.id,
@@ -611,14 +611,14 @@ class TestMCPDescribesItself:
 
         assert instructions
         assert server_info is not None
-        assert server_info.version == metadata.version("haiku.rag-slim")
+        assert server_info.version == metadata.version("reference-rag-slim")
 
     async def test_instructions_name_the_collections_when_covering_several(
         self, two_dbs
     ):
         from fastmcp import Client
 
-        from haiku.rag.client.scope import DatabaseScope
+        from reference_rag.client.scope import DatabaseScope
 
         async with Client(_covering_all(two_dbs)) as client:
             covering_both = client.instructions
@@ -633,7 +633,7 @@ class TestMCPDescribesItself:
     async def test_instructions_carry_the_domain_preamble(self, mcp_db):
         from fastmcp import Client
 
-        from haiku.rag.config import get_config
+        from reference_rag.config import get_config
 
         config = get_config().model_copy(deep=True)
         config.prompts.domain_preamble = "Everything here is about zebras."
@@ -759,7 +759,7 @@ class TestMCPExecuteCode:
         assert "NameError" in second.content[0].text
 
     async def test_every_call_closes_its_sandbox(self, mcp_db, monkeypatch):
-        from haiku.rag.sandbox import Sandbox
+        from reference_rag.sandbox import Sandbox
 
         closed = []
         close = Sandbox.close
@@ -778,7 +778,7 @@ class TestMCPExecuteCode:
         assert closed[0] is not closed[1]
 
     async def test_a_program_reaches_chunk_metadata(self, mcp_db):
-        async with HaikuRAG(mcp_db, create=True) as rag:
+        async with ReferenceRAG(mcp_db, create=True) as rag:
             doc = await rag.get_document_by_uri("test://ai-overview")
             embedding = (await rag.embedder.embed_documents(["x"]))[0]
             await rag.chunk_repository.create(
@@ -916,7 +916,7 @@ class TestMCPImageQuery:
             seen.update(query=query, **kwargs)
             return []
 
-        monkeypatch.setattr(HaikuRAG, "search", fake_search)
+        monkeypatch.setattr(ReferenceRAG, "search", fake_search)
 
         mcp = create_mcp_server(mcp_db)
         names = {t.name for t in await mcp.list_tools()}
@@ -979,7 +979,7 @@ class TestMCPErrorContract:
             searched.append(query)
             return []
 
-        monkeypatch.setattr(HaikuRAG, "search", fake_search)
+        monkeypatch.setattr(ReferenceRAG, "search", fake_search)
 
         result = await _call(
             create_mcp_server(mcp_db), "search_documents_by_image", image_base64=payload
@@ -998,7 +998,7 @@ class TestMCPErrorContract:
         async def boom(self, *args, **kwargs):
             raise RuntimeError("boom at /secret/path")
 
-        monkeypatch.setattr(HaikuRAG, "search", boom)
+        monkeypatch.setattr(ReferenceRAG, "search", boom)
         result = await _call(
             create_mcp_server(mcp_db), "execute_code", code="await search('x')"
         )
@@ -1021,7 +1021,7 @@ class TestMCPErrorContract:
         async def boom(self, *args, **kw):
             raise RuntimeError("boom at /secret/path")
 
-        monkeypatch.setattr(HaikuRAG, client_method, boom)
+        monkeypatch.setattr(ReferenceRAG, client_method, boom)
         result = await _call(create_mcp_server(mcp_db), tool_name, **kwargs)
 
         assert result.is_error
@@ -1037,12 +1037,12 @@ class TestAgentPlugins:
         import json
 
         claude_plugin = json.loads(
-            (self.root / "plugins/haiku-rag/.claude-plugin/plugin.json").read_text(
+            (self.root / "plugins/reference-rag/.claude-plugin/plugin.json").read_text(
                 encoding="utf-8"
             )
         )
         codex_plugin = json.loads(
-            (self.root / "plugins/haiku-rag/.codex-plugin/plugin.json").read_text(
+            (self.root / "plugins/reference-rag/.codex-plugin/plugin.json").read_text(
                 encoding="utf-8"
             )
         )
@@ -1053,35 +1053,35 @@ class TestAgentPlugins:
             (self.root / ".agents/plugins/marketplace.json").read_text(encoding="utf-8")
         )
         servers = json.loads(
-            (self.root / "plugins/haiku-rag/.mcp.json").read_text(encoding="utf-8")
+            (self.root / "plugins/reference-rag/.mcp.json").read_text(encoding="utf-8")
         )
 
-        assert claude_plugin["name"] == codex_plugin["name"] == "haiku-rag"
+        assert claude_plugin["name"] == codex_plugin["name"] == "reference-rag"
         assert claude_plugin["description"]
         assert codex_plugin["description"]
         assert codex_plugin["skills"] == "./skills/"
         assert codex_plugin["mcpServers"] == "./.mcp.json"
         [claude_entry] = claude_marketplace["plugins"]
         assert claude_entry["name"] == claude_plugin["name"]
-        assert claude_entry["source"] == "./plugins/haiku-rag"
+        assert claude_entry["source"] == "./plugins/reference-rag"
         [codex_entry] = codex_marketplace["plugins"]
         assert codex_entry["name"] == codex_plugin["name"]
-        assert codex_entry["source"]["path"] == "./plugins/haiku-rag"
-        assert servers["mcpServers"]["haiku-rag"]["args"] == ["mcp", "--stdio"]
+        assert codex_entry["source"]["path"] == "./plugins/reference-rag"
+        assert servers["mcpServers"]["reference-rag"]["args"] == ["mcp", "--stdio"]
 
     async def test_the_skill_pre_approves_every_tool_the_server_registers(
         self, mcp_db, multimodal_embedder
     ):
         import yaml
 
-        text = (self.root / "plugins/haiku-rag/skills/haiku-rag/SKILL.md").read_text(
+        text = (self.root / "plugins/reference-rag/skills/reference-rag/SKILL.md").read_text(
             encoding="utf-8"
         )
         _, frontmatter, _ = text.split("---", 2)
         skill = yaml.safe_load(frontmatter)
-        prefix = "mcp__plugin_haiku-rag_haiku-rag__"
+        prefix = "mcp__plugin_reference-rag_reference-rag__"
 
-        assert skill["name"] == "haiku-rag"
+        assert skill["name"] == "reference-rag"
         assert skill["description"]
         assert all(tool.startswith(prefix) for tool in skill["allowed-tools"])
         approved = {tool.removeprefix(prefix) for tool in skill["allowed-tools"]}
@@ -1092,7 +1092,7 @@ class TestAgentPlugins:
 @pytest.fixture
 def store_opens(mcp_db, monkeypatch) -> list:
     """Every `Store` opened after `mcp_db` is built."""
-    from haiku.rag.store.engine import Store
+    from reference_rag.store.engine import Store
 
     opens = []
     initialize = Store._initialize
@@ -1144,11 +1144,11 @@ class TestMCPClientLifetime:
     ):
         """The scope is the selection: the server reads the one database it
         names, and results carry that name."""
-        from haiku.rag.client.scope import DatabaseScope
-        from haiku.rag.config.models import AppConfig, LanceDBConfig
+        from reference_rag.client.scope import DatabaseScope
+        from reference_rag.config.models import AppConfig, LanceDBConfig
 
         other = tmp_path / "beta.lancedb"
-        async with HaikuRAG(other, create=True) as rag:
+        async with ReferenceRAG(other, create=True) as rag:
             await rag.create_document(
                 "Zebras graze on the savannah.", title="Zebras", uri="test://zebras"
             )
@@ -1173,8 +1173,8 @@ class TestMCPClientLifetime:
 
     def test_the_public_factory_refuses_a_path_beside_a_configured_set(self, tmp_path):
         """A path and `lancedb.databases` both place the database."""
-        from haiku.rag.config.models import AppConfig, LanceDBConfig
-        from haiku.rag.store.exceptions import AmbiguousDatabaseError
+        from reference_rag.config.models import AppConfig, LanceDBConfig
+        from reference_rag.store.exceptions import AmbiguousDatabaseError
 
         config = AppConfig(
             lancedb=LanceDBConfig(databases={"alpha": str(tmp_path / "a")})
@@ -1188,9 +1188,9 @@ class TestMCPClientLifetime:
     ):
         """`run_mcp` passes the resolved scope, not a path and not a derived
         configuration: the scope keeps both the URI and the name."""
-        from haiku.rag.app import HaikuRAGApp
-        from haiku.rag.client.scope import DatabaseScope
-        from haiku.rag.config.models import AppConfig, LanceDBConfig
+        from reference_rag.app import ReferenceRAGApp
+        from reference_rag.client.scope import DatabaseScope
+        from reference_rag.config.models import AppConfig, LanceDBConfig
 
         config = AppConfig(
             lancedb=LanceDBConfig(databases={"prod": "s3://bucket/prod.lancedb"})
@@ -1202,8 +1202,8 @@ class TestMCPClientLifetime:
             seen.update(scope=scope, config=config)
             return server
 
-        monkeypatch.setattr("haiku.rag.app._mcp_server_covering", fake_covering)
-        app = HaikuRAGApp(
+        monkeypatch.setattr("reference_rag.app._mcp_server_covering", fake_covering)
+        app = ReferenceRAGApp(
             scope=DatabaseScope.resolve(config, database_name="prod"), config=config
         )
 
@@ -1241,7 +1241,7 @@ class TestMCPClientLifetime:
     async def test_same_dim_drift_starts(self, mcp_db):
         """Same-dimension identity drift warns on a read-only open and raises
         on a writable one; the server starts, so it opened read-only."""
-        from haiku.rag.config import get_config
+        from reference_rag.config import get_config
 
         drifted = get_config().model_copy(deep=True)
         drifted.embeddings.model.name = "a-different-model"

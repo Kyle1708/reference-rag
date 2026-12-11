@@ -36,10 +36,18 @@ uv run --no-dev python examples/thesis-guide/web_demo.py --library
 | 入口 | 内容 |
 | --- | --- |
 | [论文指南示例](examples/thesis-guide/) | 导入、混合检索、证据核对与轻量网页 |
-| [RAG 核心](haiku_rag_slim/haiku/rag/) | 转换、切块、向量、存储、Agent 与引用 |
+| [RAG 核心](reference_rag_slim/reference_rag/) | 转换、切块、向量、存储、Agent 与引用 |
 | [完整 Web 应用](app/README.md) | 聊天、知识库检查与导入任务 |
 | [评测](evaluations/) | 检索与问答评估 |
 
+## Python 客户端
+
+```python
+from reference_rag.client import ReferenceRAG
+```
+
+本地配置文件名为 `reference-rag.yaml`；已有配置可通过 `reference-rag --config <文件路径>` 选择。已有 LanceDB 文档库可继续按原路径打开。
+
 ## 代码来源
 
-本项目基于 [haiku.rag 0.114.1](https://github.com/ggozad/haiku.rag/tree/10753d7d781d49b65dd47d5e1632cb4da42487a3)，保留上游 [MIT 许可证](LICENSE) 和版权声明。本仓库的项目名与命令入口为 `reference-rag`，例如 `uv run --no-dev reference-rag --help`。底层 Python 导入路径仍为 `haiku.rag`。
+本项目基于 [上游 0.114.1 源码](https://github.com/ggozad/haiku.rag/tree/10753d7d781d49b65dd47d5e1632cb4da42487a3)，保留上游 [MIT 许可证](LICENSE) 和版权声明。本仓库的项目名与命令入口为 `reference-rag`，例如 `uv run --no-dev reference-rag --help`。

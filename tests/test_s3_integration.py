@@ -10,14 +10,14 @@ from uuid import uuid4
 import obstore
 import pytest
 
-from haiku.rag.app import HaikuRAGApp
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.scope import DatabaseScope
-from haiku.rag.config.models import AppConfig, LanceDBConfig
-from haiku.rag.s3 import make_s3_store
-from haiku.rag.store.engine import ConnectionMode, Store
-from haiku.rag.store.repositories.document import DocumentRepository
-from haiku.rag.store.schema import is_blob
+from reference_rag.app import ReferenceRAGApp
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.scope import DatabaseScope
+from reference_rag.config.models import AppConfig, LanceDBConfig
+from reference_rag.s3 import make_s3_store
+from reference_rag.store.engine import ConnectionMode, Store
+from reference_rag.store.repositories.document import DocumentRepository
+from reference_rag.store.schema import is_blob
 from tests.services import reachable
 from tests.store.test_v0_114_0_migration import at_previous_release
 
@@ -91,13 +91,13 @@ def _remote_scope(config: AppConfig) -> DatabaseScope:
 @asynccontextmanager
 async def _remote_client(config: AppConfig):
     """A client on the configured S3 database, asserting it went there."""
-    async with HaikuRAG(config=config, create=True) as rag:
+    async with ReferenceRAG(config=config, create=True) as rag:
         assert rag.store._connection_mode is ConnectionMode.OBJECT_STORAGE
         yield rag
 
 
 async def test_store_connect_and_create(tmp_path, config):
-    from haiku.rag.store.info import get_database_stats
+    from reference_rag.store.info import get_database_stats
 
     async with Store(_uri(config), config=config, create=True) as store:
         stats = await get_database_stats(store.db)
@@ -111,8 +111,8 @@ async def test_store_vacuum(tmp_path, config):
 
 
 async def test_store_add_document(tmp_path, config):
-    from haiku.rag.store.info import get_database_stats
-    from haiku.rag.store.schema import DocumentRecord
+    from reference_rag.store.info import get_database_stats
+    from reference_rag.store.schema import DocumentRecord
 
     async with Store(_uri(config), config=config, create=True) as store:
         doc = DocumentRecord(content="The quick brown fox jumps over the lazy dog.")
@@ -177,7 +177,7 @@ async def test_app_info(capsys, config):
     async with _remote_client(config) as rag:
         await rag.create_document("Info test document.", uri="test://info")
 
-    app = HaikuRAGApp(scope=_remote_scope(config), config=config)
+    app = ReferenceRAGApp(scope=_remote_scope(config), config=config)
     await app.info()
 
     out = capsys.readouterr().out
@@ -187,7 +187,7 @@ async def test_app_info(capsys, config):
 
 
 async def test_app_info_empty_db(capsys, config):
-    app = HaikuRAGApp(scope=_remote_scope(config), config=config)
+    app = ReferenceRAGApp(scope=_remote_scope(config), config=config)
     await app.info()
 
     out = capsys.readouterr().out

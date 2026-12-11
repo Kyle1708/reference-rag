@@ -1,10 +1,10 @@
-# haiku.rag Docker Compose Example
+# reference-rag Docker Compose Example
 
-Run haiku.rag with docling-serve for remote document processing, continuous ingestion via `haiku-ingester`, and a read-only MCP server.
+Run reference-rag with docling-serve for remote document processing, continuous ingestion via `reference-rag-ingester`, and a read-only MCP server.
 
 ## Architecture
 
-haiku.rag allows one writing process per database, with any number of
+reference-rag allows one writing process per database, with any number of
 readers, so the example runs the ingester and the MCP server as **two
 separate containers** sharing the same data volume:
 
@@ -13,11 +13,11 @@ separate containers** sharing the same data volume:
   them, so conversions overlap and one restarting does not stall ingest.
   For more replicas, duplicate the service block and add its URL to
   `providers.docling_serve.base_url`.
-- **haiku-ingester**: the one writer. Watches `/docs`, ingests new and
+- **reference-rag-ingester**: the one writer. Watches `/docs`, ingests new and
   changed files, queues retries, exposes the control plane on port 8765.
-- **haiku-rag**: read-only MCP server on port 8001.
+- **reference-rag**: read-only MCP server on port 8001.
 
-Both haiku containers run the published slim image with the same config
+Both reference-rag containers use a locally built slim image with the same config
 file. Compose overrides the image's default command to give each its role.
 The slim image has no Docling and converts through docling-serve.
 
@@ -28,66 +28,40 @@ The slim image has no Docling and converts through docling-serve.
 mkdir -p data docs
 
 # Create config file from example (required)
-cp haiku.rag.yaml.example haiku.rag.yaml
+cp reference-rag.yaml.example reference-rag.yaml
 
-# Start services (pulls ghcr.io/ggozad/haiku.rag-slim:latest)
-docker compose up -d
+# Build this checkout and start the services
+docker compose up --build -d
 ```
 
 Place documents in `docs/` for automatic indexing.
-
-### Building locally for development
-
-The example pulls the published image. To run a local build of
-`haiku.rag-slim` instead, add a `docker-compose.override.yml` next to
-`docker-compose.yml`, which Compose loads automatically:
-
-```yaml
-services:
-  haiku-ingester:
-    build:
-      context: ../..
-      dockerfile: docker/Dockerfile.slim
-  haiku-rag:
-    build:
-      context: ../..
-      dockerfile: docker/Dockerfile.slim
-```
-
-Then:
-
-```bash
-docker compose build         # builds & tags as ghcr.io/ggozad/haiku.rag-slim:latest
-docker compose up -d         # uses the local image
-docker compose pull          # back to the published image when done
-```
 
 ## Volume Mounts
 
 | Host Path | Container Path | Mounted on | Purpose |
 |-----------|----------------|------------|---------|
-| `./data` | `/data` | both haiku containers | Persistent LanceDB + ingester queue |
-| `./docs` | `/docs` | `haiku-ingester` only | Documents to ingest (watched by the FS source) |
-| `./haiku.rag.yaml` | `/app/haiku.rag.yaml` | both haiku containers | Configuration file |
+| `./data` | `/data` | both reference-rag containers | Persistent LanceDB + ingester queue |
+| `./docs` | `/docs` | `reference-rag-ingester` only | Documents to ingest (watched by the FS source) |
+| `./reference-rag.yaml` | `/app/reference-rag.yaml` | both reference-rag containers | Configuration file |
 
-`haiku.rag.yaml` must exist before `docker compose up`, or Docker creates a directory in its place. The example config sets the `root: /docs` of its one source under `ingester.databases` - this is the **container path**, not your host path. Documents placed in `./docs` on your host will appear at `/docs` inside the container.
+`reference-rag.yaml` must exist before `docker compose up`, or Docker creates a directory in its place. The example config sets the `root: /docs` of its one source under `ingester.databases` - this is the **container path**, not your host path. Documents placed in `./docs` on your host will appear at `/docs` inside the container.
 
 ## Usage
 
 Files dropped into `./docs/` on the host are picked up by the ingester, through
 filesystem events and a periodic sweep.
 
-The `haiku-rag` container runs in read-only mode, so use it for queries:
+The `reference-rag` container runs in read-only mode, so use it for queries:
 
 ```bash
 # List documents
-docker compose exec haiku-rag haiku-rag list
+docker compose exec reference-rag reference-rag list
 
 # Search
-docker compose exec haiku-rag haiku-rag search "your query"
+docker compose exec reference-rag reference-rag search "your query"
 
 # Ask questions
-docker compose exec haiku-rag haiku-rag ask "What is haiku.rag?"
+docker compose exec reference-rag reference-rag ask "What is reference-rag?"
 ```
 
 Check ingester progress via its control plane:
@@ -110,7 +84,7 @@ docling-serve and the MCP server are published on `127.0.0.1` only. The MCP serv
 
 ## Configuration
 
-The setup uses `haiku.rag-slim` image configured to use docling-serve for document processing:
+The setup uses `reference-rag-slim` image configured to use docling-serve for document processing:
 
 ```yaml
 processing:
@@ -124,19 +98,19 @@ providers:
       - http://docling-serve-2:5001
 ```
 
-Edit `haiku.rag.yaml` to configure providers, embeddings, and other settings. See the [Configuration documentation](https://ggozad.github.io/haiku.rag/configuration/) for all options.
+Edit `reference-rag.yaml` to configure providers, embeddings, and other settings. See the [Configuration documentation](https://github.com/Kyle1708/reference-rag/blob/main/docs/configuration/index.md) for all options.
 
 For API keys (OpenAI, Anthropic, etc.), set them as environment variables:
 
 ```bash
 export OPENAI_API_KEY=your-key-here
 export ANTHROPIC_API_KEY=your-key-here
-docker compose up -d
+docker compose up --build -d
 ```
 
 The ingester container binds the control plane to `0.0.0.0` so the host
 port-mapping works. The example config requires a bearer token via
-`INGESTER_TOKEN`. Both haiku containers load that config and fail to start
+`INGESTER_TOKEN`. Both reference-rag containers load that config and fail to start
 without it, so set it in `.env` (gitignored) alongside the API keys before
 bringing the stack up:
 
@@ -148,13 +122,13 @@ echo "INGESTER_TOKEN=$(openssl rand -hex 32)" >> .env
 
 By default the queue is a SQLite file on the `./data` volume. To run it on
 Postgres instead, point `ingester.queue.dburi` at the server in
-`haiku.rag.yaml`:
+`reference-rag.yaml`:
 
 ```yaml
 ingester:
   queue:
-    dburi: postgresql+asyncpg://haiku:secret@postgres:5432/haiku_rag
-    namespace: haiku
+    dburi: postgresql+asyncpg://reference_rag:secret@postgres:5432/reference_rag
+    namespace: reference-rag
 ```
 
 A server queue needs a `namespace`, and the ingester never creates a server
@@ -168,19 +142,19 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      - POSTGRES_USER=haiku
+      - POSTGRES_USER=reference_rag
       - POSTGRES_PASSWORD=secret
-      - POSTGRES_DB=haiku_rag
+      - POSTGRES_DB=reference_rag
     volumes:
       - ./pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "haiku", "-d", "haiku_rag"]
+      test: ["CMD", "pg_isready", "-U", "reference_rag", "-d", "reference_rag"]
       interval: 5s
       timeout: 3s
       retries: 12
     restart: unless-stopped
 
-  haiku-ingester:
+  reference-rag-ingester:
     depends_on:
       postgres:
         condition: service_healthy
@@ -189,18 +163,18 @@ services:
 Create the tables once Postgres is up, then start the stack:
 
 ```bash
-docker compose up -d postgres
-docker compose run --rm haiku-ingester haiku-ingester --config /app/haiku.rag.yaml queue init
-docker compose up -d
+docker compose up --build -d postgres
+docker compose run --rm reference-rag-ingester reference-rag-ingester --config /app/reference-rag.yaml queue init
+docker compose up --build -d
 ```
 
 Several ingesters can share one Postgres queue, each under its own
 namespace. Each still writes databases of its own: the one-writer rule is
-haiku.rag's and holds on every store, LanceDB Cloud included.
+reference-rag's and holds on every store, LanceDB Cloud included.
 
 ## Documentation
 
-- [Remote Processing](https://ggozad.github.io/haiku.rag/remote-processing/)
-- [Configuration](https://ggozad.github.io/haiku.rag/configuration/)
-- [CLI Commands](https://ggozad.github.io/haiku.rag/cli/)
-- [MCP Server](https://ggozad.github.io/haiku.rag/mcp/)
+- [Remote Processing](https://github.com/Kyle1708/reference-rag/blob/main/docs/remote-processing.md)
+- [Configuration](https://github.com/Kyle1708/reference-rag/blob/main/docs/configuration/index.md)
+- [CLI Commands](https://github.com/Kyle1708/reference-rag/blob/main/docs/cli.md)
+- [MCP Server](https://github.com/Kyle1708/reference-rag/blob/main/docs/mcp.md)

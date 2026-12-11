@@ -1,7 +1,7 @@
 """Postgres-backed queue tests. Marked `integration` (excluded in CI). The
 `postgres_dburi` fixture connects to the docker-compose `postgres` service
 (`docker compose -f tests/docker/docker-compose.yml up -d`), or uses
-HAIKU_RAG_TEST_PG_DBURI when set, and skips when neither is reachable. They
+REFERENCE_RAG_TEST_PG_DBURI when set, and skips when neither is reachable. They
 exercise the dialect-specific SQL the SQLite suite cannot: ON CONFLICT, COALESCE
 upserts, the partial unique index, and FOR UPDATE SKIP LOCKED under real
 concurrent connections.
@@ -21,8 +21,8 @@ from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import (
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import (
     APIConfig,
     AppConfig,
     FSSourceConfig,
@@ -33,12 +33,12 @@ from haiku.rag.config import (
     RetryPolicyConfig,
     WorkerConfig,
 )
-from haiku.rag.ingester.app import IngesterApp
-from haiku.rag.ingester.exceptions import QueueError
-from haiku.rag.ingester.queue.db import SCHEMA_VERSION, metadata
-from haiku.rag.ingester.queue.migrations import apply_migrations, open_queue
-from haiku.rag.ingester.queue.models import FileCounts, JobOp, JobStatus, SyncRow
-from haiku.rag.ingester.queue.repository import JobRepo, SyncStateRepo
+from reference_rag.ingester.app import IngesterApp
+from reference_rag.ingester.exceptions import QueueError
+from reference_rag.ingester.queue.db import SCHEMA_VERSION, metadata
+from reference_rag.ingester.queue.migrations import apply_migrations, open_queue
+from reference_rag.ingester.queue.models import FileCounts, JobOp, JobStatus, SyncRow
+from reference_rag.ingester.queue.repository import JobRepo, SyncStateRepo
 from tests.ingester.conftest import seed_file_states
 
 pytestmark = pytest.mark.integration
@@ -498,11 +498,11 @@ async def test_run_batch_as_a_dml_only_role(postgres_dburi, tmp_path):
         await apply_migrations(admin)
         await grant_dml(admin, role_url)
         config = AppConfig(
-            lancedb=LanceDBConfig(databases={"haiku.rag": str(db_path)}),
+            lancedb=LanceDBConfig(databases={"reference-rag": str(db_path)}),
             ingester=IngesterConfig(
                 queue=QueueConfig(dburi=role_url, namespace="t"),
                 databases={
-                    "haiku.rag": IngestedDatabase(
+                    "reference-rag": IngestedDatabase(
                         sources=[
                             FSSourceConfig(
                                 type="fs",
@@ -525,7 +525,7 @@ async def test_run_batch_as_a_dml_only_role(postgres_dburi, tmp_path):
         report = await IngesterApp(config=config).run_batch()
 
         assert (report.succeeded, report.dead) == (1, 0)
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             document = await rag.get_document_by_uri(uri)
         assert document is not None
         assert document.metadata["source_id"] == "local"

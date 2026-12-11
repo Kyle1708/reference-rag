@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 from watchfiles import Change
 
-from haiku.rag.converters.docling_local import DoclingLocalConverter
-from haiku.rag.converters.docling_serve import DoclingServeConverter
-from haiku.rag.converters.text_utils import TextFileHandler
-from haiku.rag.sources.filter import FileFilter, _default_supported_extensions
+from reference_rag.converters.docling_local import DoclingLocalConverter
+from reference_rag.converters.docling_serve import DoclingServeConverter
+from reference_rag.converters.text_utils import TextFileHandler
+from reference_rag.sources.filter import FileFilter, _default_supported_extensions
 
 
 def test_default_supported_extensions_returns_nonempty_list():

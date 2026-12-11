@@ -2,11 +2,11 @@ import asyncio
 
 import logfire
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.documents import DocumentImport
-from haiku.rag.config import get_config
-from haiku.rag.embeddings import EmbedderWrapper
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.documents import DocumentImport
+from reference_rag.config import get_config
+from reference_rag.embeddings import EmbedderWrapper
+from reference_rag.store.models.chunk import Chunk
 from tests.documents import docling_doc
 from tests.locks import ObservedLock, assert_waiting_for_lock
 from tests.spans import Tree
@@ -26,7 +26,7 @@ async def test_import_spans_report_each_phase(temp_db_path, exporter):
     """Embed, items and store are sibling phases, each counting its own work."""
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client.store.embedder = _StubEmbedder(dim)
         with logfire.span("test.parent"):
             doc = await client.import_document(
@@ -41,7 +41,7 @@ async def test_import_spans_report_each_phase(temp_db_path, exporter):
     tree = Tree(exporter)
     for name in ("document.embed", "document.items", "document.store"):
         assert tree.parent_of(name) == "test.parent"
-        assert tree.one(name).instrumentation_scope.name == "haiku.rag"
+        assert tree.one(name).instrumentation_scope.name == "reference-rag"
 
     attrs = tree.attrs("document.embed")
     assert attrs["chunks"] == 2
@@ -67,7 +67,7 @@ async def test_embed_span_is_emitted_when_nothing_needs_embedding(
     """Pre-embedded chunks still get the phase, with `chunks_embedded=0`."""
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client.store.embedder = _StubEmbedder(dim)
         await client.import_document(
             docling_doc("a", "Alpha document body"),
@@ -86,7 +86,7 @@ async def test_store_span_reports_update_when_the_uri_is_already_taken(
     """The create path resolves create-vs-update under the write lock."""
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client.store.embedder = _StubEmbedder(dim)
         first = await client.import_document(
             docling_doc("a", "Alpha document body"),
@@ -108,7 +108,7 @@ async def test_store_span_reports_update_when_the_uri_is_already_taken(
 async def test_update_path_store_span(temp_db_path, exporter):
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client.store.embedder = _StubEmbedder(dim)
         doc = await client.import_document(
             docling_doc("a", "Alpha document body"),
@@ -135,7 +135,7 @@ async def test_update_without_a_docling_document_skips_the_items_phase(
     """Existing items are preserved, so nothing is extracted."""
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client.store.embedder = _StubEmbedder(dim)
         doc = await client.import_document(
             docling_doc("a", "Alpha document body"),
@@ -156,7 +156,7 @@ async def test_batch_store_span(temp_db_path, exporter):
     """`import_documents` writes each table once, so the batch gets one span."""
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client.store.embedder = _StubEmbedder(dim)
         await client.import_documents(
             [
@@ -184,7 +184,7 @@ async def test_ingest_phases_report_the_fetched_uri(temp_db_path, tmp_path, expo
     source = tmp_path / "alpha.md"
     source.write_text("# Alpha\n\nAlpha document body.\n", encoding="utf-8")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client.store.embedder = _StubEmbedder(dim)
         doc = await client.create_document_from_source(source, uri="mem://override")
 
@@ -214,7 +214,7 @@ async def test_store_span_reports_time_waiting_for_the_write_lock(
 ):
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client.store.embedder = _StubEmbedder(dim)
         lock = ObservedLock()
         monkeypatch.setattr(client.store, "_write_lock", lock)

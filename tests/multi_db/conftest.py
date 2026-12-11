@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from haiku.rag.config import get_config
+from reference_rag.config import get_config
 
 
 @pytest.fixture(scope="module")
@@ -16,7 +16,7 @@ def vcr_cassette_dir(request):
 def query_embedding(monkeypatch):
     """Vector search with no embedder behind it, recording the queries
     embedded."""
-    from haiku.rag.embeddings import EmbedderWrapper
+    from reference_rag.embeddings import EmbedderWrapper
 
     embedded: list[str] = []
 

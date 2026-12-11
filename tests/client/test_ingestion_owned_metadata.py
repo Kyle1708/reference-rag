@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from haiku.rag.client import HaikuRAG, documents
-from haiku.rag.sources.fs import FSSource
-from haiku.rag.store.models.document import Document
+from reference_rag.client import ReferenceRAG, documents
+from reference_rag.sources.fs import FSSource
+from reference_rag.store.models.document import Document
 
 FRESHNESS = ("content_type", "md5", "source_revision")
 FORGED = {"content_type": "x/forged", "md5": "forged", "source_revision": "forged"}
@@ -40,7 +40,7 @@ def calls(monkeypatch) -> dict[str, int]:
     return counts
 
 
-async def _ingest(client: HaikuRAG, path: Path, metadata: dict | None = None):
+async def _ingest(client: ReferenceRAG, path: Path, metadata: dict | None = None):
     doc = await client.create_document_from_source(path, metadata=metadata)
     assert isinstance(doc, Document)
     return doc
@@ -54,7 +54,7 @@ def _freshness(doc: Document) -> dict:
 async def test_metadata_update_keeps_the_keys_ingestion_skips_on(
     temp_db_path, source_file, calls
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         ingested = await _ingest(client, source_file)
         assert ingested.id is not None
 
@@ -75,7 +75,7 @@ async def test_metadata_update_keeps_the_keys_ingestion_skips_on(
 async def test_new_revision_with_the_same_bytes_skips_after_a_metadata_update(
     temp_db_path, source_file, calls
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         ingested = await _ingest(client, source_file)
         assert ingested.id is not None
         await client.update_document(ingested.id, metadata={"identifier": "ACC-1"})
@@ -94,7 +94,7 @@ async def test_new_revision_with_the_same_bytes_skips_after_a_metadata_update(
 async def test_content_and_metadata_update_keeps_the_ingestion_keys(
     temp_db_path, source_file
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         ingested = await _ingest(client, source_file)
         assert ingested.id is not None
 
@@ -107,7 +107,7 @@ async def test_content_and_metadata_update_keeps_the_ingestion_keys(
 
 @pytest.mark.vcr()
 async def test_source_ingest_drops_caller_freshness_keys(temp_db_path, source_file):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         ingested = await _ingest(client, source_file, {"team": "docs", **FORGED})
         unchanged = await _ingest(client, source_file, {"team": "docs", **FORGED})
 
@@ -120,7 +120,7 @@ async def test_source_ingest_drops_caller_freshness_keys(temp_db_path, source_fi
 async def test_source_ingest_refetches_after_create_document_over_its_uri(
     temp_db_path, source_file, calls
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         ingested = await _ingest(client, source_file)
         overwritten = await client.create_document(
             "Text a caller wrote over the source's document.", uri=ingested.uri

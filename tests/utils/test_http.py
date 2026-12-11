@@ -4,8 +4,8 @@ import httpx
 import pytest
 from tests.conftest import capture_logs
 
-from haiku.rag.utils import http
-from haiku.rag.utils.http import post_retrying_dropped_connection
+from reference_rag.utils import http
+from reference_rag.utils.http import post_retrying_dropped_connection
 
 
 def _client(failures: list[Exception], calls: list[httpx.Request]):

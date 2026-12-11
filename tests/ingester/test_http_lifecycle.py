@@ -6,18 +6,18 @@ import pytest
 from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import HTTPSourceConfig
-from haiku.rag.ingester.exceptions import EmptyListingError
-from haiku.rag.ingester.pollers.periodic import PeriodicPoller
-from haiku.rag.ingester.queue.models import JobOp, JobStatus
-from haiku.rag.ingester.reconcile import reconcile
-from haiku.rag.ingester.workers.pool import WorkerPool
-from haiku.rag.sources.http import HTTPSource
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import HTTPSourceConfig
+from reference_rag.ingester.exceptions import EmptyListingError
+from reference_rag.ingester.pollers.periodic import PeriodicPoller
+from reference_rag.ingester.queue.models import JobOp, JobStatus
+from reference_rag.ingester.reconcile import reconcile
+from reference_rag.ingester.workers.pool import WorkerPool
+from reference_rag.sources.http import HTTPSource
+from reference_rag.store.models.chunk import Chunk
 from tests.conftest import capture_logs
 
-_POLLER_LOGGER = logging.getLogger("haiku.rag.ingester.pollers.base")
+_POLLER_LOGGER = logging.getLogger("reference_rag.ingester.pollers.base")
 
 SOURCE = "docs"
 GONE = "https://example.com/gone.md"
@@ -26,11 +26,11 @@ KEPT = "https://example.com/kept.md"
 
 @pytest.fixture
 async def client(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         yield rag
 
 
-async def _stored(client: HaikuRAG, uri: str) -> str:
+async def _stored(client: ReferenceRAG, uri: str) -> str:
     doc = DoclingDocument(name="lifecycle")
     doc.add_text(label=DocItemLabel.TEXT, text=f"Content of {uri}.")
     vector_dim = client.store.embedder.vector_dim

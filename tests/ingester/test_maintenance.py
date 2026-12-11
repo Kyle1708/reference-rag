@@ -7,24 +7,24 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from haiku.rag.client import DocumentImport, HaikuRAG
-from haiku.rag.config import MaintenanceConfig, get_config
-from haiku.rag.ingester import maintenance
-from haiku.rag.ingester.maintenance import (
+from reference_rag.client import DocumentImport, ReferenceRAG
+from reference_rag.config import MaintenanceConfig, get_config
+from reference_rag.ingester import maintenance
+from reference_rag.ingester.maintenance import (
     DatabaseMaintenance,
     MaintenanceError,
     MaintenanceResult,
     has_vector_index,
     maintain,
 )
-from haiku.rag.ingester.queue.models import JobOp, JobStatus
-from haiku.rag.ingester.workers.pool import WorkerPool
-from haiku.rag.store.models.chunk import Chunk
-from haiku.rag.store.models.document import Document
+from reference_rag.ingester.queue.models import JobOp, JobStatus
+from reference_rag.ingester.workers.pool import WorkerPool
+from reference_rag.store.models.chunk import Chunk
+from reference_rag.store.models.document import Document
 from tests.conftest import capture_logs
 from tests.documents import docling_doc
 
-_MAINTENANCE_LOGGER = logging.getLogger("haiku.rag.ingester.maintenance")
+_MAINTENANCE_LOGGER = logging.getLogger("reference_rag.ingester.maintenance")
 
 DIM = 16
 
@@ -34,11 +34,11 @@ async def client(temp_db_path):
     config = get_config().model_copy(deep=True)
     config.embeddings.model.vector_dim = DIM
     config.storage.auto_vacuum = False
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         yield rag
 
 
-async def add_chunks(client: HaikuRAG, count: int) -> None:
+async def add_chunks(client: ReferenceRAG, count: int) -> None:
     rng = random.Random(count)
     chunks = [
         Chunk(
@@ -278,7 +278,7 @@ async def test_idle_polling_sees_a_write_within_max_wait(
 async def _job_in_flight(jobs, sync):
     """A running pool holding one job of source `a` until the gate opens."""
     gate = asyncio.Event()
-    worker = AsyncMock(spec=HaikuRAG)
+    worker = AsyncMock(spec=ReferenceRAG)
 
     async def _ingest(uri, **_):
         await gate.wait()

@@ -1,8 +1,8 @@
 # Benchmarks
 
-haiku.rag is evaluated on EnterpriseRAG-Bench, OpenRAG Bench (ORB), T²-RAGBench, HotpotQA, FRAMES and MTRAG. Retrieval, QA accuracy and citation retrieval are scored end to end through the RAG capability, see [Methodology](#methodology).
+reference-rag is evaluated on EnterpriseRAG-Bench, OpenRAG Bench (ORB), T²-RAGBench, HotpotQA, FRAMES and MTRAG. Retrieval, QA accuracy and citation retrieval are scored end to end through the RAG capability, see [Methodology](#methodology).
 
-Each footnote names the haiku.rag version and the judge a row was measured with. Rows are not re-run when either changes, so compare rows that share both. Rows before v0.87.0 ran the capability architecture that release replaced.
+Each footnote names the reference-rag version and the judge a row was measured with. Rows are not re-run when either changes, so compare rows that share both. Rows before v0.87.0 ran the capability architecture that release replaced.
 
 Only the EnterpriseRAG-Bench database has a vector index. Every other number reflects exact brute-force kNN. For the effect of an index, see [Vector indexing](configuration/storage.md#vector-indexing).
 
@@ -42,7 +42,7 @@ cd evaluations
 uv run evaluations download enterprise_rag
 uv run evaluations run enterprise_rag --skip-db --config configs/enterprise_rag.yaml
 uv run python scripts/build_erb_submission.py \
-    ~/.local/share/haiku.rag/evaluations/results/<name>.<trace>.jsonl \
+    ~/.local/share/reference-rag/evaluations/results/<name>.<trace>.jsonl \
     ../EnterpriseRAG-Bench/answers.jsonl \
     --uuid-index ../EnterpriseRAG-Bench/generated_data/uuid_index.json
 
@@ -191,9 +191,9 @@ Comparable with [IBM's published results](https://github.com/IBM/mt-rag-benchmar
 | Retriever | Queries | R@5 | R@10 | nDCG@5 | nDCG@10 |
 |-----------|---------|----:|-----:|-------:|--------:|
 | Elser (IBM) | lastturn | 0.49 | 0.58 | 0.45 | 0.49 |
-| `haiku.rag` | lastturn | 0.501 | 0.600 | 0.455 | 0.497 |
+| `reference-rag` | lastturn | 0.501 | 0.600 | 0.455 | 0.497 |
 | Elser (IBM) | rewrite | 0.52 | 0.64 | 0.48 | 0.54 |
-| `haiku.rag` | rewrite | 0.548 | 0.668 | 0.503 | 0.556 |
+| `reference-rag` | rewrite | 0.548 | 0.668 | 0.503 | 0.556 |
 
 #### QA accuracy and citation retrieval
 
@@ -241,7 +241,7 @@ EnterpriseRAG-Bench reports Recall@10 instead of MAP. MTRAG also reports Recall@
 
 ### QA accuracy
 
-A `pydantic-evals` LLM judge decides whether each answer is correct, and accuracy is the fraction judged correct. The default judge is `ollama:qwen3.8`, pinned so that changing the capability model does not change the judge. `evaluations.judge` in `haiku.rag.yaml` overrides it, including any OpenAI-compatible endpoint.
+A `pydantic-evals` LLM judge decides whether each answer is correct, and accuracy is the fraction judged correct. The default judge is `ollama:qwen3.8`, pinned so that changing the capability model does not change the judge. `evaluations.judge` in `reference-rag.yaml` overrides it, including any OpenAI-compatible endpoint.
 
 A dataset with its own deterministic evaluator is scored by it, and no judge runs. T²-RAGBench is the only one, with `NumberMatchEvaluator`.
 
@@ -253,11 +253,11 @@ A case that ends in an error gets no verdict, and accuracy is over judged cases.
 
 ### Comparing runs
 
-Two runs are compared on the same cases: exact McNemar on the verdicts, the sign test on `cited_map`. Two runs of identical code and config already answer some cases differently, because the capability model samples and vLLM batching reorders near-tied scores, so a small difference needs that test before it means anything. See [Comparing two runs](https://github.com/ggozad/haiku.rag/blob/main/evaluations/README.md#comparing-two-runs) in the evaluations README.
+Two runs are compared on the same cases: exact McNemar on the verdicts, the sign test on `cited_map`. Two runs of identical code and config already answer some cases differently, because the capability model samples and vLLM batching reorders near-tied scores, so a small difference needs that test before it means anything. See [Comparing two runs](https://github.com/Kyle1708/reference-rag/blob/main/evaluations/README.md#comparing-two-runs) in the evaluations README.
 
 ## Running evaluations
 
-The `evaluations` CLI in the repository's `evaluations/` package runs the benchmarks, orchestrated with [`pydantic-evals`](https://github.com/pydantic/pydantic-ai/tree/main/libs/pydantic-evals). Its [README](https://github.com/ggozad/haiku.rag/blob/main/evaluations/README.md) covers installation, every dataset and option, per-case result files, comparing two runs and restricting a run to part of a database.
+The `evaluations` CLI in the repository's `evaluations/` package runs the benchmarks, orchestrated with [`pydantic-evals`](https://github.com/pydantic/pydantic-ai/tree/main/libs/pydantic-evals). Its [README](https://github.com/Kyle1708/reference-rag/blob/main/evaluations/README.md) covers installation, every dataset and option, per-case result files, comparing two runs and restricting a run to part of a database.
 
 ### Pre-built databases
 

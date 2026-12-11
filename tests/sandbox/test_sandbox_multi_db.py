@@ -2,10 +2,10 @@ import shutil
 
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.scope import DatabaseRef, DatabaseScope
-from haiku.rag.sandbox import AnalysisContext, Sandbox
-from haiku.rag.store.exceptions import UnknownDatabaseError
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.scope import DatabaseRef, DatabaseScope
+from reference_rag.sandbox import AnalysisContext, Sandbox
+from reference_rag.store.exceptions import UnknownDatabaseError
 from tests.multi_db.helpers import _config, _seed
 
 
@@ -38,7 +38,7 @@ class TestSerializingTheConnection:
         await _seed(config, "alpha", ["alpha document about cats"])
 
         lock = asyncio.Lock()
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             sandbox = self._sandbox(rag, lock)
             async with sandbox._connection():
                 assert lock.locked()
@@ -59,7 +59,7 @@ class TestSerializingTheConnection:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             (alpha,) = await rag.clients_for(["alpha"])
             sandbox = self._sandbox(rag, Trap())
 
@@ -99,7 +99,7 @@ class TestDocumentsAcrossDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             _, docs, owners = await _mounted(rag)
 
         assert {d.uri for d in docs} == {
@@ -114,7 +114,7 @@ class TestDocumentsAcrossDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             _, docs, owners = await _mounted(rag, sources=["alpha"])
 
         assert [d.uri for d in docs] == ["test://alpha/alpha document about cats"]
@@ -127,7 +127,7 @@ class TestDocumentsAcrossDatabases:
         config = _config(tmp_path, ["alpha"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             _, docs, owners = await _mounted(rag, sources=sources)
 
         assert len(docs) == 1
@@ -140,7 +140,7 @@ class TestDocumentsAcrossDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             sandbox, docs, owners = await _mounted(rag)
             sandbox._owners = owners
             for doc in docs:
@@ -154,10 +154,10 @@ class TestDocumentsAcrossDatabases:
 
 class TestTheSandboxConstructors:
     """`Sandbox` is public and takes a path; `_covering` is for callers that
-    already resolved a scope, as `HaikuRAG._covering` is."""
+    already resolved a scope, as `ReferenceRAG._covering` is."""
 
     async def test_the_public_constructor_resolves_the_path_it_is_given(self, tmp_path):
-        from haiku.rag.config.models import AppConfig
+        from reference_rag.config.models import AppConfig
 
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
@@ -198,8 +198,8 @@ class TestTheSandboxCoversWhatTheCapabilityCovers:
     async def test_the_capability_hands_over_the_scope_it_resolved(self, tmp_path):
         """The sandbox covers the scope the capability resolved, as handed
         over."""
-        from haiku.rag.capabilities.rag import RAGState, create_capability
-        from haiku.rag.config.models import AppConfig
+        from reference_rag.capabilities.rag import RAGState, create_capability
+        from reference_rag.config.models import AppConfig
 
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
@@ -225,7 +225,7 @@ class TestExecutingAcrossDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             sandbox = Sandbox(
                 db_path=None,
                 config=rag._config,
@@ -252,7 +252,7 @@ class TestExecutingAcrossDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             beta = (await rag.clients_for(["beta"]))[0]
             [outside] = await beta.document_repository.list_all(limit=1)
             sandbox = Sandbox(
@@ -282,7 +282,7 @@ class TestSelectionOnOneDatabase:
         config = _config(tmp_path, ["alpha"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             _, docs, owners = await _mounted(rag, sources=[])
 
         assert docs == []
@@ -292,7 +292,7 @@ class TestSelectionOnOneDatabase:
         config = _config(tmp_path, ["alpha"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             with pytest.raises(UnknownDatabaseError, match="beta"):
                 await _mounted(rag, sources=["beta"])
 
@@ -306,7 +306,7 @@ class TestCopiedDatabases:
         shutil.rmtree(tmp_path / "clone.lancedb", ignore_errors=True)
         shutil.copytree(tmp_path / "alpha.lancedb", tmp_path / "clone.lancedb")
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             with pytest.raises(ValueError, match="one document per id") as raised:
                 await _mounted(rag)
 
@@ -322,7 +322,7 @@ class TestListingOrder:
         await _seed(config, "alpha", [f"alpha {i}" for i in range(5)])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             sandbox = Sandbox(
                 db_path=None,
                 config=config,
@@ -341,7 +341,7 @@ class TestListingOrder:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             sandbox = Sandbox(
                 db_path=None,
                 config=config,
@@ -360,7 +360,7 @@ class TestListingOrder:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+        async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
             sandbox = Sandbox(
                 db_path=None,
                 config=config,

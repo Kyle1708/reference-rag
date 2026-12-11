@@ -1,35 +1,35 @@
 # Hooks
 
-Hooks let external packages transform or refuse documents before ingestion, observe document writes and transform searches without forking haiku.rag. Use them for cleaning documents, query rewriting, result annotation, or maintaining state derived from the corpus (a synonym table, an entity index, corpus statistics).
+Hooks let external packages transform or refuse documents before ingestion, observe document writes and transform searches without forking reference-rag. Use them for cleaning documents, query rewriting, result annotation, or maintaining state derived from the corpus (a synonym table, an entity index, corpus statistics).
 
-A hook is a class registered under the `haiku.rag.hooks` entry-point group and activated by name in config. Hooks run everywhere the client runs: CLI, MCP server, RAG capability, and your own code.
+A hook is a class registered under the `reference_rag.hooks` entry-point group and activated by name in config. Hooks run everywhere the client runs: CLI, MCP server, RAG capability, and your own code.
 
 A hook is behaviour for the whole process. It can transform, reject or observe any document or search that passes through the client. Metadata for one source belongs in that source's [metadata provider](ingester/index.md#metadata-providers). The source's configuration names it, and an ingester reload changes it. The ingester's reload refuses a change to `hooks`, which needs a restart.
 
 ## Hook points
 
-Subclass `haiku.rag.hooks.Hook` and override any subset:
+Subclass `reference_rag.hooks.Hook` and override any subset:
 
 | Method | Fires | Use for |
 |--------|-------|---------|
 | `before_ingest(client, request)` | A source document was fetched, before conversion. Also each PDF attachment | Rewriting bytes, adding metadata |
-| `after_convert(client, document)` | haiku.rag converted a document, before chunking | Correcting converted text |
+| `after_convert(client, document)` | reference-rag converted a document, before chunking | Correcting converted text |
 | `after_ingest(client, event)` | Document content was written (create, import, batch import, update). Also each PDF attachment, before the PDF's own event | Deriving state from documents |
 | `after_delete(client, event)` | Documents were deleted, including attachments a re-ingested PDF no longer carries | Cleaning up derived state |
 | `before_search(client, request)` | Before retrieval, text queries only | Query expansion, filter injection |
 | `after_search(client, request, results)` | After retrieval, reranking, and deduplication | Annotating, reordering, or filtering results |
 | `lifespan(client)` | Around the whole client lifetime | Owning connections and clients |
-| `ingester_lifespan(client)` | Around the time haiku-ingester ingests into the client's database | Background tasks |
+| `ingester_lifespan(client)` | Around the time reference-rag-ingester ingests into the client's database | Background tasks |
 
 Events are batch shaped. `IngestEvent` carries `documents` (a batch import arrives as one event with the whole batch) and `operation` (`"create"` or `"update"`). A creation against an already-stored URI reports `"update"`, and a creation can be a retry, so a hook replaces any state derived from the documents whatever the operation. `DeleteEvent` carries the deleted `documents` in their last-known state, since the rows are already gone. A cascade arrives as one event. `SearchRequest` carries `query`, `filter`, `search_type`, and `limit`. `before_search` returns the request to search with, and may modify any of its fields. The query feeds both the vector and the full-text side. `after_search` returns the result list. Its request's `search_type` names the retrieval that ran: `hybrid` where a text search left it unset, `vector` for an image query. Hooks run in the order listed in config, each receiving the previous hook's output.
 
-Hooks receive the `HaikuRAG` client, so they can search, read repositories, and store their own state.
+Hooks receive the `ReferenceRAG` client, so they can search, read repositories, and store their own state.
 
 Each box runs inside the one around it. A lifespan enters before the first hook point inside it and exits after the last.
 
 ```mermaid
 flowchart LR
-    subgraph ingester["haiku-ingester, per database"]
+    subgraph ingester["reference-rag-ingester, per database"]
         subgraph l1["lifespan"]
             subgraph il["ingester_lifespan"]
                 bi1[before_ingest] --> ac1[after_convert] --> ai1[after_ingest]
@@ -82,7 +82,7 @@ class StripBoilerplateHook(Hook):
 
 ## Transforming converted documents
 
-`after_convert` runs each time haiku.rag converts a document, before it chunks and embeds it: a source ingest that converts (not one that stops at unchanged bytes or a rejection), PDF attachments, text given to `create_document` or `update_document(content=...)`, and a FULL rebuild, both when it re-fetches a source and when it falls back to the stored content. On that fallback the hook's output also replaces the stored content. It does not run where the caller supplies the converted document (`import_document`, `import_documents`, `update_document(docling_document=...)`), or for `rebuild --rechunk` and `--descriptions`, which chunk the stored document. `ConvertedDocument` carries `uri`, `source_id`, `content_type` and `docling_document`. `uri` and `source_id` match the values passed to `before_ingest`. For text, `content_type` is `None`, and `source_id` is the stored document's on `update_document` and the rebuild fallback, and `None` on `create_document`. A hook changes `docling_document` in place or replaces it, and returns the `ConvertedDocument`. The stored content, the docling document and the chunks all come from the returned document. Visual grounding draws the returned document's bounding boxes on the converted file's pages, so a hook keeps the pages and every item's provenance. haiku.rag does not check that it did.
+`after_convert` runs each time reference-rag converts a document, before it chunks and embeds it: a source ingest that converts (not one that stops at unchanged bytes or a rejection), PDF attachments, text given to `create_document` or `update_document(content=...)`, and a FULL rebuild, both when it re-fetches a source and when it falls back to the stored content. On that fallback the hook's output also replaces the stored content. It does not run where the caller supplies the converted document (`import_document`, `import_documents`, `update_document(docling_document=...)`), or for `rebuild --rechunk` and `--descriptions`, which chunk the stored document. `ConvertedDocument` carries `uri`, `source_id`, `content_type` and `docling_document`. `uri` and `source_id` match the values passed to `before_ingest`. For text, `content_type` is `None`, and `source_id` is the stored document's on `update_document` and the rebuild fallback, and `None` on `create_document`. A hook changes `docling_document` in place or replaces it, and returns the `ConvertedDocument`. The stored content, the docling document and the chunks all come from the returned document. Visual grounding draws the returned document's bounding boxes on the converted file's pages, so a hook keeps the pages and every item's provenance. reference-rag does not check that it did.
 
 ```python
 class FixLettersHook(Hook):
@@ -139,7 +139,7 @@ Lifespans follow the same ownership: they enter for a client that owns its sessi
 ## Registering a hook
 
 ```python
-from haiku.rag.hooks import Hook
+from reference_rag.hooks import Hook
 
 class AbbreviationHook(Hook):
     def __init__(self, min_length: int = 2):
@@ -161,11 +161,11 @@ class AbbreviationHook(Hook):
 Register a factory in your package's `pyproject.toml`:
 
 ```toml
-[project.entry-points."haiku.rag.hooks"]
+[project.entry-points."reference_rag.hooks"]
 abbreviations = "my_package.hooks:AbbreviationHook"
 ```
 
-Activate it in `haiku.rag.yaml`:
+Activate it in `reference-rag.yaml`:
 
 ```yaml
 hooks:
@@ -194,7 +194,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 
-from haiku.rag.hooks import Hook
+from reference_rag.hooks import Hook
 
 class GlossaryHook(Hook):
     @asynccontextmanager
@@ -206,15 +206,15 @@ class GlossaryHook(Hook):
 
 Lifespans are entered in the order listed in config, once the session is open, and exited in reverse order while the session, embedder and reranker are all still usable.
 
-A lifespan enters for every client that owns its session, in every process that builds a client from the configuration: the ingester, the CLI, the MCP server, the RAG capability and the web app's backend. Readers run the configured hooks, search hooks included, so the hook packages must be installed wherever the configuration is loaded. To open a client with other hooks, or none, pass it a copy of the configuration: `HaikuRAG(config=config.model_copy(update={"hooks": []}))`.
+A lifespan enters for every client that owns its session, in every process that builds a client from the configuration: the ingester, the CLI, the MCP server, the RAG capability and the web app's backend. Readers run the configured hooks, search hooks included, so the hook packages must be installed wherever the configuration is loaded. To open a client with other hooks, or none, pass it a copy of the configuration: `ReferenceRAG(config=config.model_copy(update={"hooks": []}))`.
 
-A lifespan that fails on entry fails `async with HaikuRAG(...)` and unwinds the lifespans already started: an activated hook that cannot start is a startup failure, not something to run degraded. An exception on exit is logged and swallowed, so the other hooks' teardowns still run. A cancellation propagates, and the client still closes. A hook is told which exception is being unwound, whether it came from the client's caller or from a later hook failing to start, but cannot suppress it.
+A lifespan that fails on entry fails `async with ReferenceRAG(...)` and unwinds the lifespans already started: an activated hook that cannot start is a startup failure, not something to run degraded. An exception on exit is logged and swallowed, so the other hooks' teardowns still run. A cancellation propagates, and the client still closes. A hook is told which exception is being unwound, whether it came from the client's caller or from a later hook failing to start, but cannot suppress it.
 
 ## Background work
 
-Background work, such as a sweep that enriches documents ingested during a hook's downtime, belongs in `ingester_lifespan`. Only haiku-ingester enters it: `serve`, `run-batch` and a database added by a reload, once per database, on that database's writable client. The CLI, the MCP server, the RAG capability, the web app's backend and your own code never enter it. `run-batch --dry-run` opens no database and enters none.
+Background work, such as a sweep that enriches documents ingested during a hook's downtime, belongs in `ingester_lifespan`. Only reference-rag-ingester enters it: `serve`, `run-batch` and a database added by a reload, once per database, on that database's writable client. The CLI, the MCP server, the RAG capability, the web app's backend and your own code never enter it. `run-batch --dry-run` opens no database and enters none.
 
-The ingester enters it inside the client's `lifespan`, after reconciling the database and before any of its jobs runs, and exits it once the database's jobs have stopped, before `lifespan` exits. So every `after_ingest` and `after_delete` from the ingester's jobs runs inside it. One from another writer, such as `haiku-rag add-src`, runs with no ingester lifespan entered, so a hook whose `after_ingest` hands documents to its background task checks first that the task is running.
+The ingester enters it inside the client's `lifespan`, after reconciling the database and before any of its jobs runs, and exits it once the database's jobs have stopped, before `lifespan` exits. So every `after_ingest` and `after_delete` from the ingester's jobs runs inside it. One from another writer, such as `reference-rag add-src`, runs with no ingester lifespan entered, so a hook whose `after_ingest` hands documents to its background task checks first that the task is running.
 
 A hook that runs a background task also owns stopping it. Cancel it on the way out, before anything awaits it:
 
@@ -237,7 +237,7 @@ Failures follow the `lifespan` rules. A failure on entry fails that database's s
 
 ## Telemetry
 
-Each hook call runs in a span of its own, from the `haiku.rag` instrumentation scope. With Logfire configured (`haiku.rag.telemetry.configure()`), the spans show each hook's time and failures:
+Each hook call runs in a span of its own, from the `reference-rag` instrumentation scope. With Logfire configured (`reference_rag.telemetry.configure()`), the spans show each hook's time and failures:
 
 | Span | Attributes |
 |---|---|
@@ -261,7 +261,7 @@ import asyncio
 
 import logfire
 
-from haiku.rag.hooks import Hook
+from reference_rag.hooks import Hook
 
 
 class Summarise(Hook):

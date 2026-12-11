@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import get_config
-from haiku.rag.config.models import AppConfig, HookConfig
-from haiku.rag.hooks import (
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import get_config
+from reference_rag.config.models import AppConfig, HookConfig
+from reference_rag.hooks import (
     ENTRY_POINT_GROUP,
     ConvertedDocument,
     DeleteEvent,
@@ -20,7 +20,7 @@ from haiku.rag.hooks import (
     build_hooks,
     hook_name,
 )
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.store.models.chunk import Chunk
 from tests.conftest import capture_logs
 from tests.documents import docling_doc, document_import
 from tests.platform import converts_pdf_locally, requires_symlinks
@@ -151,7 +151,7 @@ def test_client_init_unknown_hook_raises(temp_db_path):
     config = get_config().model_copy(deep=True)
     config.hooks = ["missing"]
     with pytest.raises(ValueError, match="missing"):
-        HaikuRAG(temp_db_path, config=config, create=True)
+        ReferenceRAG(temp_db_path, config=config, create=True)
 
 
 def test_client_builds_hooks_from_entry_points(temp_db_path, monkeypatch):
@@ -165,16 +165,16 @@ def test_client_builds_hooks_from_entry_points(temp_db_path, monkeypatch):
         assert group == ENTRY_POINT_GROUP
         return [_NamedEntryPoint()]
 
-    monkeypatch.setattr("haiku.rag.hooks.entry_points", fake_entry_points)
+    monkeypatch.setattr("reference_rag.hooks.entry_points", fake_entry_points)
     config = get_config().model_copy(deep=True)
     config.hooks = ["recording"]
-    client = HaikuRAG(temp_db_path, config=config, create=True)
+    client = ReferenceRAG(temp_db_path, config=config, create=True)
     assert len(client._hooks) == 1
     assert isinstance(client._hooks[0], RecordingHook)
 
 
 def test_client_without_hooks_builds_none(temp_db_path):
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     assert client._hooks == []
 
 
@@ -193,7 +193,7 @@ async def _capture_repo_search(client):
 
 @pytest.mark.asyncio
 async def test_before_search_hooks_chain_in_order(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         spy = SpyBeforeSearchHook()
         client._hooks = [
             AppendTokenHook("one"),
@@ -222,7 +222,7 @@ class SpyBeforeSearchHook(Hook):
 
 @pytest.mark.asyncio
 async def test_before_search_skips_non_text_queries(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         hook = SpyBeforeSearchHook()
         client._hooks = [hook]
 
@@ -247,7 +247,7 @@ async def test_before_search_skips_non_text_queries(temp_db_path):
 
 @pytest.mark.asyncio
 async def test_after_search_transforms_results(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         hook = ReverseResultsHook()
         client._hooks = [hook]
 
@@ -272,7 +272,7 @@ async def test_after_ingest_fires_on_import_batch_update(temp_db_path):
     spy = RecordingHook()
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [spy]
 
         doc = await client.import_document(
@@ -324,7 +324,7 @@ async def test_metadata_only_update_does_not_fire_after_ingest(temp_db_path):
     spy = RecordingHook()
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [spy]
         doc = await client.import_document(
             docling_doc("a", "Alpha body"),
@@ -352,7 +352,7 @@ async def test_after_delete_fires_for_cascade(temp_db_path):
     content_spy = ContentHook()
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [spy, content_spy]
         parent = await client.import_document(
             docling_doc("p", "Parent body"),
@@ -394,7 +394,7 @@ class AnnotateHook(Hook):
 
 @pytest.mark.asyncio
 async def test_after_search_hook_annotations_render_for_agent(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [AnnotateHook()]
 
         async def fake_search(query, limit, search_type=None, filter=None, **kwargs):
@@ -409,7 +409,7 @@ async def test_after_search_hook_annotations_render_for_agent(temp_db_path):
 
 
 def test_format_for_agent_without_annotations_has_no_notes():
-    from haiku.rag.store.models.chunk import SearchResult
+    from reference_rag.store.models.chunk import SearchResult
 
     result = SearchResult(content="plain", score=0.5)
     assert "Note:" not in result.format_for_agent()
@@ -417,11 +417,11 @@ def test_format_for_agent_without_annotations_has_no_notes():
 
 @pytest.mark.asyncio
 async def test_annotations_survive_context_expansion(temp_db_path):
-    from haiku.rag.context import expand_with_items, window_for
-    from haiku.rag.store.models.chunk import SearchResult
-    from haiku.rag.store.models.document_item import DocumentItem
+    from reference_rag.context import expand_with_items, window_for
+    from reference_rag.store.models.chunk import SearchResult
+    from reference_rag.store.models.document_item import DocumentItem
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         items = [
             DocumentItem(
                 document_id="doc-1",
@@ -486,10 +486,10 @@ async def test_after_ingest_hook_failure_is_logged_not_raised(temp_db_path, capl
     spy = RecordingHook()
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [ThrowingHook(), spy]
 
-        with caplog.at_level(logging.ERROR, logger="haiku.rag.hooks"):
+        with caplog.at_level(logging.ERROR, logger="reference_rag.hooks"):
             doc = await client.import_document(
                 docling_doc("a", "Alpha body"),
                 [Chunk(content="Alpha body", embedding=[0.1] * dim, order=0)],
@@ -514,7 +514,7 @@ async def test_after_delete_hook_failure_is_logged_not_raised(temp_db_path, capl
     spy = RecordingHook()
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc("a", "Alpha body"),
             [Chunk(content="Alpha body", embedding=[0.1] * dim, order=0)],
@@ -524,7 +524,7 @@ async def test_after_delete_hook_failure_is_logged_not_raised(temp_db_path, capl
         assert doc.id is not None
         client._hooks = [ThrowingHook(), spy]
 
-        with caplog.at_level(logging.ERROR, logger="haiku.rag.hooks"):
+        with caplog.at_level(logging.ERROR, logger="reference_rag.hooks"):
             assert await client.delete_document(doc.id) is True
 
         assert await client.get_document_by_id(doc.id) is None
@@ -537,7 +537,7 @@ async def test_after_delete_hook_failure_is_logged_not_raised(temp_db_path, capl
 
 @pytest.mark.asyncio
 async def test_before_search_hook_failure_propagates(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [ThrowingHook()]
 
         with pytest.raises(RuntimeError, match="search hook boom"):
@@ -547,7 +547,7 @@ async def test_before_search_hook_failure_propagates(temp_db_path):
 @pytest.mark.asyncio
 async def test_delete_missing_document_fires_nothing(temp_db_path):
     spy = RecordingHook()
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [spy]
         assert await client.delete_document("does-not-exist") is False
         assert spy.events == []
@@ -589,7 +589,7 @@ class ExceptionRecordingHook(Hook):
 @pytest.mark.asyncio
 async def test_lifespans_enter_in_order_and_exit_in_reverse(temp_db_path):
     log: list[str] = []
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [LifespanHook("a", log), LifespanHook("b", log)]
 
     async with client:
@@ -611,7 +611,7 @@ async def test_lifespan_can_use_the_store_on_entry_and_exit(temp_db_path):
             finally:
                 counts.append(len(await client.list_documents()))
 
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [_StoreUsingHook()]
     dim = get_config().embeddings.model.vector_dim
 
@@ -636,7 +636,7 @@ async def test_lifespan_startup_failure_unwinds_started_hooks(temp_db_path):
             raise RuntimeError("cannot start")
             yield  # unreachable; asynccontextmanager needs a generator
 
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [LifespanHook("a", log), _FailingStartHook()]
 
     with pytest.raises(RuntimeError, match="cannot start"):
@@ -658,7 +658,7 @@ class CancelledTeardownHook(Hook):
 
 @pytest.mark.asyncio
 async def test_a_cancelled_lifespan_teardown_still_closes_the_client(temp_db_path):
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [CancelledTeardownHook()]
 
     with pytest.raises(asyncio.CancelledError):
@@ -678,7 +678,7 @@ async def test_a_cancelled_unwind_after_a_startup_failure_still_closes_the_clien
             raise RuntimeError("cannot start")
             yield  # unreachable; asynccontextmanager needs a generator
 
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [CancelledTeardownHook(), _FailingStartHook()]
 
     with pytest.raises(asyncio.CancelledError):
@@ -698,10 +698,10 @@ async def test_lifespan_teardown_failure_is_logged_and_suppressed(temp_db_path, 
             yield
             raise RuntimeError("cannot stop")
 
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [LifespanHook("a", log), _FailingExitHook()]
 
-    with caplog.at_level(logging.ERROR, logger="haiku.rag.hooks"):
+    with caplog.at_level(logging.ERROR, logger="reference_rag.hooks"):
         async with client:
             pass
 
@@ -714,7 +714,7 @@ async def test_lifespan_teardown_failure_is_logged_and_suppressed(temp_db_path, 
 async def test_lifespans_see_the_exception_being_unwound(temp_db_path):
     seen: list[str] = []
 
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [ExceptionRecordingHook(seen)]
 
     with pytest.raises(ValueError, match="from the body"):
@@ -739,7 +739,7 @@ async def test_a_swallowing_lifespan_hides_nothing_from_anyone(temp_db_path):
             except Exception:
                 pass
 
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     # The swallowing hook is entered last, so it unwinds first.
     client._hooks = [ExceptionRecordingHook(seen), _SwallowingHook()]
 
@@ -753,7 +753,7 @@ async def test_a_swallowing_lifespan_hides_nothing_from_anyone(temp_db_path):
 @pytest.mark.asyncio
 async def test_default_lifespan_is_a_noop(temp_db_path):
     spy = RecordingHook()
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [spy]
     dim = get_config().embeddings.model.vector_dim
 
@@ -785,7 +785,7 @@ async def test_the_base_hook_points_change_nothing(temp_db_path):
         docling_document=docling_doc("a", "x"),
     )
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         assert await hook.before_ingest(client, ingest) is ingest
         assert await hook.after_convert(client, converted) is converted
         assert await hook.before_search(client, search) is search
@@ -811,7 +811,7 @@ class IngesterLifespanHook(LifespanHook):
 @pytest.mark.asyncio
 async def test_a_writable_client_enters_no_ingester_lifespan(temp_db_path):
     log: list[str] = []
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [IngesterLifespanHook("a", log)]
 
     async with client:
@@ -823,7 +823,7 @@ async def test_a_writable_client_enters_no_ingester_lifespan(temp_db_path):
 @pytest.mark.asyncio
 async def test_ingester_lifespans_nest_inside_the_lifespans(temp_db_path):
     log: list[str] = []
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [IngesterLifespanHook("a", log), IngesterLifespanHook("b", log)]
 
     async with client:
@@ -860,7 +860,7 @@ async def test_an_ingester_lifespan_failing_to_start_unwinds_the_started_ones(
             raise RuntimeError("cannot start")
             yield  # unreachable; asynccontextmanager needs a generator
 
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [_Recording("a", log), _Refusing()]
 
     async with client:
@@ -885,7 +885,7 @@ async def test_ingester_lifespans_see_the_exception_being_unwound(temp_db_path):
                 seen.append(str(exc))
                 raise
 
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [_Recording()]
 
     async with client:
@@ -908,10 +908,10 @@ async def test_an_ingester_lifespan_teardown_failure_is_logged_and_suppressed(
     temp_db_path,
 ):
     log: list[str] = []
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [IngesterLifespanHook("a", log), FailingIngesterExitHook()]
 
-    with capture_logs(logging.getLogger("haiku.rag.hooks"), logging.ERROR) as records:
+    with capture_logs(logging.getLogger("reference_rag.hooks"), logging.ERROR) as records:
         async with client:
             async with client._ingester_lifespans():
                 pass
@@ -934,7 +934,7 @@ async def test_a_cancelled_ingester_lifespan_teardown_propagates(temp_db_path):
             finally:
                 raise asyncio.CancelledError
 
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [IngesterLifespanHook("a", log), _CancelledExit()]
 
     async with client:
@@ -957,7 +957,7 @@ async def test_startup_failure_is_forwarded_to_started_lifespans(temp_db_path):
             raise RuntimeError("cannot start")
             yield  # unreachable; asynccontextmanager needs a generator
 
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [ExceptionRecordingHook(seen), _FailingStartHook()]
 
     with pytest.raises(RuntimeError, match="cannot start"):
@@ -978,7 +978,7 @@ async def test_startup_failure_closes_a_reranker_a_lifespan_built(
             closed.append("reranker")
 
     monkeypatch.setattr(
-        "haiku.rag.client.client.get_reranker", lambda config: _Reranker()
+        "reference_rag.client.client.get_reranker", lambda config: _Reranker()
     )
 
     class _RerankerUsingHook(Hook):
@@ -993,7 +993,7 @@ async def test_startup_failure_closes_a_reranker_a_lifespan_built(
             raise RuntimeError("cannot start")
             yield  # unreachable; asynccontextmanager needs a generator
 
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     client._hooks = [_RerankerUsingHook(), _FailingStartHook()]
 
     with pytest.raises(RuntimeError, match="cannot start"):
@@ -1007,7 +1007,7 @@ async def test_startup_failure_closes_a_reranker_a_lifespan_built(
 async def test_after_search_sees_the_search_type_that_ran(temp_db_path):
     """A before_search hook may leave search_type unset. Retrieval falls back
     to hybrid, so the request after_search reads must say hybrid too."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         spy = SpyAfterSearchHook()
         client._hooks = [ClearSearchTypeHook(), spy]
         captured = await _capture_repo_search(client)
@@ -1022,7 +1022,7 @@ async def test_after_search_sees_the_search_type_that_ran(temp_db_path):
 async def test_after_search_reports_vector_for_image_queries(temp_db_path):
     """Image queries run vector-only whatever the caller asked for, so the
     request must not still be advertising the caller's choice."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         spy = SpyAfterSearchHook()
         client._hooks = [spy]
 
@@ -1078,7 +1078,7 @@ class ProviderStub:
 @pytest.mark.asyncio
 @pytest.mark.vcr()
 async def test_before_ingest_rewrites_the_stored_document(temp_db_path, tmp_path):
-    from haiku.rag.sources.fs import FSSource
+    from reference_rag.sources.fs import FSSource
 
     original = b"# Notes\n\nThe original text.\n"
     path = tmp_path / "doc.md"
@@ -1087,7 +1087,7 @@ async def test_before_ingest_rewrites_the_stored_document(temp_db_path, tmp_path
     hook = RewriteHook()
     provider = ProviderStub()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [hook]
         doc = await client.create_document_from_source(
             path,
@@ -1117,7 +1117,7 @@ async def test_before_ingest_rewrites_the_stored_document(temp_db_path, tmp_path
 async def test_before_ingest_metadata_wins_over_source_metadata(temp_db_path, tmp_path):
     import os
 
-    from haiku.rag.sources.fs import FSSource
+    from reference_rag.sources.fs import FSSource
 
     class TaggingSource(FSSource):
         async def fetch(self, uri):
@@ -1129,7 +1129,7 @@ async def test_before_ingest_metadata_wins_over_source_metadata(temp_db_path, tm
     path.write_bytes(b"# Notes\n\nThe original text.\n")
     source = TaggingSource(root=tmp_path, source_id="fs:docs")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [RewriteHook()]
         doc = await client.create_document_from_source(
             path, sources=[source], source_id=source.source_id
@@ -1160,7 +1160,7 @@ async def test_before_ingest_output_short_circuits_unchanged_bytes(
     hook = RewriteHook()
     recording = RecordingHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [hook, recording]
         await client.create_document_from_source(path)
         stat = path.stat()
@@ -1176,7 +1176,7 @@ async def test_before_ingest_output_short_circuits_unchanged_bytes(
 @pytest.mark.vcr()
 @pytest.mark.usefixtures("docling_local_models")
 async def test_before_ingest_runs_for_each_pdf_attachment(temp_db_path, tmp_path):
-    from haiku.rag.sources.fs import FSSource
+    from reference_rag.sources.fs import FSSource
     from tests.conftest import build_pdf
 
     notes = b"The original notes."
@@ -1186,7 +1186,7 @@ async def test_before_ingest_runs_for_each_pdf_attachment(temp_db_path, tmp_path
     hook = RewriteHook()
     provider = ProviderStub()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [hook]
         parent = await client.create_document_from_source(
             path,
@@ -1231,7 +1231,7 @@ async def test_after_ingest_metadata_update_on_a_pdf_is_kept(temp_db_path, tmp_p
     path = tmp_path.resolve() / "parent.pdf"
     path.write_bytes(build_pdf([("notes.txt", b"The notes.")]))
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [DeriveMetadataHook()]
         parent = await client.create_document_from_source(path)
         assert not isinstance(parent, list)
@@ -1263,7 +1263,7 @@ async def test_unchanged_bytes_keep_metadata_written_during_the_fetch(
     path = tmp_path.resolve() / "notes.md"
     path.write_bytes(body)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         seed = document_import("notes", "Unchanged notes.")
         doc = await client.import_document(
             seed.docling_document, seed.chunks, uri=path.as_uri()
@@ -1289,12 +1289,12 @@ class RaisingIngestHook(Hook):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("uri", [None, "custom://notes"])
 async def test_a_raising_before_ingest_stores_nothing(temp_db_path, tmp_path, uri):
-    from haiku.rag.hooks import HookError
+    from reference_rag.hooks import HookError
 
     path = tmp_path / "doc.md"
     path.write_bytes(b"# Notes\n\nBody.\n")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [RaisingIngestHook()]
         with pytest.raises(HookError) as raised:
             await client.create_document_from_source(path, uri=uri)
@@ -1314,7 +1314,7 @@ class LookupIngestHook(Hook):
         self.found: list = []
 
     async def before_ingest(self, client, request):
-        from haiku.rag.hooks import DocumentRejected
+        from reference_rag.hooks import DocumentRejected
 
         self.found.append(await client.get_document_by_uri(request.uri))
         raise DocumentRejected("looked up")
@@ -1332,7 +1332,7 @@ class LookupIngestHook(Hook):
 async def test_before_ingest_request_uri_finds_the_stored_document(
     temp_db_path, tmp_path, through
 ):
-    from haiku.rag.hooks import DocumentRejected
+    from reference_rag.hooks import DocumentRejected
 
     target = tmp_path / "target.md"
     target.write_bytes(b"# Notes\n\nBody.\n")
@@ -1346,7 +1346,7 @@ async def test_before_ingest_request_uri_finds_the_stored_document(
         uri, stored_uri = None, link.as_uri()
     hook = LookupIngestHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         stored = await client.import_document(
             docling_doc("notes", "Body"),
             [
@@ -1388,12 +1388,12 @@ class TextBodyIngestHook(Hook):
 async def test_invalid_before_ingest_output_fails_as_a_hook_error(
     temp_db_path, tmp_path, hook, error
 ):
-    from haiku.rag.hooks import HookError
+    from reference_rag.hooks import HookError
 
     path = tmp_path / "doc.md"
     path.write_bytes(b"# Notes\n\nBody.\n")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [hook]
         with pytest.raises(HookError) as raised:
             await client.create_document_from_source(path)
@@ -1414,12 +1414,12 @@ class DatetimeMetadataHook(Hook):
 async def test_before_ingest_metadata_that_is_not_json_fails_before_conversion(
     temp_db_path, tmp_path
 ):
-    from haiku.rag.hooks import HookError
+    from reference_rag.hooks import HookError
 
     path = tmp_path / "doc.md"
     path.write_bytes(b"# Notes\n\nBody.\n")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [DatetimeMetadataHook()]
         with pytest.raises(HookError, match="DatetimeMetadataHook.*TypeError"):
             await client.create_document_from_source(path)
@@ -1442,7 +1442,7 @@ async def test_before_ingest_ignores_a_reserved_key_that_is_not_json(
     path = tmp_path / "doc.md"
     path.write_bytes(b"# Notes\n\nBody.\n")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [ReservedDatetimeHook()]
         doc = await client.create_document_from_source(path)
 
@@ -1452,13 +1452,13 @@ async def test_before_ingest_ignores_a_reserved_key_that_is_not_json(
 
 @pytest.mark.asyncio
 async def test_full_rebuild_propagates_a_before_ingest_failure(temp_db_path, tmp_path):
-    from haiku.rag.client import RebuildMode
-    from haiku.rag.hooks import HookError
+    from reference_rag.client import RebuildMode
+    from reference_rag.hooks import HookError
 
     path = tmp_path / "doc.md"
     path.write_bytes(b"# Notes\n\nBody.\n")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         [doc] = await client.import_documents(
             [document_import("doc", "Body.", uri=path.as_uri())]
         )
@@ -1476,13 +1476,13 @@ async def test_full_rebuild_propagates_a_before_ingest_failure(temp_db_path, tmp
 @pytest.mark.asyncio
 @pytest.mark.vcr()
 async def test_full_rebuild_leaves_other_clients_hooks_firing(temp_db_path, tmp_path):
-    from haiku.rag.client import RebuildMode
+    from reference_rag.client import RebuildMode
 
     path = tmp_path / "doc.md"
     path.write_bytes(b"# Notes\n\nThe original text.\n")
     recording = RecordingHook()
 
-    async with HaikuRAG(tmp_path / "other.lancedb", create=True) as other:
+    async with ReferenceRAG(tmp_path / "other.lancedb", create=True) as other:
         other._hooks = [recording]
 
         class _WritesElsewhere(Hook):
@@ -1490,7 +1490,7 @@ async def test_full_rebuild_leaves_other_clients_hooks_firing(temp_db_path, tmp_
                 await other.import_documents([document_import("side", "Side note.")])
                 return request
 
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             await client.import_documents(
                 [document_import("doc", "Body.", uri=path.as_uri())]
             )
@@ -1506,14 +1506,14 @@ async def test_full_rebuild_leaves_other_clients_hooks_firing(temp_db_path, tmp_
 async def test_full_rebuild_runs_before_ingest_but_not_after_ingest(
     temp_db_path, tmp_path
 ):
-    from haiku.rag.client import RebuildMode
+    from reference_rag.client import RebuildMode
 
     path = tmp_path / "doc.md"
     path.write_bytes(b"# Notes\n\nThe original text.\n")
     hook = RewriteHook()
     recording = RecordingHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document_from_source(path)
         assert not isinstance(doc, list)
         assert "original text" in doc.content
@@ -1540,7 +1540,7 @@ class RejectHook(Hook):
         self.suffix = suffix
 
     async def before_ingest(self, client, request):
-        from haiku.rag.hooks import DocumentRejected
+        from reference_rag.hooks import DocumentRejected
 
         if request.uri.endswith(self.suffix):
             raise DocumentRejected("draft")
@@ -1548,19 +1548,19 @@ class RejectHook(Hook):
 
 
 def test_a_rejection_reads_as_its_reason_until_ingestion_names_the_document():
-    from haiku.rag.hooks import DocumentRejected
+    from reference_rag.hooks import DocumentRejected
 
     assert str(DocumentRejected("draft")) == "draft"
 
 
 @pytest.mark.asyncio
 async def test_a_rejected_document_raises_and_stores_nothing(temp_db_path, tmp_path):
-    from haiku.rag.hooks import DocumentRejected
+    from reference_rag.hooks import DocumentRejected
 
     path = tmp_path / "doc.md"
     path.write_bytes(b"# Notes\n\nBody.\n")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [RejectHook("doc.md")]
         with pytest.raises(DocumentRejected) as raised:
             await client.create_document_from_source(path)
@@ -1578,7 +1578,7 @@ async def test_a_directory_ingest_passes_a_rejected_file(
     from tests.conftest import capture_logs, fake_ingest_fetch_result
 
     monkeypatch.setattr(
-        "haiku.rag.client.documents._ingest_fetch_result", fake_ingest_fetch_result
+        "reference_rag.client.documents._ingest_fetch_result", fake_ingest_fetch_result
     )
     docs = tmp_path / "docs"
     docs.mkdir()
@@ -1586,9 +1586,9 @@ async def test_a_directory_ingest_passes_a_rejected_file(
     (docs / "b.md").write_bytes(b"# B\n\nSecond.\n")
 
     with capture_logs(
-        logging.getLogger("haiku.rag.client.documents"), logging.WARNING
+        logging.getLogger("reference_rag.client.documents"), logging.WARNING
     ) as records:
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             client._hooks = [RejectHook("a.md")]
             stored = await client.create_document_from_source(docs)
             listed = await client.list_documents()
@@ -1606,12 +1606,12 @@ async def test_a_directory_ingest_passes_a_rejected_file(
 async def test_full_rebuild_keeps_a_rejected_documents_stored_content(
     temp_db_path, tmp_path
 ):
-    from haiku.rag.client import RebuildMode
+    from reference_rag.client import RebuildMode
 
     path = tmp_path / "doc.md"
     path.write_bytes(b"# Notes\n\nBody.\n")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         [doc] = await client.import_documents(
             [document_import("doc", "Body.", uri=path.as_uri())]
         )
@@ -1629,8 +1629,8 @@ async def test_full_rebuild_keeps_a_rejected_documents_stored_content(
 
 async def _reconcile_twice(client, first: bytes, second: bytes, **kwargs):
     """Reconcile a stored parent's attachments from ``first``, then ``second``."""
-    from haiku.rag.client.documents import _reconcile_pdf_attachments
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client.documents import _reconcile_pdf_attachments
+    from reference_rag.store.models.document import Document
     from tests.conftest import writing
 
     parent = await client.document_repository.create(
@@ -1651,11 +1651,11 @@ async def test_removed_attachments_fire_one_after_delete(temp_db_path, monkeypat
     from tests.conftest import build_pdf, fake_ingest_fetch_result
 
     monkeypatch.setattr(
-        "haiku.rag.client.documents._ingest_fetch_result", fake_ingest_fetch_result
+        "reference_rag.client.documents._ingest_fetch_result", fake_ingest_fetch_result
     )
     recording = RecordingHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [recording]
         await _reconcile_twice(
             client,
@@ -1678,11 +1678,11 @@ async def test_removed_attachments_fire_nothing_without_notify_hooks(
     from tests.conftest import build_pdf, fake_ingest_fetch_result
 
     monkeypatch.setattr(
-        "haiku.rag.client.documents._ingest_fetch_result", fake_ingest_fetch_result
+        "reference_rag.client.documents._ingest_fetch_result", fake_ingest_fetch_result
     )
     recording = RecordingHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [recording]
         await _reconcile_twice(
             client,
@@ -1700,12 +1700,12 @@ async def test_removed_attachments_fire_nothing_without_notify_hooks(
 async def test_attachments_deleted_before_a_failure_still_fire_after_delete(
     temp_db_path, monkeypatch
 ):
-    from haiku.rag.client.documents import _reconcile_pdf_attachments
-    from haiku.rag.client.session import SingleDatabaseSession
+    from reference_rag.client.documents import _reconcile_pdf_attachments
+    from reference_rag.client.session import SingleDatabaseSession
     from tests.conftest import build_pdf, fake_ingest_fetch_result, writing
 
     monkeypatch.setattr(
-        "haiku.rag.client.documents._ingest_fetch_result", fake_ingest_fetch_result
+        "reference_rag.client.documents._ingest_fetch_result", fake_ingest_fetch_result
     )
     real_delete = SingleDatabaseSession.delete_document
     calls = 0
@@ -1722,7 +1722,7 @@ async def test_attachments_deleted_before_a_failure_still_fire_after_delete(
     three = build_pdf([("a.txt", b"A"), ("b.txt", b"B"), ("c.txt", b"C")])
     one = build_pdf([("a.txt", b"A")])
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [recording]
         with pytest.raises(OSError, match="disk full"):
             await _reconcile_twice(client, three, one)
@@ -1745,11 +1745,11 @@ async def test_attachments_deleted_before_a_failure_still_fire_after_delete(
 async def test_a_rejected_attachment_is_skipped_and_its_stored_copy_kept(
     temp_db_path, monkeypatch
 ):
-    from haiku.rag.client.documents import (
+    from reference_rag.client.documents import (
         _reconcile_pdf_attachments,
         parent_uri_filter,
     )
-    from haiku.rag.store.models.document import Document
+    from reference_rag.store.models.document import Document
     from tests.conftest import (
         build_pdf,
         capture_logs,
@@ -1758,14 +1758,14 @@ async def test_a_rejected_attachment_is_skipped_and_its_stored_copy_kept(
     )
 
     monkeypatch.setattr(
-        "haiku.rag.client.documents._ingest_fetch_result", fake_ingest_fetch_result
+        "reference_rag.client.documents._ingest_fetch_result", fake_ingest_fetch_result
     )
     parent_uri = "file:///fixtures/parent.pdf"
 
     with capture_logs(
-        logging.getLogger("haiku.rag.client.documents"), logging.WARNING
+        logging.getLogger("reference_rag.client.documents"), logging.WARNING
     ) as records:
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             parent = await client.document_repository.create(
                 Document(
                     content="",
@@ -1820,7 +1820,7 @@ def unconverted_ingest(monkeypatch):
     URI listed in the returned set fails to convert."""
     # rebuild binds `chunk_document` at import, so a first import under the
     # patch below keeps the fake for the rest of the process.
-    import haiku.rag.client.rebuild  # noqa: F401
+    import reference_rag.client.rebuild  # noqa: F401
 
     failing: set[str] = set()
 
@@ -1836,11 +1836,11 @@ def unconverted_ingest(monkeypatch):
     async def no_embedding(*args, **kwargs):
         raise AssertionError("the embedder ran")
 
-    monkeypatch.setattr("haiku.rag.client.documents.convert", fake_convert)
+    monkeypatch.setattr("reference_rag.client.documents.convert", fake_convert)
     monkeypatch.setattr(
-        "haiku.rag.client.documents.chunk_document", fake_chunk_document
+        "reference_rag.client.documents.chunk_document", fake_chunk_document
     )
-    monkeypatch.setattr("haiku.rag.embeddings.embed_chunks", no_embedding)
+    monkeypatch.setattr("reference_rag.embeddings.embed_chunks", no_embedding)
     return failing
 
 
@@ -1858,7 +1858,7 @@ async def test_a_pdfs_after_ingest_follows_its_attachments_and_carries_its_keys(
     path.write_bytes(build_pdf([("a.txt", b"A"), ("b.txt", b"B")]))
     recording = MetadataRecordingHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [recording]
         parent = await client.create_document_from_source(path)
 
@@ -1883,7 +1883,7 @@ async def test_a_pdf_without_attachments_fires_once_with_its_keys(
     path.write_bytes(build_pdf([]))
     recording = MetadataRecordingHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [recording]
         parent = await client.create_document_from_source(path)
 
@@ -1904,7 +1904,7 @@ async def test_a_changed_pdf_with_unchanged_attachments_fires_once_as_an_update(
     path.write_bytes(build_pdf([("a.txt", b"A")]))
     recording = MetadataRecordingHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await client.create_document_from_source(path)
         path.write_bytes(build_pdf([("a.txt", b"A")]) + b"\n%changed\n")
         client._hooks = [recording]
@@ -1929,7 +1929,7 @@ async def test_a_failed_attachment_withholds_the_pdfs_event_until_a_retry(
     unconverted_ingest.add(f"{parent_uri}#attachment=b.txt")
     recording = MetadataRecordingHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [recording]
         with pytest.raises(RuntimeError, match="cannot convert"):
             await client.create_document_from_source(path)
@@ -1962,9 +1962,9 @@ async def test_a_rejected_attachment_lets_its_pdf_fire(
     recording = MetadataRecordingHook()
 
     with capture_logs(
-        logging.getLogger("haiku.rag.client.documents"), logging.WARNING
+        logging.getLogger("reference_rag.client.documents"), logging.WARNING
     ) as records:
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             client._hooks = [RejectHook("#attachment=b.txt"), recording]
             parent = await client.create_document_from_source(path)
 
@@ -1992,7 +1992,7 @@ async def test_a_nested_pdf_fires_after_its_own_attachments(
     path.write_bytes(build_pdf([("inner.pdf", inner)]))
     recording = MetadataRecordingHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [recording]
         parent = await client.create_document_from_source(path)
 
@@ -2013,14 +2013,14 @@ async def test_a_nested_pdf_fires_after_its_own_attachments(
 async def test_full_rebuild_of_a_pdf_fires_no_after_ingest(
     temp_db_path, tmp_path, unconverted_ingest
 ):
-    from haiku.rag.client import RebuildMode
+    from reference_rag.client import RebuildMode
     from tests.conftest import build_pdf
 
     path = tmp_path / "parent.pdf"
     path.write_bytes(build_pdf([("a.txt", b"A")]))
     recording = MetadataRecordingHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await client.create_document_from_source(path)
         client._hooks = [recording]
         rebuilt = [
@@ -2035,15 +2035,15 @@ async def test_full_rebuild_of_a_pdf_fires_no_after_ingest(
 async def test_a_revisionless_pdf_fires_with_md5_and_no_revision(
     temp_db_path, unconverted_ingest
 ):
-    from haiku.rag.client.documents import _ingest_fetch_result
-    from haiku.rag.sources.base import FetchResult
+    from reference_rag.client.documents import _ingest_fetch_result
+    from reference_rag.sources.base import FetchResult
     from tests.conftest import build_pdf, writing
 
     body = build_pdf([("a.txt", b"A")])
     uri = "https://example.com/parent.pdf"
     recording = MetadataRecordingHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [recording]
         await _ingest_fetch_result(
             writing(client),
@@ -2093,14 +2093,14 @@ async def _chunk_texts(client, document_id) -> list[str]:
 @pytest.mark.asyncio
 @pytest.mark.vcr()
 async def test_after_convert_fixes_a_source_before_chunking(temp_db_path, tmp_path):
-    from haiku.rag.sources.fs import FSSource
+    from reference_rag.sources.fs import FSSource
 
     path = tmp_path / "doc.md"
     path.write_text("# Γραφείo\n\nΤο Γραφείo Τύπου.\n", encoding="utf-8")
     source = FSSource(root=tmp_path, source_id="fs:docs")
     hook = FixLettersHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [hook]
         doc = await client.create_document_from_source(
             path, sources=[source], source_id=source.source_id
@@ -2121,7 +2121,7 @@ async def test_after_convert_fixes_a_source_before_chunking(temp_db_path, tmp_pa
 async def test_after_convert_fixes_text_on_create_and_update(temp_db_path):
     hook = FixLettersHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [hook]
         doc = await client.create_document("Το Γραφείo Τύπου.", uri="mem://office")
         assert doc.id is not None
@@ -2140,7 +2140,7 @@ async def test_after_convert_skips_documents_the_caller_converted(temp_db_path):
     hook = FixLettersHook()
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [hook]
         [doc] = await client.import_documents(
             [document_import("doc", "Το Γραφείo.", uri="mem://doc")]
@@ -2162,7 +2162,7 @@ async def test_after_convert_skips_documents_the_caller_converted(temp_db_path):
 
 class ReplaceDocumentHook(Hook):
     async def after_convert(self, client, document):
-        from haiku.rag.hooks import ConvertedDocument
+        from reference_rag.hooks import ConvertedDocument
 
         return ConvertedDocument(
             uri=document.uri,
@@ -2175,7 +2175,7 @@ class ReplaceDocumentHook(Hook):
 @pytest.mark.asyncio
 @pytest.mark.vcr()
 async def test_after_convert_may_return_another_document(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [ReplaceDocumentHook()]
         doc = await client.create_document("Original body.", uri="mem://doc")
         assert doc.id is not None
@@ -2213,12 +2213,12 @@ class NotADoclingDocumentHook(Hook):
 async def test_a_failing_after_convert_stores_nothing(
     temp_db_path, tmp_path, hook, error
 ):
-    from haiku.rag.hooks import HookError
+    from reference_rag.hooks import HookError
 
     path = tmp_path / "doc.md"
     path.write_bytes(b"# Notes\n\nBody.\n")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [hook]
         with pytest.raises(HookError) as raised:
             await client.create_document_from_source(path)
@@ -2234,13 +2234,13 @@ async def test_a_failing_after_convert_stores_nothing(
 @pytest.mark.asyncio
 @pytest.mark.vcr()
 async def test_full_rebuild_runs_after_convert(temp_db_path, tmp_path):
-    from haiku.rag.client import RebuildMode
+    from reference_rag.client import RebuildMode
 
     path = tmp_path / "doc.md"
     path.write_text("# Notes\n\nΤο Γραφείo Τύπου.\n", encoding="utf-8")
     hook = FixLettersHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document_from_source(path)
         assert not isinstance(doc, list)
         assert "Γραφείo" in doc.content
@@ -2259,11 +2259,11 @@ async def test_full_rebuild_runs_after_convert(temp_db_path, tmp_path):
 @pytest.mark.asyncio
 @pytest.mark.vcr()
 async def test_full_rebuild_runs_after_convert_on_stored_content(temp_db_path):
-    from haiku.rag.client import RebuildMode
+    from reference_rag.client import RebuildMode
 
     hook = FixLettersHook()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document("Το Γραφείo Τύπου.", uri="mem://office")
         assert doc.id is not None
         assert "Γραφείo" in doc.content

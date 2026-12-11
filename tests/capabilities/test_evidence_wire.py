@@ -19,18 +19,18 @@ from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
 from pydantic_ai.usage import RunUsage
 
-from haiku.rag.capabilities.compaction import (
+from reference_rag.capabilities.compaction import (
     RECEIPT,
     Capsule,
     compact_history,
     picture_label,
 )
-from haiku.rag.capabilities.compaction import create_capability as create_compaction
-from haiku.rag.capabilities.ledger import CapabilityEvidenceRecord
-from haiku.rag.capabilities.rag import RAGCapability, RAGState
-from haiku.rag.capabilities.rag import create_capability as create_rag
-from haiku.rag.config.models import AppConfig
-from haiku.rag.store.models.chunk import SearchResult
+from reference_rag.capabilities.compaction import create_capability as create_compaction
+from reference_rag.capabilities.ledger import CapabilityEvidenceRecord
+from reference_rag.capabilities.rag import RAGCapability, RAGState
+from reference_rag.capabilities.rag import create_capability as create_rag
+from reference_rag.config.models import AppConfig
+from reference_rag.store.models.chunk import SearchResult
 from tests.capabilities.helpers import Deps, in_flight_history, scripted
 
 OWNED = frozenset({"search"})
@@ -557,7 +557,7 @@ async def test_the_capsule_is_built_once_per_request_and_again_for_the_next(
         model_settings=None,
     )
 
-    with patch("haiku.rag.capabilities.compaction.build_capsule", counting_build):
+    with patch("reference_rag.capabilities.compaction.build_capsule", counting_build):
         await run_compactor.wrap_model_request(
             ctx, request_context=request, handler=handler
         )
@@ -736,7 +736,7 @@ def test_stored_state_shape_is_unchanged():
     Key *order* is not part of the contract: nothing serializes, hashes or
     string-compares this state; every carry point re-validates it by key.
     """
-    from haiku.rag.capabilities.rag import RAGState
+    from reference_rag.capabilities.rag import RAGState
 
     state = RAGState.model_validate(_STORED_RAG_STATE)
 
@@ -747,10 +747,10 @@ def test_stored_state_shape_is_unchanged():
 
 def _populated(state_type):
     """A state with every field carrying real nested data."""
-    from haiku.rag.capabilities.ledger import CapabilityEvidenceRecord
-    from haiku.rag.capabilities.rag import CodeExecutionEntry
-    from haiku.rag.store.models.chunk import SearchResult
-    from haiku.rag.store.models.citation import Citation
+    from reference_rag.capabilities.ledger import CapabilityEvidenceRecord
+    from reference_rag.capabilities.rag import CodeExecutionEntry
+    from reference_rag.store.models.chunk import SearchResult
+    from reference_rag.store.models.citation import Citation
 
     return state_type(
         document_filter="uri LIKE 'test://%'",
@@ -776,7 +776,7 @@ def _populated(state_type):
 def test_populated_state_round_trips():
     """Dump, reload, dump again: a host hands this dict back on the next turn,
     so the second dump has to equal the first, nested values included."""
-    from haiku.rag.capabilities.rag import RAGState
+    from reference_rag.capabilities.rag import RAGState
 
     state = _populated(RAGState)
 
@@ -794,9 +794,9 @@ def test_populated_state_round_trips():
 def test_begin_invocation_drops_the_previous_question_working_set():
     """A new question starts from no citations, results or executions, while the
     evidence record, which carries question identity, survives."""
-    from haiku.rag.capabilities.ledger import CapabilityEvidenceRecord
-    from haiku.rag.capabilities.rag import CodeExecutionEntry, RAGState
-    from haiku.rag.store.models.citation import Citation
+    from reference_rag.capabilities.ledger import CapabilityEvidenceRecord
+    from reference_rag.capabilities.rag import CodeExecutionEntry, RAGState
+    from reference_rag.store.models.citation import Citation
 
     citation = Citation(
         chunk_id="chunk-a",

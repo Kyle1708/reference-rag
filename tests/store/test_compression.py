@@ -1,7 +1,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 
-from haiku.rag.store.compression import (
+from reference_rag.store.compression import (
     compress_docling,
     compress_json,
     decompress_json,

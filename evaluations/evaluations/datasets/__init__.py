@@ -36,7 +36,7 @@ DATASETS: dict[str, DatasetSpec] = {
     )
 }
 
-ENTRY_POINT_GROUP = "haiku.rag.evaluations.datasets"
+ENTRY_POINT_GROUP = "reference_rag.evaluations.datasets"
 
 
 def registered_datasets() -> dict[str, EntryPoint]:

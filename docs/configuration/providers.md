@@ -1,10 +1,10 @@
 # Providers
 
-haiku.rag uses three kinds of model: an embedder, a question-answering model, and an optional reranker. Each is configured with a `provider` and a `name`.
+reference-rag uses three kinds of model: an embedder, a question-answering model, and an optional reranker. Each is configured with a `provider` and a `name`.
 
 ## Summary
 
-| Provider | QA | Embeddings | Reranking | Extra on `haiku.rag-slim` | Key |
+| Provider | QA | Embeddings | Reranking | Extra on `reference-rag-slim` | Key |
 |---|---|---|---|---|---|
 | `ollama` | yes | yes | | none | |
 | `openai` | yes | yes | | none | `OPENAI_API_KEY` |
@@ -15,17 +15,17 @@ haiku.rag uses three kinds of model: an embedder, a question-answering model, an
 | `groq` | yes | | | `groq` | `GROQ_API_KEY` |
 | `mistral` | yes | | | `mistral` | `MISTRAL_API_KEY` |
 | `bedrock` | yes | | | `bedrock` | AWS credentials |
-| `voyageai` | | yes, multimodal | | `voyageai` (in `haiku.rag`) | `VOYAGE_API_KEY` |
-| `cohere` | | yes, multimodal | yes | `cohere` (in `haiku.rag`) | `CO_API_KEY` |
-| `sentence-transformers` | | yes | | `cross-encoder` (in `haiku.rag`) | |
-| `cross-encoder` | | | yes | `cross-encoder` (in `haiku.rag`) | |
-| `zeroentropy` | | | yes | `zeroentropy` (in `haiku.rag`) | `ZEROENTROPY_API_KEY` |
+| `voyageai` | | yes, multimodal | | `voyageai` (in `reference-rag`) | `VOYAGE_API_KEY` |
+| `cohere` | | yes, multimodal | yes | `cohere` (in `reference-rag`) | `CO_API_KEY` |
+| `sentence-transformers` | | yes | | `cross-encoder` (in `reference-rag`) | |
+| `cross-encoder` | | | yes | `cross-encoder` (in `reference-rag`) | |
+| `zeroentropy` | | | yes | `zeroentropy` (in `reference-rag`) | `ZEROENTROPY_API_KEY` |
 | `jina` | | | yes | none | `JINA_API_KEY` |
-| `jina-local` | | | yes | `jina` (in `haiku.rag`) | |
+| `jina-local` | | | yes | `jina` (in `reference-rag`) | |
 
 Any other provider Pydantic AI supports works for QA, passed to it by name. [Installation](../installation.md#extras) lists the extras.
 
-`haiku-rag` and `haiku-ingester` load a `.env` file from the working directory on start, which is a place for these keys. Library use does not read `.env`.
+`reference-rag` and `reference-rag-ingester` load a `.env` file from the working directory on start, which is a place for these keys. Library use does not read `.env`.
 
 Ollama is reached at `providers.ollama.base_url`, which defaults to `OLLAMA_BASE_URL` or `http://localhost:11434`. A model's own `base_url` overrides it:
 
@@ -56,7 +56,7 @@ qa:
 - **extra_body**: Raw request fields, see [Raw provider pass-through](#raw-provider-pass-through).
 - **vision**: Whether the model reads images. Default `false`, and `true` for the built-in QA model when `qa` is omitted.
 
-haiku.rag applies them on the providers it builds directly: `ollama`, `vllm`, `openai`, `openrouter`, `anthropic`, `google`, `groq`, `bedrock` and `mistral`. Any other provider is passed to Pydantic AI by name, which applies none of them, and haiku.rag logs a warning when they are set.
+reference-rag applies them on the providers it builds directly: `ollama`, `vllm`, `openai`, `openrouter`, `anthropic`, `google`, `groq`, `bedrock` and `mistral`. Any other provider is passed to Pydantic AI by name, which applies none of them, and reference-rag logs a warning when they are set.
 
 ### Per-endpoint API keys
 
@@ -210,7 +210,7 @@ The query prefix is the embeddinggemma model card's question-answering prompt an
 
 The prefixes are honoured on `ollama`, `openai`, `vllm` and `openrouter`. `voyageai`, `cohere` and `sentence-transformers` mark queries and documents themselves and raise when either prefix is set. Images get no prefix, and full-text search indexes the chunk text without one.
 
-Both prefixes are part of the recorded embedder identity, and changing one is treated like changing the model (see [Storage](storage.md)). The document prefix shapes every stored vector, so a changed `document_prefix` needs `haiku-rag rebuild --embed-only`, and `haiku-rag rebuild --set-embedder` refuses it. The query prefix shapes only queries, so a changed `query_prefix` is recorded by `haiku-rag rebuild --set-embedder` without re-embedding.
+Both prefixes are part of the recorded embedder identity, and changing one is treated like changing the model (see [Storage](storage.md)). The document prefix shapes every stored vector, so a changed `document_prefix` needs `reference-rag rebuild --embed-only`, and `reference-rag rebuild --set-embedder` refuses it. The query prefix shapes only queries, so a changed `query_prefix` is recorded by `reference-rag rebuild --set-embedder` without re-embedding.
 
 ### Multimodal embedders
 
@@ -289,7 +289,7 @@ qa:
     base_url: http://localhost:8002
 ```
 
-`provider: vllm` under `embeddings.model` and `reranking.model` is a different implementation, haiku.rag's own client for vLLM's embedding and rerank endpoints.
+`provider: vllm` under `embeddings.model` and `reranking.model` is a different implementation, reference-rag's own client for vLLM's embedding and rerank endpoints.
 
 Other OpenAI-compatible servers take `provider: openai` with a `base_url` including `/v1`, and must serve a model that supports tool calling:
 

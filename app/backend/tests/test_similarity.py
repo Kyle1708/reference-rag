@@ -3,12 +3,12 @@ import pytest
 from docling_core.types.doc.document import DoclingDocument
 from starlette.exceptions import HTTPException
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.scope import DatabaseRef
-from haiku.rag.config.models import DuplicateDetectionConfig
-from haiku.rag.doctor import VectorScan
-from haiku.rag.store.models import Chunk
-from haiku_rag_app.similarity import Retained, compare, similarity
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.scope import DatabaseRef
+from reference_rag.config.models import DuplicateDetectionConfig
+from reference_rag.doctor import VectorScan
+from reference_rag.store.models import Chunk
+from reference_rag_app.similarity import Retained, compare, similarity
 from tests.support import settled
 
 
@@ -105,7 +105,7 @@ async def compared(seeded):
     dim = config.embeddings.model.vector_dim
     eye = np.eye(dim)
     ids = {}
-    async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+    async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
         for name, directions in {
             "copy-a": [1, 2, 3],
             "copy-b": [1, 2, 3],
@@ -167,7 +167,7 @@ async def test_a_changed_document_marks_the_job_stale(app, client, compared, see
     config, _ = seeded
     await client.post("/api/doctor/alpha/similarity")
     await settled(client, "alpha", "/similarity")
-    async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+    async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
         document = await rag.get_document_by_id(compared["other"])
         document.title = "renamed"
         await rag.document_repository.update_meta(document)

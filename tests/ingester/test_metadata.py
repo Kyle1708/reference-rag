@@ -1,14 +1,14 @@
 import pytest
 
-from haiku.rag.config import MetadataProviderConfig
-from haiku.rag.ingester import metadata as metadata_module
-from haiku.rag.ingester.metadata import (
+from reference_rag.config import MetadataProviderConfig
+from reference_rag.ingester import metadata as metadata_module
+from reference_rag.ingester.metadata import (
     ENTRY_POINT_GROUP,
     MetadataProvider,
     build_providers,
     load_metadata_providers,
 )
-from haiku.rag.sources.base import FetchResult
+from reference_rag.sources.base import FetchResult
 from tests.ingester.conftest import FakeEntryPoint
 
 

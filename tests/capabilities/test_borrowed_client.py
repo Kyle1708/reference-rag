@@ -1,14 +1,14 @@
 import pytest
 
-from haiku.rag.capabilities.rag import create_capability
-from haiku.rag.client import HaikuRAG
+from reference_rag.capabilities.rag import create_capability
+from reference_rag.client import ReferenceRAG
 from tests.capabilities.helpers import Deps, make_context
 
 
 async def test_closing_never_closes_a_borrowed_client(temp_db_path):
     """`_close` owns only what it opened. Closing the caller's client would be a
     use-after-close for the caller."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         capability = create_capability(
             db_path=client.store.db_path, config=client._config, rag=client
         )
@@ -23,7 +23,7 @@ async def test_closing_never_closes_a_borrowed_client(temp_db_path):
 async def test_a_borrowed_client_survives_for_run(temp_db_path):
     """for_run clears the owned connection per run; a borrowed one is the
     caller's and carries into the run copy."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         capability = create_capability(
             db_path=client.store.db_path, config=client._config, rag=client
         )
@@ -39,8 +39,8 @@ async def test_a_borrowed_client_survives_for_run(temp_db_path):
 async def test_ask_hands_its_client_to_the_capability(temp_db_path, monkeypatch):
     """`ask` built the capability from a db_path alone, so the capability opened
     its own connection to a database the client already had open."""
-    from haiku.rag.capabilities import rag as rag_capability
-    from haiku.rag.store.engine import Store
+    from reference_rag.capabilities import rag as rag_capability
+    from reference_rag.store.engine import Store
 
     real = rag_capability.create_capability
     built = {}
@@ -49,7 +49,7 @@ async def test_ask_hands_its_client_to_the_capability(temp_db_path, monkeypatch)
         built["capability"] = real(**kwargs)
         raise RuntimeError("stop before running the agent")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         monkeypatch.setattr(rag_capability, "create_capability", spy)
 
         with pytest.raises(RuntimeError, match="stop before running the agent"):

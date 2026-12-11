@@ -37,7 +37,7 @@ _SUBSETS: dict[str, dict[str, Any]] = {
 
 
 def get_cache_dir() -> Path:
-    cache_dir = Path.home() / ".cache" / "haiku.rag" / "evaluations" / "t2_pdfs"
+    cache_dir = Path.home() / ".cache" / "reference-rag" / "evaluations" / "t2_pdfs"
     cache_dir.mkdir(parents=True, exist_ok=True)
     return cache_dir
 

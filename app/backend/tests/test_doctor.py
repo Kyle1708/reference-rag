@@ -1,8 +1,8 @@
 import asyncio
 import threading
 
-from haiku.rag.config.models import AppConfig, DatabaseEntry, LanceDBConfig
-from haiku_rag_app import doctor
+from reference_rag.config.models import AppConfig, DatabaseEntry, LanceDBConfig
+from reference_rag_app import doctor
 from tests.support import served, settled
 
 
@@ -40,7 +40,7 @@ async def test_blocking_jobs_run_one_at_a_time_off_the_request_loop(
     async def blocking(*args, **kwargs):
         entered.set()
         release.wait(5)
-        from haiku.rag.doctor import DoctorReport
+        from reference_rag.doctor import DoctorReport
 
         return DoctorReport()
 

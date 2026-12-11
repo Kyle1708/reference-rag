@@ -5,12 +5,12 @@ from importlib import metadata
 
 import pytest
 
-from haiku.rag.config.models import AppConfig
-from haiku.rag.store import MigrationRequiredError, TagError
-from haiku.rag.store.engine import Store
-from haiku.rag.store.info import gather_database_info
-from haiku.rag.store.models import Document
-from haiku.rag.store.repositories.document import DocumentRepository
+from reference_rag.config.models import AppConfig
+from reference_rag.store import MigrationRequiredError, TagError
+from reference_rag.store.engine import Store
+from reference_rag.store.info import gather_database_info
+from reference_rag.store.models import Document
+from reference_rag.store.repositories.document import DocumentRepository
 from tests.store.minimal_database import openai_settings, seed_database
 
 
@@ -61,7 +61,7 @@ async def test_gather_database_info_reports_tables_and_settings(temp_db_path):
     # Only one chunk: no vector index.
     assert info.vector_index.exists is False
 
-    assert "haiku_rag" in info.packages
+    assert "reference_rag" in info.packages
     assert "lancedb" in info.packages
 
 
@@ -115,13 +115,13 @@ async def test_gather_database_info_connects_to_the_location_it_is_given():
     as the path; the configuration's own `uri` plays no part."""
     from unittest.mock import AsyncMock, MagicMock, patch
 
-    from haiku.rag.config.models import LanceDBConfig
+    from reference_rag.config.models import LanceDBConfig
 
     config = AppConfig(
         lancedb=LanceDBConfig(databases={"other": "s3://elsewhere/other.lancedb"})
     )
     with patch(
-        "haiku.rag.store.info.connect_lancedb", new_callable=AsyncMock
+        "reference_rag.store.info.connect_lancedb", new_callable=AsyncMock
     ) as mock_connect:
         listing = MagicMock()
         listing.tables = []
@@ -183,11 +183,11 @@ async def test_info_at_a_tag_reports_the_tagged_state(temp_db_path):
 
 
 async def test_info_at_a_tag_needing_a_migration_is_refused(temp_db_path):
-    current = metadata.version("haiku.rag-slim")
+    current = metadata.version("reference-rag-slim")
     async with Store(temp_db_path, create=True) as store:
-        await store.set_haiku_version("0.88.0")
+        await store.set_reference_version("0.88.0")
         await store.create_tag("old")
-        await store.set_haiku_version(current)
+        await store.set_reference_version(current)
 
     with pytest.raises(MigrationRequiredError, match="Tag 'old' was taken at 0.88.0"):
         await gather_database_info(temp_db_path, AppConfig(), tag="old")

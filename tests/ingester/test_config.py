@@ -5,7 +5,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from haiku.rag.config import (
+from reference_rag.config import (
     APIConfig,
     AppConfig,
     FSSourceConfig,
@@ -127,7 +127,7 @@ def test_discriminator_picks_webdav_source():
             ]
         }
     )
-    from haiku.rag.config import WebDAVSourceConfig
+    from reference_rag.config import WebDAVSourceConfig
 
     assert isinstance(cfg.sources[0], WebDAVSourceConfig)
     assert cfg.sources[0].base_url == "https://nc.example.com/dav/"
@@ -147,7 +147,7 @@ def test_discriminator_picks_plugin_source():
             ]
         }
     )
-    from haiku.rag.config import PluginSourceConfig
+    from reference_rag.config import PluginSourceConfig
 
     assert isinstance(cfg.sources[0], PluginSourceConfig)
     assert cfg.sources[0].plugin == "git"
@@ -182,7 +182,7 @@ def test_yaml_round_trip():
     yaml_text = """
 ingester:
   databases:
-    haiku.rag:
+    reference-rag:
       sources:
         - type: fs
           root: /data/docs
@@ -205,7 +205,7 @@ ingester:
 """
     data = yaml.safe_load(yaml_text)
     app = AppConfig.model_validate(data)
-    fs, s3, http = app.ingester.databases["haiku.rag"].sources
+    fs, s3, http = app.ingester.databases["reference-rag"].sources
     assert isinstance(fs, FSSourceConfig)
     assert isinstance(s3, S3SourceConfig)
     assert isinstance(http, HTTPSourceConfig)
@@ -282,10 +282,10 @@ def test_a_tagged_entry_the_ingester_does_not_name_is_left_to_readers():
 
 def test_without_lancedb_databases_the_default_database_is_ingested():
     config = AppConfig.model_validate(
-        {"ingester": {"databases": {"haiku.rag": {"sources": [_FS]}}}}
+        {"ingester": {"databases": {"reference-rag": {"sources": [_FS]}}}}
     )
 
-    assert list(config.ingester.databases) == ["haiku.rag"]
+    assert list(config.ingester.databases) == ["reference-rag"]
 
 
 def test_without_lancedb_databases_another_name_is_refused():
@@ -297,7 +297,7 @@ def test_without_lancedb_databases_another_name_is_refused():
 
 def test_an_ingested_database_without_sources_is_refused():
     with pytest.raises(ValidationError) as raised:
-        AppConfig.model_validate({"ingester": {"databases": {"haiku.rag": {}}}})
+        AppConfig.model_validate({"ingester": {"databases": {"reference-rag": {}}}})
 
     [error] = raised.value.errors()
-    assert error["loc"] == ("ingester", "databases", "haiku.rag", "sources")
+    assert error["loc"] == ("ingester", "databases", "reference-rag", "sources")

@@ -128,10 +128,10 @@ custom_fences = [
 
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
-link = "https://github.com/ggozad/haiku.rag"
-name = "haiku.rag on GitHub"
+link = "https://github.com/Kyle1708/reference-rag"
+name = "reference-rag on GitHub"
 
 [[project.extra.social]]
 icon = "simple/pypi"
-link = "https://pypi.org/project/haiku.rag/"
-name = "haiku.rag on PyPI"
+link = "https://pypi.org/project/reference-rag/"
+name = "reference-rag on PyPI"

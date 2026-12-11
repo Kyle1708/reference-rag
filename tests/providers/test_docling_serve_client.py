@@ -9,8 +9,8 @@ resume mid-rotation, breaking specific-order assertions.
 import httpx
 import pytest
 
-from haiku.rag.config import CircuitBreakerConfig
-from haiku.rag.providers.docling_serve import DoclingServeClient
+from reference_rag.config import CircuitBreakerConfig
+from reference_rag.providers.docling_serve import DoclingServeClient
 
 
 def _scripted_transport(responses_by_path: dict[str, httpx.Response]):
@@ -77,7 +77,7 @@ async def test_round_robin_across_three_urls():
 
 
 async def test_pending_task_is_polled_again(monkeypatch):
-    from haiku.rag.providers import docling_serve as docling_serve_module
+    from reference_rag.providers import docling_serve as docling_serve_module
 
     poll_count = 0
     delays: list[float] = []
@@ -287,7 +287,7 @@ async def test_request_span_records_instance_per_attempt(monkeypatch):
     instance URL, so failover is traceable in Logfire."""
     from contextlib import nullcontext
 
-    from haiku.rag.providers import docling_serve as ds_module
+    from reference_rag.providers import docling_serve as ds_module
 
     spans: list[dict] = []
 
@@ -443,9 +443,9 @@ def test_all_open_breakers_rotate_instead_of_pinning_one():
 def test_from_config_wires_retry_and_breaker():
     """Retry/breaker knobs set in DoclingServeConfig reach the client via
     get_converter / get_chunker (DoclingServeClient.from_config)."""
-    from haiku.rag.chunkers.docling_serve import DoclingServeChunker
-    from haiku.rag.config import AppConfig
-    from haiku.rag.converters.docling_serve import DoclingServeConverter
+    from reference_rag.chunkers.docling_serve import DoclingServeChunker
+    from reference_rag.config import AppConfig
+    from reference_rag.converters.docling_serve import DoclingServeConverter
 
     config = AppConfig()
     ds = config.providers.docling_serve
@@ -466,7 +466,7 @@ async def test_submit_without_task_id_raises():
     """A 200 that carries no task_id is a protocol violation, not a silent pass."""
     import httpx
 
-    from haiku.rag.providers.docling_serve import DoclingServeClient
+    from reference_rag.providers.docling_serve import DoclingServeClient
 
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={})

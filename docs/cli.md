@@ -1,6 +1,6 @@
 # Command line interface
 
-`haiku-rag` manages documents, searches and answers from the command line, and runs the MCP server. `haiku-rag COMMAND -h` shows a command's options.
+`reference-rag` manages documents, searches and answers from the command line, and runs the MCP server. `reference-rag COMMAND -h` shows a command's options.
 
 ## Global options
 
@@ -8,7 +8,7 @@ Global options precede the command:
 
 | Option | Meaning |
 |---|---|
-| `--config PATH` | Configuration file. `HAIKU_RAG_CONFIG_PATH` does the same |
+| `--config PATH` | Configuration file. `REFERENCE_RAG_CONFIG_PATH` does the same |
 | `--db-name NAME` | Work on one database from `lancedb.databases` |
 | `--read-only` | Open the database read-only. `search`, `ask`, `list`, `get`, `visualize`, `chat` and `inspect` always do |
 | `--version`, `-v` | Show the version and exit |
@@ -16,8 +16,8 @@ Global options precede the command:
 `--db PATH` follows the command and opens the database at that path, named by its stem, whatever the configuration places. It cannot be combined with `--db-name`. `settings`, `init-config` and `download-models` take no `--db`.
 
 ```bash
-haiku-rag --config /path/to/config.yaml list --db /path/to/custom.lancedb
-haiku-rag --db-name papers list
+reference-rag --config /path/to/config.yaml list --db /path/to/custom.lancedb
+reference-rag --db-name papers list
 ```
 
 A command started with `TRACEPARENT` / `TRACESTATE` in its environment joins that trace. `mcp`, `chat` and `inspect` never join. The parent's sampling decision applies, so a `TRACEPARENT` with the sampled flag `00` suppresses the command's spans.
@@ -31,16 +31,16 @@ With several databases configured, `search`, `ask`, `chat` and `mcp` cover them 
 From text:
 
 ```bash
-haiku-rag add "Your document content here" --title "My Document" --meta author=alice --meta topic=notes
+reference-rag add "Your document content here" --title "My Document" --meta author=alice --meta topic=notes
 ```
 
 From a file, URL, directory or S3 object:
 
 ```bash
-haiku-rag add-src /path/to/document.pdf --title "Q3 Financial Report"
-haiku-rag add-src https://example.com/article.html
-haiku-rag add-src /path/to/documents/            # recursive
-haiku-rag add-src s3://my-bucket/path/to/document.pdf
+reference-rag add-src /path/to/document.pdf --title "Q3 Financial Report"
+reference-rag add-src https://example.com/article.html
+reference-rag add-src /path/to/documents/            # recursive
+reference-rag add-src s3://my-bucket/path/to/document.pdf
 ```
 
 `--meta KEY=VALUE` is repeatable. Values are parsed as JSON where possible (numbers, booleans, null, arrays, objects) and kept as strings otherwise.
@@ -52,7 +52,7 @@ A directory is walked recursively. Files are kept when docling-local or the text
 ```bash
 AWS_ACCESS_KEY_ID=key AWS_SECRET_ACCESS_KEY=secret AWS_REGION=us-east-1 \
   AWS_ENDPOINT_URL=http://localhost:8333 \
-  haiku-rag add-src s3://my-bucket/path/to/document.pdf
+  reference-rag add-src s3://my-bucket/path/to/document.pdf
 ```
 
 A failed add or update rolls the database back to its state before that document's write. Each file of a directory and each attachment of a PDF is a separate write, so a failure leaves the documents written before it stored.
@@ -60,12 +60,12 @@ A failed add or update rolls the database back to its state before that document
 ### List, get, delete
 
 ```bash
-haiku-rag list
-haiku-rag list -f "uri LIKE '%arxiv%'"
-haiku-rag list -f "uri LIKE '%.pdf' AND title LIKE '%paper%'"
+reference-rag list
+reference-rag list -f "uri LIKE '%arxiv%'"
+reference-rag list -f "uri LIKE '%.pdf' AND title LIKE '%paper%'"
 
-haiku-rag get 3f4a...      # document ID
-haiku-rag delete 3f4a...   # or: haiku-rag rm 3f4a...
+reference-rag get 3f4a...      # document ID
+reference-rag delete 3f4a...   # or: reference-rag rm 3f4a...
 ```
 
 `--filter`/`-f` takes a SQL WHERE clause over the document columns, see [Filtering search results](python.md#filtering-search-results).
@@ -73,9 +73,9 @@ haiku-rag delete 3f4a...   # or: haiku-rag rm 3f4a...
 ## Search and ask
 
 ```bash
-haiku-rag search "machine learning"
-haiku-rag search "python programming" -l 10 -s fts -f "uri LIKE '%arxiv%'"
-haiku-rag search --image path/to/figure.png
+reference-rag search "machine learning"
+reference-rag search "python programming" -l 10 -s fts -f "uri LIKE '%arxiv%'"
+reference-rag search --image path/to/figure.png
 ```
 
 | Option | Meaning |
@@ -88,9 +88,9 @@ haiku-rag search --image path/to/figure.png
 `search` prints the matched chunks without context expansion.
 
 ```bash
-haiku-rag ask "What are the main findings?" -f "uri LIKE '%paper%'"
-haiku-rag ask "Does this photo satisfy the spec in the design document?" --image photo.jpg
-haiku-rag ask "What are the main findings?" --full-citations
+reference-rag ask "What are the main findings?" -f "uri LIKE '%paper%'"
+reference-rag ask "Does this photo satisfy the spec in the design document?" --image photo.jpg
+reference-rag ask "What are the main findings?" --full-citations
 ```
 
 `ask` runs the [RAG capability](capabilities/rag.md) and prints citations under the answer, labelled `title (uri)` or whichever of the two the document has. Citation text is cut to a 300-character preview unless `--full-citations` is set. `--image` is repeatable. Retrieval stays text-based, and the QA model needs `vision: true`.
@@ -99,9 +99,9 @@ haiku-rag ask "What are the main findings?" --full-citations
 
 | Command | What it does |
 |---|---|
-| `haiku-rag chat [--model PROVIDER:NAME]` | Conversational RAG in the terminal. See [Chat](chat.md) |
-| `haiku-rag inspect` | Browse documents and chunks, search, preview expanded context. See [Inspector](chat.md#inspector) |
-| `haiku-rag visualize CHUNK_ID [--no-expand]` | Draw a chunk on its pages, its expanded context fainter. `--no-expand` draws the chunk alone |
+| `reference-rag chat [--model PROVIDER:NAME]` | Conversational RAG in the terminal. See [Chat](chat.md) |
+| `reference-rag inspect` | Browse documents and chunks, search, preview expanded context. See [Inspector](chat.md#inspector) |
+| `reference-rag visualize CHUNK_ID [--no-expand]` | Draw a chunk on its pages, its expanded context fainter. `--no-expand` draws the chunk alone |
 
 `chat` and `inspect` need the `tui` extra, which the full package includes. `visualize` needs a terminal with inline images (iTerm2, Kitty, WezTerm) and documents with a stored original.
 
@@ -110,7 +110,7 @@ haiku-rag ask "What are the main findings?" --full-citations
 ### init
 
 ```bash
-haiku-rag init [--db /path/to/your.lancedb]
+reference-rag init [--db /path/to/your.lancedb]
 ```
 
 Creates the database with the configured settings. On an existing database it warns and exits 0. Commands that read or write documents fail when the database does not exist. `info` and `history` report the missing path and exit 0.
@@ -118,15 +118,15 @@ Creates the database with the configured settings. On an existing database it wa
 ### info
 
 ```bash
-haiku-rag info [--db /path/to/your.lancedb]
+reference-rag info [--db /path/to/your.lancedb]
 ```
 
-Shows the database path, the stored haiku.rag version, the embedding provider, model and dimension, per-table row counts and sizes, vector index status, table versions, and pending migrations. A final section lists the haiku.rag, lancedb, docling, pydantic-ai and DoclingDocument schema versions.
+Shows the database path, the stored reference-rag version, the embedding provider, model and dimension, per-table row counts and sizes, vector index status, table versions, and pending migrations. A final section lists the reference-rag, lancedb, docling, pydantic-ai and DoclingDocument schema versions.
 
 ### doctor
 
 ```bash
-haiku-rag doctor [--db /path/to/your.lancedb] [--duplicates-out groups.yaml] [--skip-providers] [--json]
+reference-rag doctor [--db /path/to/your.lancedb] [--duplicates-out groups.yaml] [--skip-providers] [--json]
 ```
 
 Checks the database and prints a pass, warn or fail report. It makes no changes, prints the command that fixes each failure (`rebuild`, `create-index`, `vacuum`, `migrate`, `rebuild --embed-only`, `rebuild --reindex`), and exits 1 when any check fails or the database is missing. The checks:
@@ -156,13 +156,13 @@ It also probes the endpoints the configuration uses: Ollama and its models (`{ba
 ### migrate
 
 ```bash
-haiku-rag migrate [--db /path/to/your.lancedb]
+reference-rag migrate [--db /path/to/your.lancedb]
 ```
 
-A database written by an older haiku.rag may need a schema migration. Opening it then fails:
+A database written by an older reference-rag may need a schema migration. Opening it then fails:
 
 ```
-Error: Database requires migration from <stored> to <installed>. <n> migration(s) pending. Run 'haiku-rag migrate' to upgrade.
+Error: Database requires migration from <stored> to <installed>. <n> migration(s) pending. Run 'reference-rag migrate' to upgrade.
 ```
 
 `migrate` applies the pending migrations and lists them:
@@ -173,11 +173,11 @@ Applied <n> migration(s):
 Migration completed successfully.
 ```
 
-A database recorded before 0.64.0 needs migration steps this release no longer carries. Opening, migrating and `doctor` refuse it, and `info` says so. Migrate it with haiku.rag 0.111.1 first, then with this release:
+A database recorded before 0.64.0 needs migration steps this release no longer carries. Opening, migrating and `doctor` refuse it, and `info` says so. Migrate it with reference-rag 0.111.1 first, then with this release:
 
 ```bash
 uvx --from haiku.rag==0.111.1 haiku-rag migrate --db /path/to/your.lancedb
-haiku-rag migrate --db /path/to/your.lancedb
+reference-rag migrate --db /path/to/your.lancedb
 ```
 
 Back up the database first. `migrate` exits 1 on failure.
@@ -189,7 +189,7 @@ The 0.114.0 migration stores each original as a lance blob, so a byte range of i
 `init` and `migrate` record the schema the release writes as `schema_version`. A release refuses to write to a database whose `schema_version` is newer than its own schema, and a read-only open warns:
 
 ```
-Error: Database schema <stored> was written by a newer haiku.rag release. haiku.rag <installed> knows schemas up to <schema>. Upgrade haiku.rag.
+Error: Database schema <stored> was written by a newer reference-rag release. reference-rag <installed> knows schemas up to <schema>. Upgrade reference-rag.
 ```
 
 `tag restore` of a tag that needs no migration and carries a supported `schema_version` works over such a database.
@@ -197,7 +197,7 @@ Error: Database schema <stored> was written by a newer haiku.rag release. haiku.
 ### download-models
 
 ```bash
-haiku-rag download-models
+reference-rag download-models
 ```
 
 Fetches the models the configuration needs, see [Installation](installation.md#pre-download-models). Exits 1 on error.
@@ -207,7 +207,7 @@ Fetches the models the configuration needs, see [Installation](installation.md#p
 ### rebuild
 
 ```bash
-haiku-rag rebuild [--rechunk | --embed-only | --title-only | --descriptions | --set-embedder | --reindex | --originals]
+reference-rag rebuild [--rechunk | --embed-only | --title-only | --descriptions | --set-embedder | --reindex | --originals]
 ```
 
 | Mode | Flag | Use it when |
@@ -240,7 +240,7 @@ The database records the embedder that produced the vectors in the chunks table.
 ### vacuum
 
 ```bash
-haiku-rag vacuum [--retention-seconds N]
+reference-rag vacuum [--retention-seconds N]
 ```
 
 Compacts the tables and removes old versions older than `storage.vacuum_retention_seconds` (default a day). `--retention-seconds` overrides it for one run. `--retention-seconds 0` removes every version except the current one and those kept by a tag, so stop every other process using the database first. With `storage.auto_vacuum` vacuum also runs in the background, see [Storage](configuration/storage.md#local-storage).
@@ -248,23 +248,23 @@ Compacts the tables and removes old versions older than `storage.vacuum_retentio
 ### create-index
 
 ```bash
-haiku-rag create-index [--db /path/to/your.lancedb]
+reference-rag create-index [--db /path/to/your.lancedb]
 ```
 
-Builds an IVF_PQ vector index over the chunks, using `search.vector_index_metric`. It needs at least 256 chunks, and builds nothing on LanceDB Cloud, which manages its own index. `HaikuRAG.create_vector_index()` does the same from Python. Without an index, search is exact brute-force kNN, which is fast enough below about 100,000 chunks. Vacuum keeps an existing index current as the corpus grows. `create-index` on an indexed database builds the index again as one part, which answers queries faster than one grown by vacuum. A `rebuild` that rewrites chunks retrains an existing index and never creates one. See [Vector indexing](configuration/storage.md#vector-indexing).
+Builds an IVF_PQ vector index over the chunks, using `search.vector_index_metric`. It needs at least 256 chunks, and builds nothing on LanceDB Cloud, which manages its own index. `ReferenceRAG.create_vector_index()` does the same from Python. Without an index, search is exact brute-force kNN, which is fast enough below about 100,000 chunks. Vacuum keeps an existing index current as the corpus grows. `create-index` on an indexed database builds the index again as one part, which answers queries faster than one grown by vacuum. A `rebuild` that rewrites chunks retrains an existing index and never creates one. See [Vector indexing](configuration/storage.md#vector-indexing).
 
 ## Tags and history
 
 A tag names the current database state: one LanceDB tag on each of the five tables, taken from a single version snapshot.
 
 ```bash
-haiku-rag tag create release-1   # e.g. at deploy time
-haiku-rag tag list               # tags and the versions they point to
-haiku-rag tag delete release-1   # release its versions for cleanup
-haiku-rag tag restore release-1
+reference-rag tag create release-1   # e.g. at deploy time
+reference-rag tag list               # tags and the versions they point to
+reference-rag tag delete release-1   # release its versions for cleanup
+reference-rag tag restore release-1
 ```
 
-A tag missing from some tables, created outside haiku.rag or left by a failure, is partial. `tag list` marks it, and it can be deleted but never restored.
+A tag missing from some tables, created outside reference-rag or left by a failure, is partial. `tag list` marks it, and it can be deleted but never restored.
 
 Create and restore tags with every other writer stopped. The snapshot is coordinated within one process, so a writer in another process can commit between the per-table reads.
 
@@ -273,8 +273,8 @@ Vacuum keeps every tagged version and the files it references, and removes the u
 `--at TAG` reads a database as it was at a tag, without changing it. `search`, `ask`, `list`, `get`, `visualize`, `chat`, `inspect`, `info` and `mcp` take it, for one database: `--db PATH`, `--db-name NAME`, or the one database the configuration places.
 
 ```bash
-haiku-rag search "query" --db /path/to/db.lancedb --at release-1
-haiku-rag --db-name papers ask "What changed?" --at release-1
+reference-rag search "query" --db /path/to/db.lancedb --at release-1
+reference-rag --db-name papers ask "What changed?" --at release-1
 ```
 
 The database opens read-only. A tag missing from any table is refused. So is a tag that needs a migration: restore it in a copy of the database and migrate the copy.
@@ -284,15 +284,15 @@ A `lancedb.databases` entry can carry its own tag, see [Reading at a tag](config
 `tag restore` changes the live state: each table gets a new latest version equal to the tagged one. Before changing anything it creates a safety tag, `before-restore-<timestamp>`, and reports it:
 
 ```bash
-haiku-rag tag restore release-1 --db /path/to/db.lancedb --yes
-haiku-rag tag restore before-restore-YYYYMMDDTHHMMSSZ --db /path/to/db.lancedb --yes
+reference-rag tag restore release-1 --db /path/to/db.lancedb --yes
+reference-rag tag restore before-restore-YYYYMMDDTHHMMSSZ --db /path/to/db.lancedb --yes
 ```
 
-Restore is coordinated but not atomic across tables. On failure it attempts to roll back to the pre-restore state and reports whether that succeeded. `--yes` only skips the confirmation prompt. Restore never migrates: restoring a tag from an older version succeeds, and the next open reports the migration to run. A tag taken before 0.64.0 is refused: restore it in a copy of the database and migrate the copy with haiku.rag 0.111.1. A tag that needs no migration, such as a safety tag, restores even while the live state needs a migration or records another embedder. Tag commands exit 1 on failure.
+Restore is coordinated but not atomic across tables. On failure it attempts to roll back to the pre-restore state and reports whether that succeeded. `--yes` only skips the confirmation prompt. Restore never migrates: restoring a tag from an older version succeeds, and the next open reports the migration to run. A tag taken before 0.64.0 is refused: restore it in a copy of the database and migrate the copy with reference-rag 0.111.1. A tag that needs no migration, such as a safety tag, restores even while the live state needs a migration or records another embedder. Tag commands exit 1 on failure.
 
 ```bash
-haiku-rag history                       # every table
-haiku-rag history -t documents -l 10    # one table, 10 versions
+reference-rag history                       # every table
+reference-rag history -t documents -l 10    # one table, 10 versions
 ```
 
 `history` lists table versions newest first, with tags marked. `--table` takes `documents`, `document_meta`, `chunks`, `document_items` or `settings`:
@@ -306,18 +306,18 @@ documents
 ## Servers
 
 ```bash
-haiku-rag mcp                  # streamable HTTP on 127.0.0.1:8001
-haiku-rag mcp --stdio          # stdio, for Claude Desktop
-haiku-rag mcp --host 0.0.0.0 --port 9000
+reference-rag mcp                  # streamable HTTP on 127.0.0.1:8001
+reference-rag mcp --stdio          # stdio, for Claude Desktop
+reference-rag mcp --host 0.0.0.0 --port 9000
 ```
 
-See [MCP](mcp.md). Continuous ingestion runs in the separate [`haiku-ingester`](ingester/index.md) service.
+See [MCP](mcp.md). Continuous ingestion runs in the separate [`reference-rag-ingester`](ingester/index.md) service.
 
 ## Settings
 
 ```bash
-haiku-rag settings               # the effective configuration
-haiku-rag init-config [PATH]     # write every setting with its default, ./haiku.rag.yaml by default
+reference-rag settings               # the effective configuration
+reference-rag init-config [PATH]     # write every setting with its default, ./reference-rag.yaml by default
 ```
 
 `init-config` refuses to overwrite an existing file and exits 1.

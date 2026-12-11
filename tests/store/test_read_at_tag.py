@@ -3,19 +3,19 @@ from importlib import metadata
 
 import pytest
 
-from haiku.rag.config.models import AppConfig
-from haiku.rag.store import (
+from reference_rag.config.models import AppConfig
+from reference_rag.store import (
     ConfigMismatchError,
     MigrationRequiredError,
     ReadOnlyError,
     TagError,
     engine,
 )
-from haiku.rag.store.engine import Store
-from haiku.rag.store.models import Document
-from haiku.rag.store.repositories.document import DocumentRepository
-from haiku.rag.store.repositories.settings import SettingsRepository
-from haiku.rag.store.schema import INCOMPLETE_REBUILD_TABLE, IncompleteRebuildRecord
+from reference_rag.store.engine import Store
+from reference_rag.store.models import Document
+from reference_rag.store.repositories.document import DocumentRepository
+from reference_rag.store.repositories.settings import SettingsRepository
+from reference_rag.store.schema import INCOMPLETE_REBUILD_TABLE, IncompleteRebuildRecord
 from tests.conftest import capture_logs
 
 
@@ -91,16 +91,16 @@ async def test_store_at_a_tag_validates_against_the_tagged_settings(temp_db_path
 
 
 async def test_store_at_a_tag_before_a_migration_is_refused(temp_db_path):
-    current = metadata.version("haiku.rag-slim")
+    current = metadata.version("reference-rag-slim")
     async with Store(temp_db_path, create=True) as store:
-        await store.set_haiku_version("0.88.0")
+        await store.set_reference_version("0.88.0")
         await store.create_tag("old")
-        await store.set_haiku_version(current)
+        await store.set_reference_version(current)
 
     with pytest.raises(MigrationRequiredError, match="copy") as raised:
         async with Store(temp_db_path, tag="old"):
             pass
-    assert "Run 'haiku-rag migrate' to upgrade" not in str(raised.value)
+    assert "Run 'reference-rag migrate' to upgrade" not in str(raised.value)
 
     async with Store(temp_db_path, read_only=True):
         pass

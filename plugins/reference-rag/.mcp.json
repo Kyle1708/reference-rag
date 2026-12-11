@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "reference-rag": {
+      "command": "reference-rag",
+      "args": ["mcp", "--stdio"]
+    }
+  }
+}

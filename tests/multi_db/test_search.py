@@ -4,17 +4,17 @@ import pytest
 from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.session import FederatedSession
-from haiku.rag.config import get_config
-from haiku.rag.embeddings import EmbedderWrapper
-from haiku.rag.store.engine import EmbedderIdentity
-from haiku.rag.store.exceptions import (
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.session import FederatedSession
+from reference_rag.config import get_config
+from reference_rag.embeddings import EmbedderWrapper
+from reference_rag.store.engine import EmbedderIdentity
+from reference_rag.store.exceptions import (
     ConfigMismatchError,
     SourceUnavailableError,
     UnknownDatabaseError,
 )
-from haiku.rag.store.models import Chunk, DocumentItem
+from reference_rag.store.models import Chunk, DocumentItem
 from tests.multi_db.helpers import (
     StubReranker,
     _config,
@@ -36,7 +36,7 @@ def _accept_image_queries(monkeypatch):
 async def _seed_picture(config, name):
     """One document whose only chunk is its picture, with the picture's bytes."""
     dim = get_config().embeddings.model.vector_dim
-    async with HaikuRAG(config=config, create=True, sources=[name]) as rag:
+    async with ReferenceRAG(config=config, create=True, sources=[name]) as rag:
         doc = DoclingDocument(name=name)
         doc.add_text(label=DocItemLabel.TEXT, text=f"{name} figure of cats")
         await rag.import_document(
@@ -77,7 +77,7 @@ class TestFederatedSearch:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             results = await rag.search("cats", limit=10, search_type="fts")
 
         assert {r.source for r in results} == {"alpha", "beta"}
@@ -91,7 +91,7 @@ class TestFederatedSearch:
         for name in ("alpha", "beta"):
             await _seed_picture(config, name)
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             results = await rag.search(
                 "cats", search_type="fts", include_images=include_images
             )
@@ -104,7 +104,7 @@ class TestFederatedSearch:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             results = await rag.search(
                 "cats", limit=10, search_type="fts", sources=["alpha"]
             )
@@ -119,7 +119,7 @@ class TestFederatedSearch:
         for name in names:
             await _seed(config, name, [f"{name} document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             with pytest.raises(UnknownDatabaseError, match="nope"):
                 await rag.search("cats", search_type="fts", sources=["nope"])
 
@@ -128,13 +128,13 @@ class TestFederatedSearch:
         await _seed(config, "alpha", ["alpha document about cats"])
 
         with pytest.raises(SourceUnavailableError, match="missing"):
-            async with HaikuRAG(config=config) as rag:
+            async with ReferenceRAG(config=config) as rag:
                 await rag.search("cats", search_type="fts")
 
 
 class TestSingleDatabaseUnchanged:
     async def test_source_is_the_stem_without_configured_databases(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             doc = DoclingDocument(name="one")
             doc.add_text(label=DocItemLabel.TEXT, text="a document about cats")
             await rag.import_document(
@@ -164,7 +164,7 @@ class TestOneQueryVector:
         for name in ("alpha", "beta", "gamma"):
             await _seed(config, name, [f"{name} one"])
 
-        async with HaikuRAG(config=config, read_only=True) as rag:
+        async with ReferenceRAG(config=config, read_only=True) as rag:
             await rag.search("one")
 
         assert query_embedding == ["one"]
@@ -180,7 +180,7 @@ class TestOneEmbedderAcrossTheSet:
         await _seed(config, "beta", ["beta one"])
         await _restore_embedder(config, "beta", model_name="some-other-model")
 
-        async with HaikuRAG(config=config, read_only=True) as rag:
+        async with ReferenceRAG(config=config, read_only=True) as rag:
             with pytest.raises(ConfigMismatchError, match="different embedders"):
                 await rag.search("one")
 
@@ -192,7 +192,7 @@ class TestOneEmbedderAcrossTheSet:
         await _seed(config, "beta", ["beta one"])
         await _restore_embedder(config, "beta", query_prefix="Q: ")
 
-        async with HaikuRAG(config=config, read_only=True) as rag:
+        async with ReferenceRAG(config=config, read_only=True) as rag:
             with pytest.raises(ConfigMismatchError, match="'alpha' and 'beta'") as e:
                 await rag.search("one")
         assert "'Q: '" in str(e.value)
@@ -206,7 +206,7 @@ class TestOneEmbedderAcrossTheSet:
         await _seed(config, "beta", ["beta one"])
         await _restore_embedder(config, "beta", model_name="some-other-model")
 
-        async with HaikuRAG(config=config, read_only=True) as rag:
+        async with ReferenceRAG(config=config, read_only=True) as rag:
             assert await rag.search("one", sources=["alpha"]) is not None
             assert await rag.count_documents(filter=None) is not None
 
@@ -218,7 +218,7 @@ class TestOneEmbedderAcrossTheSet:
         await _seed(config, "beta", ["beta one"])
         await _restore_embedder(config, "beta", model_name="some-other-model")
 
-        async with HaikuRAG(config=config, read_only=True) as rag:
+        async with ReferenceRAG(config=config, read_only=True) as rag:
             results = await rag.search("one", search_type="fts")
 
         assert {r.source for r in results} == {"alpha", "beta"}
@@ -232,7 +232,7 @@ class TestOneEmbedderAcrossTheSet:
         await _restore_embedder(config, "alpha", provider="openai")
         await _restore_embedder(config, "beta", provider="openai")
 
-        async with HaikuRAG(config=config, read_only=True) as rag:
+        async with ReferenceRAG(config=config, read_only=True) as rag:
             assert len(await rag.search("one")) > 0
 
 
@@ -245,9 +245,9 @@ class TestRerankerFusion:
         await _seed(config, "beta", ["beta document about cats"])
 
         stub = StubReranker()
-        monkeypatch.setattr(HaikuRAG, "reranker", property(lambda self: stub))
+        monkeypatch.setattr(ReferenceRAG, "reranker", property(lambda self: stub))
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             results = await rag.search("cats", limit=2, search_type="fts")
 
         # It saw both databases' candidates, not one database at a time.
@@ -263,7 +263,7 @@ class TestRerankerFusion:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        rag = HaikuRAG(config=config)
+        rag = ReferenceRAG(config=config)
         await rag.__aenter__()
         await rag.clients_for(["alpha", "beta"])
         assert isinstance(rag._session, FederatedSession)
@@ -293,9 +293,9 @@ class TestRerankerFusion:
             await _seed_picture(config, name)
 
         stub = StubReranker()
-        monkeypatch.setattr(HaikuRAG, "reranker", property(lambda self: stub))
+        monkeypatch.setattr(ReferenceRAG, "reranker", property(lambda self: stub))
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             await rag.search("cats", limit=2, search_type="fts")
 
         assert stub.attached == {"alpha": b"bytes-alpha", "beta": b"bytes-beta"}
@@ -307,7 +307,7 @@ class TestOverFetchingForAReranker:
 
     @staticmethod
     def _limits_asked(monkeypatch) -> list[int]:
-        from haiku.rag.store.repositories.chunk import ChunkRepository
+        from reference_rag.store.repositories.chunk import ChunkRepository
 
         asked: list[int] = []
         search = ChunkRepository.search
@@ -330,10 +330,10 @@ class TestOverFetchingForAReranker:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
-        monkeypatch.setattr(HaikuRAG, "reranker", property(lambda self: reranker))
+        monkeypatch.setattr(ReferenceRAG, "reranker", property(lambda self: reranker))
         asked = self._limits_asked(monkeypatch)
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             await rag.search("cats", limit=3, search_type="fts")
             per_database = list(asked)
             asked.clear()
@@ -346,12 +346,12 @@ class TestOverFetchingForAReranker:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
-        monkeypatch.setattr(HaikuRAG, "reranker", property(lambda self: StubReranker()))
+        monkeypatch.setattr(ReferenceRAG, "reranker", property(lambda self: StubReranker()))
 
         _accept_image_queries(monkeypatch)
         asked = self._limits_asked(monkeypatch)
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             await rag.search(b"\x89PNG\r\n\x1a\n", limit=3)
 
         assert asked == [3, 3]
@@ -365,7 +365,7 @@ class TestOneReranker:
         databases must build one, not one each."""
         built = []
         monkeypatch.setattr(
-            "haiku.rag.client.client.get_reranker",
+            "reference_rag.client.client.get_reranker",
             lambda config: built.append(config) or StubReranker(),
         )
 
@@ -374,7 +374,7 @@ class TestOneReranker:
         await _seed(config, "beta", ["beta document about cats"])
         built.clear()
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             await rag.search("cats", limit=2, search_type="fts")
 
         assert len(built) == 1, f"built {len(built)} rerankers"
@@ -385,7 +385,7 @@ class TestOneReranker:
         model weights for a local one on first access."""
         built = []
         monkeypatch.setattr(
-            "haiku.rag.client.client.get_reranker",
+            "reference_rag.client.client.get_reranker",
             lambda config: built.append(config) or StubReranker(),
         )
 
@@ -396,7 +396,7 @@ class TestOneReranker:
 
         _accept_image_queries(monkeypatch)
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             results = await rag.search(b"\x89PNG\r\n\x1a\n")
 
         # The whole path ran: over-fetching, embedding and fusing all saw an
@@ -414,14 +414,14 @@ class TestOneReranker:
                 closes.append(1)
 
         monkeypatch.setattr(
-            "haiku.rag.client.client.get_reranker", lambda config: CountingReranker()
+            "reference_rag.client.client.get_reranker", lambda config: CountingReranker()
         )
 
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             await rag.search("cats", limit=2, search_type="fts")
 
         assert closes == [1], f"closed {len(closes)} times"
@@ -438,11 +438,11 @@ class TestNarrowingToOneDatabase:
         await _seed(config, "alpha", ["alpha document about cats", "alpha on dogs"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as covering:
+        async with ReferenceRAG(config=config) as covering:
             narrowed = await covering.search(
                 "cats", search_type="fts", sources=["alpha"]
             )
-        async with HaikuRAG(config=config, sources=["alpha"]) as one:
+        async with ReferenceRAG(config=config, sources=["alpha"]) as one:
             native = await one.search("cats", search_type="fts")
 
         assert [r.chunk_id for r in narrowed] == [r.chunk_id for r in native]
@@ -454,7 +454,7 @@ class TestNarrowingToOneDatabase:
     ):
         """One database embeds inside the repository, which returns early when
         the filter matches no document."""
-        from haiku.rag.embeddings import EmbedderWrapper
+        from reference_rag.embeddings import EmbedderWrapper
 
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
@@ -465,7 +465,7 @@ class TestNarrowingToOneDatabase:
 
         monkeypatch.setattr(EmbedderWrapper, "embed_query", explode)
 
-        async with HaikuRAG(config=config) as covering:
+        async with ReferenceRAG(config=config) as covering:
             results = await covering.search(
                 "cats", filter="uri = 'test://nothing'", sources=["alpha"]
             )
@@ -492,12 +492,12 @@ class TestFusionWithoutAReranker:
         return [self._ranked("a", count, 0.9), self._ranked("b", count, 0.2)]
 
     async def _fuse_over(self, tmp_path, per_source, limit, query_vector=None):
-        from haiku.rag.client.search import _fuse
+        from reference_rag.client.search import _fuse
 
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert rag.reranker is None
             clients = await rag.clients_for(["alpha", "beta"])
             fused = await _fuse(
@@ -555,7 +555,7 @@ class TestFusionWithoutAReranker:
 
         config = _config(tmp_path, ["alpha", "beta"])
         for name, embedding in (("alpha", away), ("beta", toward)):
-            async with HaikuRAG(config=config, create=True, sources=[name]) as rag:
+            async with ReferenceRAG(config=config, create=True, sources=[name]) as rag:
                 doc = DoclingDocument(name=name)
                 doc.add_text(label=DocItemLabel.TEXT, text=f"{name} cats")
                 await rag.import_document(
@@ -569,7 +569,7 @@ class TestFusionWithoutAReranker:
 
         monkeypatch.setattr(EmbedderWrapper, "embed_query", embed_query)
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             results = await rag.search("cats", limit=2)
 
         assert [r.source for r in results] == ["beta", "alpha"]
@@ -581,7 +581,7 @@ class TestFusionWithoutAReranker:
     ):
         """A reranker scores the union itself, so its 10x over-fetch must not
         materialize per-chunk embeddings."""
-        from haiku.rag.store.repositories.chunk import ChunkRepository
+        from reference_rag.store.repositories.chunk import ChunkRepository
 
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
@@ -596,13 +596,13 @@ class TestFusionWithoutAReranker:
 
         monkeypatch.setattr(ChunkRepository, "search", spy)
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             await rag.search("cats")
         assert asked == [True, True]
 
         asked.clear()
-        monkeypatch.setattr(HaikuRAG, "reranker", property(lambda self: StubReranker()))
-        async with HaikuRAG(config=config) as rag:
+        monkeypatch.setattr(ReferenceRAG, "reranker", property(lambda self: StubReranker()))
+        async with ReferenceRAG(config=config) as rag:
             await rag.search("cats")
         assert asked == [False, False]
 
@@ -616,7 +616,7 @@ class TestFusionWithoutAReranker:
         monkeypatch.setattr(EmbedderWrapper, "supports_images", True)
         monkeypatch.setattr(EmbedderWrapper, "embed_image", embed_image)
         asked.clear()
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             await rag.search(b"\x89PNG\r\n\x1a\n")
         assert asked == [True, True]
 
@@ -716,7 +716,7 @@ class TestFusingWhatARerankerReturns:
         """Candidates are mapped back to their database by identity, because
         chunk ids repeat between copies of one. A reranker that rebuilds its
         chunks loses that, and saying so beats a KeyError."""
-        from haiku.rag.client.search import _fuse
+        from reference_rag.client.search import _fuse
 
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
@@ -726,7 +726,7 @@ class TestFusingWhatARerankerReturns:
             async def rerank(self, query, chunks, top_n=10):
                 return [(chunk.model_copy(), 1.0) for chunk in chunks[:top_n]]
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             clients = await rag.clients_for(["alpha", "beta"])
             rag.__dict__["_own_reranker"] = Rebuilds()
             per_source = [
@@ -744,11 +744,11 @@ class TestRememberingTheStoredEmbedder:
         one."""
         config = _config(tmp_path, ["alpha", "beta"])
 
-        async with HaikuRAG(config=config, create=True, sources=["alpha"]) as created:
+        async with ReferenceRAG(config=config, create=True, sources=["alpha"]) as created:
             assert created.store.stored_embedding is not None
             written = created.store.stored_embedding
 
-        async with HaikuRAG(config=config, sources=["alpha"]) as reopened:
+        async with ReferenceRAG(config=config, sources=["alpha"]) as reopened:
             assert reopened.store.stored_embedding == written
 
 
@@ -760,7 +760,7 @@ class TestComparingEmbedders:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             alpha, beta = await rag.clients_for(["alpha", "beta"])
             recorded = beta.store.stored_embedding
             assert recorded is not None and recorded != EmbedderIdentity(
@@ -785,7 +785,7 @@ class TestOneNamedDatabase:
         config = _config(tmp_path, ["alpha", "beta"])
 
         with pytest.raises(ValueError, match="selects no database"):
-            async with HaikuRAG(config=config, sources=[]):
+            async with ReferenceRAG(config=config, sources=[]):
                 pass
 
     @pytest.mark.parametrize(
@@ -798,5 +798,5 @@ class TestOneNamedDatabase:
         for name in names:
             await _seed(config, name, [f"{name} document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert await rag.search("cats", search_type="fts", sources=[]) == []

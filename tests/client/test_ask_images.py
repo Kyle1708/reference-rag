@@ -6,9 +6,9 @@ from PIL import Image as PILImage
 from pydantic_ai import Agent
 from pydantic_ai.messages import BinaryContent
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import AppConfig
-from haiku.rag.utils.images import image_binary_content
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import AppConfig
+from reference_rag.utils.images import image_binary_content
 
 
 def make_image_bytes(fmt: str) -> bytes:
@@ -47,7 +47,7 @@ def captured_run(monkeypatch):
 
 
 async def test_ask_without_images_passes_plain_string(temp_db_path: Path, captured_run):
-    async with HaikuRAG(temp_db_path, config=AppConfig(), create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=AppConfig(), create=True) as client:
         await client.ask("What is this?")
     assert captured_run["user_prompt"] == "What is this?"
 
@@ -56,7 +56,7 @@ async def test_ask_with_images_passes_binary_content(temp_db_path: Path, capture
     config = AppConfig()
     config.qa.model.vision = True
     png = make_image_bytes("PNG")
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         await client.ask("What is in this image?", images=[png])
     prompt = captured_run["user_prompt"]
     assert prompt[0] == "What is in this image?"
@@ -68,6 +68,6 @@ async def test_ask_with_images_passes_binary_content(temp_db_path: Path, capture
 async def test_ask_with_images_requires_vision_model(temp_db_path: Path):
     config = AppConfig()
     config.qa.model.vision = False
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         with pytest.raises(ValueError, match="vision"):
             await client.ask("What is this?", images=[make_image_bytes("PNG")])

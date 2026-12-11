@@ -28,13 +28,13 @@ from pydantic_ai.messages import (
 from pydantic_ai.models.function import DeltaToolCall, FunctionModel
 from pydantic_ai.ui.ag_ui import AGUIAdapter
 
-from haiku.rag.capabilities.compaction import create_capability as create_compaction
-from haiku.rag.capabilities.policy import REDIRECT_HINT
-from haiku.rag.capabilities.policy import create_capability as create_policy
-from haiku.rag.capabilities.rag import RAGCapability
-from haiku.rag.capabilities.rag import create_capability as create_rag
-from haiku.rag.config.models import AppConfig
-from haiku.rag.store.models.chunk import SearchResult
+from reference_rag.capabilities.compaction import create_capability as create_compaction
+from reference_rag.capabilities.policy import REDIRECT_HINT
+from reference_rag.capabilities.policy import create_capability as create_policy
+from reference_rag.capabilities.rag import RAGCapability
+from reference_rag.capabilities.rag import create_capability as create_rag
+from reference_rag.config.models import AppConfig
+from reference_rag.store.models.chunk import SearchResult
 from tests.capabilities.helpers import Deps, scripted
 
 STORED = json.loads(
@@ -217,7 +217,7 @@ async def test_a_capability_loaded_mid_question_takes_the_request_after_the_load
         temp_db_path,
         shape,
         [
-            [ToolCallPart("load_capability", {"id": "haiku-rag"}, "call-0")],
+            [ToolCallPart("load_capability", {"id": "reference-rag"}, "call-0")],
             *UNCITED_AFTER_A_SEARCH,
         ],
         extra=[create_compaction()] if compacted else (),
@@ -248,7 +248,7 @@ async def test_a_capability_never_loaded_leaves_no_question_for_the_next_run(
         scripted(
             [
                 [TextPart("hello back")],
-                [ToolCallPart("load_capability", {"id": "haiku-rag"}, "call-0")],
+                [ToolCallPart("load_capability", {"id": "reference-rag"}, "call-0")],
                 [ToolCallPart("search", {"query": "supervisor"}, "call-1")],
                 [ToolCallPart("cite", {"chunk_ids": ["supervisor"]}, "call-2")],
                 [TextPart("a grounded answer")],

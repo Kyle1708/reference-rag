@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from haiku.rag.config import (
+from reference_rag.config import (
     APIConfig,
     AppConfig,
     EmbeddingModelConfig,
@@ -15,12 +15,12 @@ from haiku.rag.config import (
     QueueConfig,
     WorkerConfig,
 )
-from haiku.rag.ingester import maintenance
-from haiku.rag.ingester.api.routes.stats import stats
-from haiku.rag.ingester.app import FailedDatabase, IngesterApp
+from reference_rag.ingester import maintenance
+from reference_rag.ingester.api.routes.stats import stats
+from reference_rag.ingester.app import FailedDatabase, IngesterApp
 from tests.ingester.conftest import _wait_until
 
-NAME = "haiku.rag"
+NAME = "reference-rag"
 
 
 def _config(tmp_path, *, enabled: bool = True, quiet_s: float = 0.1) -> AppConfig:
@@ -113,14 +113,14 @@ async def test_run_batch_maintains_writes_from_the_ingester_lifespan_exit(
 ):
     from contextlib import asynccontextmanager
 
-    from haiku.rag.client import HaikuRAG
+    from reference_rag.client import ReferenceRAG
 
     @asynccontextmanager
     async def _flushing_on_exit(client):
         yield
         client._single_session("test").record_write()
 
-    monkeypatch.setattr(HaikuRAG, "_ingester_lifespans", _flushing_on_exit)
+    monkeypatch.setattr(ReferenceRAG, "_ingester_lifespans", _flushing_on_exit)
     app = IngesterApp(config=_config(tmp_path, quiet_s=3600))
 
     report = await app.run_batch()

@@ -17,7 +17,7 @@ from evaluations.evaluators.answer_equivalence import (
 )
 from evaluations.evaluators.system_one import SystemOneEndpoint
 from evaluations.qa import run_qa_benchmark
-from haiku.rag.config.models import AppConfig, SystemOneConfig
+from reference_rag.config.models import AppConfig, SystemOneConfig
 from tests.specs import stub_spec
 from tests.test_system_one import Endpoint, FixedJudge, _ctx
 

@@ -22,12 +22,12 @@ class TestDatasetSpecDbPath:
     def test_default_uses_data_dir(self) -> None:
         spec = stub_spec(db_filename="mydb.lancedb")
         with patch(
-            "haiku.rag.utils.paths.get_default_data_dir",
-            return_value=Path("/home/user/.local/share/haiku.rag"),
+            "reference_rag.utils.paths.get_default_data_dir",
+            return_value=Path("/home/user/.local/share/reference-rag"),
         ):
             result = spec.db_path()
         assert result == Path(
-            "/home/user/.local/share/haiku.rag/evaluations/dbs/mydb.lancedb"
+            "/home/user/.local/share/reference-rag/evaluations/dbs/mydb.lancedb"
         )
 
 
@@ -147,7 +147,7 @@ class TestCoversASet:
         self, databases: dict[str, str] | None, path: Path | None, expected: bool
     ) -> None:
         from evaluations.datasets import DATASETS
-        from haiku.rag.config.models import AppConfig, LanceDBConfig
+        from reference_rag.config.models import AppConfig, LanceDBConfig
 
         spec = next(iter(DATASETS.values()))
         config = (

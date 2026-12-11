@@ -1,5 +1,5 @@
-from haiku.rag.client.documents import _store_document_with_chunks
-from haiku.rag.context import (
+from reference_rag.client.documents import _store_document_with_chunks
+from reference_rag.context import (
     _clip_to_budget,
     _collect_meta,
     _evidence_anchors,
@@ -7,8 +7,8 @@ from haiku.rag.context import (
     _find_expansion_range,
     _merge_ranges,
 )
-from haiku.rag.store.models.chunk import SearchResult
-from haiku.rag.store.models.document_item import DocumentItem
+from reference_rag.store.models.chunk import SearchResult
+from reference_rag.store.models.document_item import DocumentItem
 from tests.conftest import writing
 from tests.documents import fetch_and_expand
 
@@ -338,10 +338,10 @@ class TestClipToBudget:
 
 class TestExpandWithItems:
     async def test_unresolvable_refs_returns_original(self, temp_db_path):
-        from haiku.rag.client import HaikuRAG
-        from haiku.rag.store.models.document import Document
+        from reference_rag.client import ReferenceRAG
+        from reference_rag.store.models.document import Document
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             doc = await _store_document_with_chunks(
                 writing(rag),
                 None,
@@ -366,9 +366,9 @@ class TestExpandWithItems:
 
     async def test_matched_noise_item_survives_expansion(self, temp_db_path):
         """A result that matched on a noise-labelled item keeps that item."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -415,9 +415,9 @@ class TestExpandWithItems:
             assert "#/texts/1" in expanded[0].doc_item_refs
 
     async def test_footnotes_are_kept_in_expanded_content(self, temp_db_path):
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -457,9 +457,9 @@ class TestExpandWithItems:
             assert "#/texts/2" in expanded[0].doc_item_refs
 
     async def test_unmatched_noise_excluded_in_structured_document(self, temp_db_path):
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -507,9 +507,9 @@ class TestExpandWithItems:
             assert "#/texts/2" not in expanded[0].doc_item_refs
 
     async def test_unstructured_document_keeps_noise_labels(self, temp_db_path):
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -541,9 +541,9 @@ class TestExpandWithItems:
             assert "RUNNING HEADER" in expanded[0].content
 
     async def test_picture_expansion_stays_within_section_pages(self, temp_db_path):
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -622,9 +622,9 @@ class TestExpandWithItems:
     async def test_fragmented_items_preserve_chunk(self, temp_db_path):
         """When items are fragmented (e.g., list_item children), the original
         chunk content is preserved if expansion produces less text."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             # Simulate docling's list_item structure: container with empty text,
             # children with tiny fragments
             items = [
@@ -684,10 +684,10 @@ class TestExpandWithItems:
     async def test_oversized_item_clipped_to_budget(self, temp_db_path):
         """A single huge item (e.g. a whole spreadsheet as one table) is clipped
         to the budget, centered on the matched text."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
         marker = "UNIQUE_MATCH_TEXT"
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -715,10 +715,10 @@ class TestExpandWithItems:
     async def test_giant_neighbor_does_not_blow_budget(self, temp_db_path):
         """An adjacent giant item swept in by expansion cannot blow the budget,
         and the matched item's text survives."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
         matched_text = "matched small text here"
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -752,9 +752,9 @@ class TestExpandWithItems:
 
     async def test_small_items_under_budget_not_clipped(self, temp_db_path):
         """Normal small-item expansion is untouched — clipping never triggers."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -799,11 +799,11 @@ class TestExpandWithItems:
     async def test_original_chunk_larger_than_budget_is_capped(self, temp_db_path):
         """When the floor restores an original chunk bigger than the budget, the
         hard cap still wins (returning less than the original chunk)."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
         marker = "CENTRAL_MARKER_" + "Z" * 200
         big_chunk = "A" * 10_000 + marker + "A" * 10_000
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -829,9 +829,9 @@ class TestExpandWithItems:
             assert marker in expanded[0].content
 
     async def test_solo_result_carries_own_chunk_id(self, temp_db_path):
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -858,9 +858,9 @@ class TestExpandWithItems:
             assert expanded[0].chunk_ids == ["c1"]
 
     async def test_merged_results_carry_all_chunk_ids(self, temp_db_path):
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -899,9 +899,9 @@ class TestExpandWithItems:
             assert "c2" not in expanded[0].format_for_agent()
 
     async def test_expanded_result_carries_document_meta(self, temp_db_path):
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -932,9 +932,9 @@ class TestExpandWithItems:
 
     async def test_expanded_result_carries_anchor_chunk_meta(self, temp_db_path):
         """chunk_meta belongs only to the anchor chunk (ie whichever constituent chunk earned the result its rank)"""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -973,9 +973,9 @@ class TestExpandWithItems:
     async def test_merged_anchor_is_highest_scoring_constituent(self, temp_db_path):
         """A merged result's chunk_id anchors on the best-scoring constituent,
         not whichever chunk sits earliest in the document."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -1018,9 +1018,9 @@ class TestExpandWithItems:
         is split back into per-result windows: no retrieved result is dropped.
         Each split result keeps its own evidence and metadata describing only
         its visible content."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -1089,9 +1089,9 @@ class TestExpandWithItems:
         """Close matches on different pages at a small budget: the merged
         window cannot afford both, so each hit gets its own clipped window.
         Every input result's page survives across the output results."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -1139,9 +1139,9 @@ class TestExpandWithItems:
     ):
         """A merged group is clipped but the window still contains every
         constituent's evidence: no split, one merged result."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -1181,9 +1181,9 @@ class TestExpandWithItems:
     async def test_fragmented_merge_splits_instead_of_dropping(self, temp_db_path):
         """When fragmented item text triggers the chunk-content fallback for a
         merged group, the group splits so the non-primary hit is not dropped."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -1235,9 +1235,9 @@ class TestExpandWithItems:
     ):
         """When a visible item has missing page metadata, use the input
         result's page_numbers as a floor for that surviving ref."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -1288,11 +1288,11 @@ class TestExpandWithItems:
     async def test_input_pages_not_added_for_clipped_out_refs(self, temp_db_path):
         """Input page metadata is not blindly unioned when only some of a
         constituent's refs survive the clip window."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
         item0_text = "LEFTMARK " + "a" * 91
         item1_text = "RIGHTMARK " + "b" * 70
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -1334,10 +1334,10 @@ class TestExpandWithItems:
     async def test_fuzzy_match_preserves_central_marker(self, temp_db_path):
         """The chunk's text need not be verbatim in the joined item text: a clean
         central marker is still located via the central-slice anchor."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
         marker = "M" * 2000
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -1407,9 +1407,9 @@ class TestExpandWithItemsPictureBytes:
 
     async def test_pre_expansion_picture_bytes_preserved(self, temp_db_path):
         """A picture chunk's image_data survives expansion."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             await self._populate(rag)
             result = SearchResult(
                 content="Figure 1 caption.",
@@ -1429,9 +1429,9 @@ class TestExpandWithItemsPictureBytes:
     async def test_merged_results_union_image_data(self, temp_db_path):
         """When two results' ranges merge, their pre-expansion image_data
         is unioned onto the merged output."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -1472,9 +1472,9 @@ class TestExpandWithItemsPictureBytes:
         """When a clipped merge splits, each result ships only the image bytes
         its own window shows — the model must not receive an image the
         citation and visualization omit."""
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             items = [
                 DocumentItem(
                     document_id="doc-1",
@@ -1534,8 +1534,8 @@ class TestExpandWithItemsPictureBytes:
 
 class TestSpanInWindow:
     def test_zero_width_span_is_inside_when_position_is_in_window(self):
-        from haiku.rag.context import _span_in_window
-        from haiku.rag.store.models.document_item import DocumentItem
+        from reference_rag.context import _span_in_window
+        from reference_rag.store.models.document_item import DocumentItem
 
         item = DocumentItem(
             document_id="d1", position=0, self_ref="#/pictures/0", label="picture"
@@ -1551,10 +1551,10 @@ class TestExpandWithItemsWindowEdges:
     ):
         """Refs resolve but the surrounding window comes back empty, so there is
         nothing to expand from."""
-        from haiku.rag.client import HaikuRAG
-        from haiku.rag.store.models.document import Document
+        from reference_rag.client import ReferenceRAG
+        from reference_rag.store.models.document import Document
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             doc = await rag.document_repository.create(
                 Document(content="body", uri="test://window")
             )
@@ -1595,10 +1595,10 @@ class TestExpandWithItemsWindowEdges:
     async def test_result_with_unmatched_refs_passes_through(self, temp_db_path):
         """Two results share a document; the one whose refs resolve is expanded
         and the other is returned unchanged."""
-        from haiku.rag.client import HaikuRAG
-        from haiku.rag.store.models.document import Document
+        from reference_rag.client import ReferenceRAG
+        from reference_rag.store.models.document import Document
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             doc = await rag.document_repository.create(
                 Document(content="body", uri="test://mixed")
             )
@@ -1647,7 +1647,7 @@ class TestExpandWithItemsWindowEdges:
 def test_build_result_skips_positions_with_no_item():
     """A sparse position map (items removed or never stored) leaves gaps in the
     range; those positions contribute nothing."""
-    from haiku.rag.context import _build_result
+    from reference_rag.context import _build_result
 
     original = SearchResult(content="p0", score=0.9, document_id="d1")
     # Positions 1 and 2 in the 0..3 range carry no item.

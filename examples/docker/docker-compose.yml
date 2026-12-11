@@ -1,6 +1,6 @@
 services:
   # Two docling-serve replicas — the ingester round-robins jobs across them
-  # via the `providers.docling_serve.base_url` list in haiku.rag.yaml. Each
+  # via the `providers.docling_serve.base_url` list in reference-rag.yaml. Each
   # serves the same image with the same env; running more than one is the
   # supported scaling pattern for docling-serve since the upstream image
   # processes one task at a time per instance by default.
@@ -44,14 +44,16 @@ services:
   # the writer, MCP runs read-only. The ingester opens LanceDB on startup
   # (creating it if missing), so its /health endpoint is a valid signal
   # that the DB exists — MCP waits on it via condition: service_healthy.
-  haiku-ingester:
-    image: ghcr.io/ggozad/haiku.rag-slim:latest
-    container_name: haiku-ingester
+  reference-rag-ingester:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile.slim
+    container_name: reference-rag-ingester
     command:
       [
-        "haiku-ingester",
+        "reference-rag-ingester",
         "--config",
-        "/app/haiku.rag.yaml",
+        "/app/reference-rag.yaml",
         "serve",
       ]
     ports:
@@ -59,7 +61,7 @@ services:
     volumes:
       - ./data:/data
       - ./docs:/docs  # Documents directory ingested by the FS source
-      - ./haiku.rag.yaml:/app/haiku.rag.yaml:ro
+      - ./reference-rag.yaml:/app/reference-rag.yaml:ro
     environment:
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
@@ -95,14 +97,16 @@ services:
       start_period: 30s
     restart: unless-stopped
 
-  haiku-rag:
-    image: ghcr.io/ggozad/haiku.rag-slim:latest
-    container_name: haiku-rag
+  reference-rag:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile.slim
+    container_name: reference-rag
     command:
       [
-        "haiku-rag",
+        "reference-rag",
         "--config",
-        "/app/haiku.rag.yaml",
+        "/app/reference-rag.yaml",
         "mcp",
         "--host",
         "0.0.0.0",
@@ -113,16 +117,16 @@ services:
       - "127.0.0.1:8001:8001"  # MCP server (read-only, no authentication)
     volumes:
       - ./data:/data  # Shared with the ingester (read-only at this process)
-      - ./haiku.rag.yaml:/app/haiku.rag.yaml:ro
+      - ./reference-rag.yaml:/app/reference-rag.yaml:ro
     environment:
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - VOYAGE_API_KEY=${VOYAGE_API_KEY}
       - CO_API_KEY=${CO_API_KEY}
-      # haiku.rag.yaml reads it, so config loading fails without it.
+      # reference-rag.yaml reads it, so config loading fails without it.
       - INGESTER_TOKEN=${INGESTER_TOKEN:-}
     depends_on:
-      haiku-ingester:
+      reference-rag-ingester:
         condition: service_healthy
     stop_grace_period: 30s
     restart: unless-stopped

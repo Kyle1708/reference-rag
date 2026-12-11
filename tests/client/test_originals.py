@@ -12,8 +12,8 @@ from docling_core.types.doc.labels import DocItemLabel
 from PIL import Image
 from pydantic_ai.embeddings import TestEmbeddingModel
 
-from haiku.rag.client import DocumentImport, HaikuRAG, RebuildMode, documents
-from haiku.rag.client.rebuild import (
+from reference_rag.client import DocumentImport, RebuildMode, ReferenceRAG, documents
+from reference_rag.client.rebuild import (
     _STAGING_MARKER_TABLE_NAME,
     _STAGING_TABLE_NAME,
     IncompleteRebuildRecord,
@@ -22,11 +22,11 @@ from haiku.rag.client.rebuild import (
     _populate_staging_table,
     _record_incomplete_rebuild,
 )
-from haiku.rag.config import AppConfig
-from haiku.rag.hooks import Hook, IngestRequest
-from haiku.rag.sources.base import FetchResult
-from haiku.rag.sources.fs import FSSource
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.config import AppConfig
+from reference_rag.hooks import Hook, IngestRequest
+from reference_rag.sources.base import FetchResult
+from reference_rag.sources.fs import FSSource
+from reference_rag.store.models.chunk import Chunk
 from tests.conftest import build_pdf, capture_logs, serving_url, writing
 
 
@@ -72,7 +72,7 @@ def _chunks(dim: int) -> list[Chunk]:
 
 @asynccontextmanager
 async def _client(path: Path, config: AppConfig | None = None):
-    async with HaikuRAG(path, config=config or AppConfig(), create=True) as rag:
+    async with ReferenceRAG(path, config=config or AppConfig(), create=True) as rag:
         model = TestEmbeddingModel(dimensions=rag.embedder.vector_dim)
         assert rag.embedder._embedder is not None
         with rag.embedder._embedder.override(model=model):
@@ -80,7 +80,7 @@ async def _client(path: Path, config: AppConfig | None = None):
 
 
 async def _stored(
-    client: HaikuRAG, document_id: str
+    client: ReferenceRAG, document_id: str
 ) -> tuple[bytes | None, str | None]:
     document = await client.document_repository.get_docling_data(
         document_id, with_original=True
@@ -303,7 +303,7 @@ async def test_a_batch_import_stores_each_original(temp_db_path):
         ]
 
 
-async def _imported(client: HaikuRAG) -> str:
+async def _imported(client: ReferenceRAG) -> str:
     doc = await client.import_document(
         _paged_doc(),
         _chunks(client.embedder.vector_dim),
@@ -440,11 +440,11 @@ async def _ingest(db: Path, *paths: Path) -> list[str]:
         return ids
 
 
-async def _backfill(client: HaikuRAG) -> list[str]:
+async def _backfill(client: ReferenceRAG) -> list[str]:
     return [i async for i in client.rebuild_database(mode=RebuildMode.ORIGINALS)]
 
 
-async def _by_uri(client: HaikuRAG) -> dict[str, str]:
+async def _by_uri(client: ReferenceRAG) -> dict[str, str]:
     return {d.uri: d.id for d in await client.list_documents() if d.uri and d.id}
 
 
@@ -469,7 +469,7 @@ async def test_a_document_regains_its_original_and_renders(
 async def test_a_structure_without_pages_renders_with_its_original(
     temp_db_path, tmp_path, monkeypatch
 ):
-    from haiku.rag.client import documents
+    from reference_rag.client import documents
 
     async def without_pages(config, source, *, format="md", source_uri=None):
         doc = _paged_doc()
@@ -571,7 +571,7 @@ async def test_a_source_that_is_not_the_ingested_file_is_skipped(
     else:
         path.unlink()
 
-    logger = logging.getLogger("haiku.rag")
+    logger = logging.getLogger("reference_rag")
     level = logger.level
     logger.setLevel(logging.INFO)
     try:
@@ -682,7 +682,7 @@ async def test_the_backfill_leaves_an_interrupted_rebuild_alone(
 async def test_a_source_that_fails_is_skipped(
     temp_db_path, tmp_path, converted, monkeypatch, failing_step
 ):
-    from haiku.rag import sources
+    from reference_rag import sources
 
     failing, working = tmp_path / "a.pdf", tmp_path / "b.pdf"
     failing.write_bytes(build_pdf([]))
@@ -738,8 +738,8 @@ async def test_an_attachment_whose_parent_is_not_stored_is_skipped(
 async def test_originals_are_written_in_batches(
     temp_db_path, tmp_path, converted, monkeypatch
 ):
-    from haiku.rag.client import rebuild
-    from haiku.rag.store.repositories.document import DocumentRepository
+    from reference_rag.client import rebuild
+    from reference_rag.store.repositories.document import DocumentRepository
 
     paths = [tmp_path / "a.pdf", tmp_path / "b.png"]
     paths[0].write_bytes(build_pdf([]))

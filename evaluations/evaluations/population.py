@@ -11,9 +11,9 @@ from rich.console import Console
 from rich.progress import Progress
 
 from evaluations.config import DatasetSpec
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.documents import DocumentImport
-from haiku.rag.config import AppConfig
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.documents import DocumentImport
+from reference_rag.config import AppConfig
 
 console = Console()
 
@@ -57,7 +57,7 @@ class Throughput:
 
 
 async def _ingest_batched(
-    rag: HaikuRAG,
+    rag: ReferenceRAG,
     spec: DatasetSpec,
     corpus,
     batch_size: int,
@@ -143,7 +143,7 @@ async def populate_db(
             if line is not None:
                 console.print(line)
 
-        async with HaikuRAG(db, config=config, create=True) as rag:
+        async with ReferenceRAG(db, config=config, create=True) as rag:
             if spec.ingest_batch_size is not None:
                 await _ingest_batched(
                     rag,

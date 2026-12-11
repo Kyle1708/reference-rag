@@ -1,14 +1,14 @@
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.documents import (
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.documents import (
     _store_document_with_chunks,
     _update_document_with_chunks,
 )
-from haiku.rag.store.models.document_item import (
+from reference_rag.store.models.document_item import (
     DocumentItem,
     extract_item_text,
     extract_items,
 )
-from haiku.rag.store.repositories.document_item import DocumentItemRepository
+from reference_rag.store.repositories.document_item import DocumentItemRepository
 from tests.conftest import writing
 from tests.documents import add_picture_text, docling_doc_with_picture
 
@@ -305,7 +305,7 @@ class TestExtractItemsTableSerializer:
 
 class TestDocumentItemRepository:
     async def test_create_and_get_range(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             repo = DocumentItemRepository(rag.store)
 
             items = [
@@ -330,7 +330,7 @@ class TestDocumentItemRepository:
             assert result[0].text == "Item 3"
 
     async def test_get_item_count(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             repo = DocumentItemRepository(rag.store)
 
             items = [
@@ -365,7 +365,7 @@ class TestDocumentItemRepository:
                 ),
             ]
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             repo = DocumentItemRepository(rag.store)
             await repo.create_all(
                 picture("doc-1", b"one")
@@ -389,7 +389,7 @@ class TestDocumentItemRepository:
             assert await repo.get_all_picture_data_grouped([]) == {}
 
     async def test_delete_by_document_id(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             repo = DocumentItemRepository(rag.store)
 
             for doc_id in ["doc-1", "doc-2"]:
@@ -413,7 +413,7 @@ class TestDocumentItemRepository:
     async def test_round_trip_preserves_heading_level_and_tree_depth(
         self, temp_db_path
     ):
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             repo = DocumentItemRepository(rag.store)
             items = [
                 DocumentItem(
@@ -472,7 +472,7 @@ class TestDocumentItemRepository:
             ]
 
     async def test_items_sorted_by_position(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             repo = DocumentItemRepository(rag.store)
 
             # Insert in reverse order
@@ -498,11 +498,11 @@ class TestDocumentItemRepository:
 class TestDocumentItemPopulation:
     async def test_store_document_populates_items(self, temp_db_path):
         """Test that _store_document_with_chunks populates items when given a docling_document."""
-        from haiku.rag.store.models.document import Document
+        from reference_rag.store.models.document import Document
 
         docling_doc = _make_docling_doc()
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             document = Document(
                 content="test content",
                 uri="test://doc",
@@ -533,11 +533,11 @@ class TestDocumentItemPopulation:
         from docling_core.types.doc.document import DoclingDocument
         from docling_core.types.doc.labels import DocItemLabel
 
-        from haiku.rag.store.models.document import Document
+        from reference_rag.store.models.document import Document
 
         docling_doc = _make_docling_doc()
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             document = Document(
                 content="test content",
                 uri="test://doc",
@@ -559,11 +559,11 @@ class TestDocumentItemPopulation:
 
     async def test_delete_document_cascades_items(self, temp_db_path):
         """Test that deleting a document also deletes its items."""
-        from haiku.rag.store.models.document import Document
+        from reference_rag.store.models.document import Document
 
         docling_doc = _make_docling_doc()
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             document = Document(
                 content="test content",
                 uri="test://doc",
@@ -582,7 +582,7 @@ class TestDocumentItemPopulation:
 class TestPictureDataStorage:
     async def test_create_and_get_picture_bytes(self, temp_db_path):
         """Round-trip picture bytes through DocumentItem and the repository."""
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             repo = DocumentItemRepository(rag.store)
 
             png_bytes = b"\x89PNG\r\n\x1a\nfake-picture-bytes"
@@ -624,7 +624,7 @@ class TestPictureDataStorage:
 
     async def test_hot_paths_exclude_picture_data(self, temp_db_path):
         """Light read paths must NOT pull picture_data into memory."""
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             repo = DocumentItemRepository(rag.store)
 
             heavy = b"x" * 1024
@@ -714,7 +714,7 @@ class TestCompressDoclingStripsPictureUris:
     def test_picture_image_set_to_none_in_structure(self):
         import json
 
-        from haiku.rag.store.compression import compress_docling, decompress_json
+        from reference_rag.store.compression import compress_docling, decompress_json
 
         doc_json = {
             "schema_name": "DoclingDocument",
@@ -748,15 +748,15 @@ class TestPictureDataPreservedThroughRoundTrip:
         """update_document on a docling pulled from the (stripped) blob must
         not clobber picture_data — the snapshot/merge in
         _update_document_with_chunks handles it."""
-        from haiku.rag.client.documents import (
+        from reference_rag.client.documents import (
             _store_document_with_chunks,
             _update_document_with_chunks,
         )
-        from haiku.rag.store.models.document import Document
+        from reference_rag.store.models.document import Document
 
         docling_doc = docling_doc_with_picture()
 
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             document = Document(content="Hello world", uri="test://doc")
             document.set_docling(docling_doc)
             created = await _store_document_with_chunks(
@@ -784,8 +784,8 @@ class TestPictureDataPreservedThroughRoundTrip:
 
 async def test_replace_for_document_with_no_items_deletes_existing(temp_db_path):
     """Replacing with an empty list clears the document's items."""
-    from haiku.rag.store.engine import Store
-    from haiku.rag.store.repositories.document_item import DocumentItemRepository
+    from reference_rag.store.engine import Store
+    from reference_rag.store.repositories.document_item import DocumentItemRepository
 
     async with Store(temp_db_path, create=True) as store:
         repo = DocumentItemRepository(store)
@@ -944,8 +944,8 @@ class TestExtractItemTextInlineGroup:
         conversion-time flatten does not reach, and the one the recovered
         text needs to survive without renumbering anything.
         """
-        from haiku.rag.config import get_config
-        from haiku.rag.store.models.chunk import Chunk
+        from reference_rag.config import get_config
+        from reference_rag.store.models.chunk import Chunk
 
         doc, list_item = _doc_with_inline_group_list_item()
         dim = get_config().embeddings.model.vector_dim
@@ -958,7 +958,7 @@ class TestExtractItemTextInlineGroup:
             )
         ]
 
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             imported = await client.import_document(
                 doc, chunks, uri="mem://import-inline"
             )
@@ -1006,7 +1006,7 @@ class TestExtractItemTextFallbacks:
         from docling_core.types.doc.document import ImageRef
         from PIL import Image
 
-        from haiku.rag.store.models.document_item import _decode_picture_bytes
+        from reference_rag.store.models.document_item import _decode_picture_bytes
 
         rng = np.random.default_rng(0)
         pixels = np.full((240, 200, 3), 255, dtype=np.uint8)
@@ -1038,7 +1038,7 @@ class TestExtractItemTextFallbacks:
         carries nothing to decode."""
         from docling_core.types.doc.document import ImageRef
 
-        from haiku.rag.store.models.document_item import _decode_picture_bytes
+        from reference_rag.store.models.document_item import _decode_picture_bytes
 
         doc, pic = _doc_with_captioned_picture("caption")
         pic.image = ImageRef.model_validate(

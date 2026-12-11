@@ -6,12 +6,12 @@ from unittest.mock import AsyncMock
 import pytest
 from pydantic_ai.models.openai import OpenAIChatModel
 
-from haiku.rag.config import get_config
-from haiku.rag.config.models import ModelConfig
-from haiku.rag.converters import get_converter
-from haiku.rag.store.exceptions import ReadOnlyError
-from haiku.rag.utils.concurrency import gather_all
-from haiku.rag.utils.models import get_model
+from reference_rag.config import get_config
+from reference_rag.config.models import ModelConfig
+from reference_rag.converters import get_converter
+from reference_rag.store.exceptions import ReadOnlyError
+from reference_rag.utils.concurrency import gather_all
+from reference_rag.utils.models import get_model
 from tests.conftest import capture_logs
 
 # Check for optional dependencies
@@ -20,7 +20,7 @@ HAS_GOOGLE = importlib.util.find_spec("google.genai") is not None
 HAS_GROQ = importlib.util.find_spec("groq") is not None
 HAS_BEDROCK = importlib.util.find_spec("botocore") is not None
 HAS_MISTRAL = importlib.util.find_spec("mistralai") is not None
-UTILS_LOGGER = logging.getLogger("haiku.rag.utils.models")
+UTILS_LOGGER = logging.getLogger("reference_rag.utils.models")
 
 
 async def test_text_to_docling_document():
@@ -599,7 +599,7 @@ def test_get_model_bedrock_rejects_mantle_only_model():
 
 def test_get_model_passthrough_for_unbranched_provider():
     """A provider pydantic-ai knows but we do not branch on passes through as a
-    string, so a new pydantic-ai provider needs no haiku.rag release."""
+    string, so a new pydantic-ai provider needs no reference-rag release."""
     model_config = ModelConfig(provider="cerebras", name="llama3.1-8b")
     result = get_model(model_config)
     assert isinstance(result, str)
@@ -715,7 +715,7 @@ def test_get_model_rejects_unknown_provider(provider):
     """An unknown provider is named here rather than passed through to fail
     inside pydantic-ai, where nothing identifies the config it came from.
 
-    `gemini` gets no special case: it was haiku.rag's own vocabulary, and it
+    `gemini` gets no special case: it was reference-rag's own vocabulary, and it
     fails the same way as a typo.
     """
     with pytest.raises(ValueError, match=provider):
@@ -724,11 +724,11 @@ def test_get_model_rejects_unknown_provider(provider):
 
 def test_get_package_versions():
     """Test get_package_versions returns expected keys."""
-    from haiku.rag.utils.packages import get_package_versions
+    from reference_rag.utils.packages import get_package_versions
 
     versions = get_package_versions()
 
-    assert "haiku_rag" in versions
+    assert "reference_rag" in versions
     assert "lancedb" in versions
     assert "docling" in versions
     assert "pydantic_ai" in versions
@@ -744,7 +744,7 @@ def test_get_package_versions():
 
 
 def test_format_bytes():
-    from haiku.rag.utils.formatting import format_bytes
+    from reference_rag.utils.formatting import format_bytes
 
     assert format_bytes(0) == "0.0 B"
     assert format_bytes(512) == "512.0 B"
@@ -768,14 +768,14 @@ def _render_rich(renderables: list) -> str:
 
 
 async def test_format_citations_rich_empty():
-    from haiku.rag.utils.formatting import format_citations_rich
+    from reference_rag.utils.formatting import format_citations_rich
 
     assert await format_citations_rich([]) == []
 
 
 async def test_format_citations_rich_header_and_footer():
-    from haiku.rag.store.models.citation import Citation
-    from haiku.rag.utils.formatting import format_citations_rich
+    from reference_rag.store.models.citation import Citation
+    from reference_rag.utils.formatting import format_citations_rich
 
     citation = Citation(
         document_id="doc-uuid-1",
@@ -796,8 +796,8 @@ async def test_format_citations_rich_header_and_footer():
 
 
 async def test_format_citations_rich_names_a_single_page():
-    from haiku.rag.store.models.citation import Citation
-    from haiku.rag.utils.formatting import format_citations_rich
+    from reference_rag.store.models.citation import Citation
+    from reference_rag.utils.formatting import format_citations_rich
 
     citation = Citation(
         document_id="doc1",
@@ -815,8 +815,8 @@ async def test_format_citations_rich_names_the_database_when_federating():
     """Across databases, a citation has to say which one it came from."""
     from unittest.mock import AsyncMock
 
-    from haiku.rag.store.models.citation import Citation
-    from haiku.rag.utils.formatting import format_citations_rich
+    from reference_rag.store.models.citation import Citation
+    from reference_rag.utils.formatting import format_citations_rich
 
     citation = Citation(
         document_id="doc-uuid-1",
@@ -840,8 +840,8 @@ async def test_an_unattributable_picture_renders_its_marker(tmp_path):
     unrenderable figure must not cost the answer."""
     from rich.console import Console
 
-    from haiku.rag.store.models.citation import Citation
-    from haiku.rag.utils.formatting import format_citations_rich
+    from reference_rag.store.models.citation import Citation
+    from reference_rag.utils.formatting import format_citations_rich
 
     covering = AsyncMock()
     covering.covers_multiple = True
@@ -865,7 +865,7 @@ async def test_an_unattributable_picture_renders_its_marker(tmp_path):
 def test_truncated_marks_what_it_dropped():
     """An unmarked cut reads as the value: a sentence ending "in 1991" becomes
     one ending "in 1"."""
-    from haiku.rag.utils.formatting import truncated
+    from reference_rag.utils.formatting import truncated
 
     sentence = "Station Kestrel sits at 980 metres and was commissioned in 1991."
 
@@ -880,8 +880,8 @@ async def test_format_citations_rich_omits_the_database_for_one_database():
     """A single database is not worth naming on every citation."""
     from unittest.mock import AsyncMock
 
-    from haiku.rag.store.models.citation import Citation
-    from haiku.rag.utils.formatting import format_citations_rich
+    from reference_rag.store.models.citation import Citation
+    from reference_rag.utils.formatting import format_citations_rich
 
     citation = Citation(
         document_id="doc-uuid-1",
@@ -901,8 +901,11 @@ async def test_format_citations_rich_omits_the_database_for_one_database():
 
 
 async def test_format_citations_rich_truncates_long_content():
-    from haiku.rag.store.models.citation import Citation
-    from haiku.rag.utils.formatting import CITATION_PREVIEW_CHARS, format_citations_rich
+    from reference_rag.store.models.citation import Citation
+    from reference_rag.utils.formatting import (
+        CITATION_PREVIEW_CHARS,
+        format_citations_rich,
+    )
 
     citation = Citation(
         document_id="doc1",
@@ -916,8 +919,11 @@ async def test_format_citations_rich_truncates_long_content():
 
 
 async def test_format_citations_rich_full_keeps_the_whole_content():
-    from haiku.rag.store.models.citation import Citation
-    from haiku.rag.utils.formatting import CITATION_PREVIEW_CHARS, format_citations_rich
+    from reference_rag.store.models.citation import Citation
+    from reference_rag.utils.formatting import (
+        CITATION_PREVIEW_CHARS,
+        format_citations_rich,
+    )
 
     content = "A" * (CITATION_PREVIEW_CHARS + 200)
     citation = Citation(
@@ -933,8 +939,8 @@ async def test_format_citations_rich_full_keeps_the_whole_content():
 
 
 async def test_format_citations_rich_picture_marker_without_client():
-    from haiku.rag.store.models.citation import Citation
-    from haiku.rag.utils.formatting import format_citations_rich
+    from reference_rag.store.models.citation import Citation
+    from reference_rag.utils.formatting import format_citations_rich
 
     citation = Citation(
         document_id="doc1",
@@ -953,11 +959,11 @@ async def test_format_citations_rich_picture_marker_without_client():
 def test_get_default_data_dir():
     from pathlib import Path
 
-    from haiku.rag.utils.paths import get_default_data_dir
+    from reference_rag.utils.paths import get_default_data_dir
 
     result = get_default_data_dir()
     assert isinstance(result, Path)
-    assert "haiku.rag" in str(result)
+    assert "reference-rag" in str(result)
 
 
 # --- is_up_to_date tests ---
@@ -968,10 +974,10 @@ async def test_is_up_to_date(monkeypatch):
 
     import httpx
 
-    from haiku.rag.utils.packages import is_up_to_date
+    from reference_rag.utils.packages import is_up_to_date
 
     mock_response = MagicMock()
-    mock_response.json.return_value = {"info": {"version": "0.0.1"}}
+    mock_response.json.return_value = {"tag_name": "v0.0.1"}
 
     mock_client = AsyncMock()
     mock_client.get = AsyncMock(return_value=mock_response)
@@ -989,7 +995,7 @@ async def test_is_up_to_date(monkeypatch):
 
 
 def test_parse_model_option():
-    from haiku.rag.utils.models import parse_model_option
+    from reference_rag.utils.models import parse_model_option
 
     result = parse_model_option("anthropic:claude-sonnet-4-20250514")
     assert result.provider == "anthropic"
@@ -1004,8 +1010,8 @@ def test_parse_model_option():
 
 
 async def test_format_citations_rich_separates_multiple_citations():
-    from haiku.rag.store.models.citation import Citation
-    from haiku.rag.utils.formatting import format_citations_rich
+    from reference_rag.store.models.citation import Citation
+    from reference_rag.utils.formatting import format_citations_rich
 
     citations = [
         Citation(
@@ -1036,7 +1042,7 @@ async def test_format_citations_rich_separates_multiple_citations():
 async def test_render_picture_handles_stored_bytes(stored, renders):
     from unittest.mock import AsyncMock
 
-    from haiku.rag.utils.formatting import _render_picture
+    from reference_rag.utils.formatting import _render_picture
 
     if stored == "png":
         from io import BytesIO
@@ -1062,7 +1068,7 @@ async def test_render_picture_handles_stored_bytes(stored, renders):
 
 
 async def test_render_picture_without_client_returns_none():
-    from haiku.rag.utils.formatting import _render_picture
+    from reference_rag.utils.formatting import _render_picture
 
     assert await _render_picture(None, "doc1", "#/pictures/0") is None
 
@@ -1070,7 +1076,7 @@ async def test_render_picture_without_client_returns_none():
 def test_get_package_versions_reports_missing_docling(monkeypatch):
     from importlib import metadata as importlib_metadata
 
-    from haiku.rag.utils.packages import get_package_versions
+    from reference_rag.utils.packages import get_package_versions
 
     real_version = importlib_metadata.version
 

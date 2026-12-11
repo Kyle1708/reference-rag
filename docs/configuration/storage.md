@@ -4,23 +4,23 @@
 
 Five things to know before deploying.
 
-**Run one writer per database.** This is a haiku.rag constraint, not a LanceDB
+**Run one writer per database.** This is a reference-rag constraint, not a LanceDB
 one. A write that spans several tables is serialized by an in-process lock and
 rolled back by restoring each table to the version it had when the write started.
 Both are process-local: a second writing process can commit between that snapshot
 and the mutation, and a rollback would then revert its work too. Run
-a single writer, either the [`haiku-ingester`](../ingester/index.md) service or your own
+a single writer, either the [`reference-rag-ingester`](../ingester/index.md) service or your own
 application. Read-only consumers are unrestricted.
 
 **Readers lag by an interval.** A connection always sees its own writes. It sees
 another process's writes after `lancedb.read_consistency_interval_seconds`
 (default 30).
 
-**Migrate after an upgrade that changes the schema.** `haiku-rag migrate` applies
-pending migrations in place, and `haiku-rag info` lists what is pending. A
+**Migrate after an upgrade that changes the schema.** `reference-rag migrate` applies
+pending migrations in place, and `reference-rag info` lists what is pending. A
 release that needs it says so in the [changelog](../changelog.md). A release
 refuses to write to a database whose recorded `schema_version` is newer than
-its own schema. A database recorded before 0.64.0 is migrated with haiku.rag
+its own schema. A database recorded before 0.64.0 is migrated with reference-rag
 0.111.1 first (see [`migrate`](../cli.md#migrate)).
 
 **The embedding dimension is fixed per database.** Every chunk vector has the
@@ -29,27 +29,27 @@ raises `ConfigMismatchError` on open, because stored vectors cannot be compared
 against new ones. Changing the provider, the model name or a prefix while keeping
 the dimension warns on a read-only open and raises on a writable one, and so does a full
 rebuild, `--rechunk` or `--descriptions` to another embedder at the same
-dimension that was interrupted. `haiku-rag rebuild --embed-only` re-embeds with
+dimension that was interrupted. `reference-rag rebuild --embed-only` re-embeds with
 the configured model, and running an interrupted rebuild again finishes it.
-`haiku-rag rebuild --set-embedder` records the configured identity without
+`reference-rag rebuild --set-embedder` records the configured identity without
 re-embedding: use it only for an embedder that produces the same vectors as the
 recorded one, such as the same model served by another stack. It records a
 changed query prefix and refuses a changed document prefix.
 
 **The database records only its version and embedder.** The `settings` table
-holds the haiku.rag version that last wrote or migrated the database, and the
+holds the reference-rag version that last wrote or migrated the database, and the
 embedder's `provider`, `name` and `vector_dim`, plus `query_prefix` and
 `document_prefix` when set. Every open checks these against the configuration.
 Nothing else from the configuration is stored, so a database can be copied or shared without the credentials of the process that wrote it.
-Databases written before 0.89.0 stored the whole configuration. `haiku-rag
+Databases written before 0.89.0 stored the whole configuration. `reference-rag
 migrate` reduces it, and the older table versions still hold it. To remove them,
-stop every process using the database, run `haiku-rag migrate`, delete the tags
-taken before it, and run `haiku-rag vacuum --retention-seconds 0`.
+stop every process using the database, run `reference-rag migrate`, delete the tags
+taken before it, and run `reference-rag vacuum --retention-seconds 0`.
 The default retention keeps them for a day, and a tag keeps its version.
 
 ## Local storage
 
-By default, `haiku.rag` uses a local LanceDB database:
+By default, `reference-rag` uses a local LanceDB database:
 
 ```yaml
 storage:
@@ -61,10 +61,10 @@ storage:
 ```
 
 - **data_dir**: Directory for local database storage. When empty, uses platform-specific default locations
-- **auto_vacuum**: When enabled (default), automatically runs vacuum after document create/update/delete operations and database rebuilds. Background vacuums are throttled to at most one every 5 minutes, so sustained ingestion does not trigger continuous compaction, and a final vacuum runs when the client closes. Set to `false` to vacuum only with `haiku-rag vacuum`. Vacuum is also what adds newly written rows to the indexes, so with `false` they stay outside them until `haiku-rag vacuum`, or `haiku-rag rebuild --reindex` for the full-text and scalar indexes. With the ingester's [maintenance](../ingester/running.md#maintenance) enabled, the ingester's clients ignore it and the maintenance pass vacuums
+- **auto_vacuum**: When enabled (default), automatically runs vacuum after document create/update/delete operations and database rebuilds. Background vacuums are throttled to at most one every 5 minutes, so sustained ingestion does not trigger continuous compaction, and a final vacuum runs when the client closes. Set to `false` to vacuum only with `reference-rag vacuum`. Vacuum is also what adds newly written rows to the indexes, so with `false` they stay outside them until `reference-rag vacuum`, or `reference-rag rebuild --reindex` for the full-text and scalar indexes. With the ingester's [maintenance](../ingester/running.md#maintenance) enabled, the ingester's clients ignore it and the maintenance pass vacuums
 - **vacuum_retention_seconds**: When vacuum runs, old table versions older than this threshold are removed. Default: 86400 seconds (1 day). Set to 0 for aggressive cleanup (removes all old versions immediately)
 - **compaction_target_bytes**: Target size for the fragments compaction writes on the tables that store docling blobs. Default: 2 GiB. Advisory rather than a cap, see [Vacuum memory](#vacuum-memory) below
-- **store_originals**: When enabled (default), ingesting a PDF or an image stores the file in the `documents` table, and visual grounding renders its pages from it. When disabled, no file is stored and documents ingested meanwhile have no visual grounding until `haiku-rag rebuild --originals` stores their files. The setting governs writes only: a stored file renders either way
+- **store_originals**: When enabled (default), ingesting a PDF or an image stores the file in the `documents` table, and visual grounding renders its pages from it. When disabled, no file is stored and documents ingested meanwhile have no visual grounding until `reference-rag rebuild --originals` stores their files. The setting governs writes only: a stored file renders either way
 
 !!! warning "Vacuum retention"
     Keep `vacuum_retention_seconds` above the time a document takes to process and write. A lower value lets vacuum remove table versions an in-flight operation still needs.
@@ -80,13 +80,13 @@ Vacuum compacts small data files into larger ones. The `documents` and `document
 
 A row larger than the target costs roughly its own size. A `documents` row holds the text, the compressed docling structure without images, and the original PDF or image file, so it is about the size of the file. `store_originals: false` leaves the file out.
 
-Vacuum also adds new rows to the full-text index. Search stays correct without it but scans the uncovered rows on every query. `haiku-rag doctor` reports the coverage.
+Vacuum also adds new rows to the full-text index. Search stays correct without it but scans the uncovered rows on every query. `reference-rag doctor` reports the coverage.
 
 When a table's metadata has no fragment sizes, compaction skips that table with a warning. Old versions are still pruned.
 
 ### Placing the database
 
-`lancedb.databases` maps a name to a location, a local path or a URI, or to a location read at a tag (see [Reading at a tag](multiple-databases.md#reading-at-a-tag)), and is the one way to place databases. With nothing configured, the database is the entry `haiku.rag` at `<storage.data_dir>/haiku.rag.lancedb`. To put one database somewhere else, name it:
+`lancedb.databases` maps a name to a location, a local path or a URI, or to a location read at a tag (see [Reading at a tag](multiple-databases.md#reading-at-a-tag)), and is the one way to place databases. With nothing configured, the database is the entry `reference-rag` at `<storage.data_dir>/reference-rag.lancedb`. To put one database somewhere else, name it:
 
 ```yaml
 lancedb:
@@ -94,11 +94,11 @@ lancedb:
     notes: /data/notes.lancedb
 ```
 
-The name is what `source` carries in search results, citations and documents, and what `--db-name` and `sources` select. The default database answers to `haiku.rag`.
+The name is what `source` carries in search results, citations and documents, and what `--db-name` and `sources` select. The default database answers to `reference-rag`.
 
 An explicit `--db PATH` on the command line opens that database instead, named by the path's stem, whatever is configured. From Python, `db_path` places the database only where the configuration places none: beside `lancedb.databases` it raises `AmbiguousDatabaseError`.
 
-A value with no scheme is a local path wherever it is configured, so `haiku-rag init` creates it and every command that opens an existing database requires it to exist. A mistyped path fails rather than becoming a new empty database.
+A value with no scheme is a local path wherever it is configured, so `reference-rag init` creates it and every command that opens an existing database requires it to exist. A mistyped path fails rather than becoming a new empty database.
 
 ## Database creation
 
@@ -107,24 +107,24 @@ Databases must be explicitly created before use:
 **CLI:**
 ```bash
 # Create in the default location
-haiku-rag init
+reference-rag init
 
 # Create at custom path
-haiku-rag init --db /path/to/database.lancedb
+reference-rag init --db /path/to/database.lancedb
 ```
 
 **Python:**
 ```python
 # Create at custom path
-async with HaikuRAG("/path/to/database.lancedb", create=True) as client:
+async with ReferenceRAG("/path/to/database.lancedb", create=True) as client:
     ...
 
 # Create in default location
-async with HaikuRAG(create=True) as client:
+async with ReferenceRAG(create=True) as client:
     ...
 ```
 
-The [default location](index.md#configuration-file-locations) is platform-specific (e.g., `~/Library/Application Support/haiku.rag/` on macOS).
+The [default location](index.md#configuration-file-locations) is platform-specific (e.g., `~/Library/Application Support/reference-rag/` on macOS).
 
 Opening a nonexistent local database given as a path raises `FileNotFoundError`, naming the path. A configured or default database raises `SourceUnavailableError` instead, naming the database and not its location.
 
@@ -183,7 +183,7 @@ lancedb:
     papers: hdfs://namenode:port/path/to/table
 ```
 
-- **LanceDB Cloud** (`db://`): Requires `api_key` and `region`. LanceDB Cloud optimizes and indexes tables itself, so haiku.rag does not.
+- **LanceDB Cloud** (`db://`): Requires `api_key` and `region`. LanceDB Cloud optimizes and indexes tables itself, so reference-rag does not.
 - **Object storage** (`s3://`, `gs://`, `az://`, `hdfs://`): Uses `storage_options` for credentials and endpoint configuration. Authentication can also be provided via environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, etc.) or cloud provider SDK defaults (AWS CLI, Azure CLI, gcloud).
 - **S3-compatible stores** (MinIO, Tigris, etc.): Set `endpoint` in `storage_options`. When using `http://` endpoints, also set `allow_http: "true"`.
 - **Local path** (no scheme): see [Placing the database](#placing-the-database).
@@ -209,12 +209,12 @@ writing process per database URI, any number of read-only consumers.
 
 The recommended layout for production is "different buckets, same account, separate IAM roles per process":
 
-- **Ingestion process**: IAM role with `s3:Get/List` on the documents bucket and `s3:Get/Put/Delete` on the LanceDB bucket. Runs `haiku-ingester serve` (with an `s3` source in `ingester.databases` pointing at the documents bucket). Exactly one such process per LanceDB URI.
-- **Consumer processes** (1..N): IAM role with `s3:Get/List` on the LanceDB bucket only. Run `haiku-rag mcp`, the chat TUI, etc. They never see the documents bucket.
+- **Ingestion process**: IAM role with `s3:Get/List` on the documents bucket and `s3:Get/Put/Delete` on the LanceDB bucket. Runs `reference-rag-ingester serve` (with an `s3` source in `ingester.databases` pointing at the documents bucket). Exactly one such process per LanceDB URI.
+- **Consumer processes** (1..N): IAM role with `s3:Get/List` on the LanceDB bucket only. Run `reference-rag mcp`, the chat TUI, etc. They never see the documents bucket.
 
 Each process picks up its own credentials from the AWS default chain (env vars, IAM instance role, AWS profile), so no credentials are hard-coded in the configuration files.
 
-`haiku-ingester` writes every database `ingester.databases` names, see [Multiple databases](multiple-databases.md#ingester).
+`reference-rag-ingester` writes every database `ingester.databases` names, see [Multiple databases](multiple-databases.md#ingester).
 
 ## Multiple databases
 
@@ -249,11 +249,11 @@ An index can cost recall on a large corpus. A larger corpus holds more IVF parti
 Writing documents never creates a vector index. The ingester's [maintenance](../ingester/running.md#maintenance) builds one when it is enabled. Without it, once the database holds at least 256 chunks, build one:
 
 ```bash
-haiku-rag create-index
+reference-rag create-index
 ```
 
 It builds an IVF_PQ index, with LanceDB choosing the parameters from the row count and vector dimension.
 
 New chunks reach the index without a rebuild. Vacuum, which runs after writes while `auto_vacuum` is on, adds them as a delta part, and merges the parts into one once there are more than four. Every concurrent query opens files for each part. Between a write and the next vacuum, LanceDB serves ANN over the indexed rows and a brute-force scan over the remainder, then combines the results.
 
-Vacuum also splits the index's partitions as the table grows, so a grown index needs no retraining and matches a fresh build's recall. A grown index keeps more than one delta part, so its queries are slower. `haiku-rag create-index` builds it again as one part. A full `rebuild`, `--rechunk`, `--embed-only` and `--descriptions` retrain an existing index, and no `rebuild` creates one.
+Vacuum also splits the index's partitions as the table grows, so a grown index needs no retraining and matches a fresh build's recall. A grown index keeps more than one delta part, so its queries are slower. `reference-rag create-index` builds it again as one part. A full `rebuild`, `--rechunk`, `--embed-only` and `--descriptions` retrain an existing index, and no `rebuild` creates one.

@@ -4,11 +4,11 @@ import pytest
 from docling_core.types.doc.document import ContentLayer, DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.titles import extract_structural_title, resolve_title
-from haiku.rag.config import AppConfig
-from haiku.rag.config.models import ProcessingConfig
-from haiku.rag.embeddings import EmbedderWrapper
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.titles import extract_structural_title, resolve_title
+from reference_rag.config import AppConfig
+from reference_rag.config.models import ProcessingConfig
+from reference_rag.embeddings import EmbedderWrapper
 
 
 @pytest.fixture(autouse=True)
@@ -161,7 +161,7 @@ class TestResolveTitle:
             raise RuntimeError("LLM is down")
 
         monkeypatch.setattr(
-            "haiku.rag.client.titles.generate_title_with_llm", exploding_llm
+            "reference_rag.client.titles.generate_title_with_llm", exploding_llm
         )
         config = AppConfig(processing=ProcessingConfig(auto_title=True))
         result = await resolve_title(config, doc, "some content")
@@ -177,7 +177,7 @@ class TestCreateDocumentAutoTitle:
     async def test_auto_title_from_structural(self, temp_db_path):
         """create_document with auto_title=True extracts title from docling."""
         config = AppConfig(processing=ProcessingConfig(auto_title=True))
-        async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+        async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
             doc = await client.create_document(
                 "# My Document\n\nSome content here.", uri="test://auto-title"
             )
@@ -186,7 +186,7 @@ class TestCreateDocumentAutoTitle:
     async def test_auto_title_disabled(self, temp_db_path):
         """create_document with auto_title=False leaves title as None."""
         config = AppConfig(processing=ProcessingConfig(auto_title=False))
-        async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+        async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
             doc = await client.create_document(
                 "# My Document\n\nSome content here.", uri="test://no-auto-title"
             )
@@ -195,7 +195,7 @@ class TestCreateDocumentAutoTitle:
     async def test_explicit_title_not_overridden(self, temp_db_path):
         """Explicit title is never overridden by auto-generation."""
         config = AppConfig(processing=ProcessingConfig(auto_title=True))
-        async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+        async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
             doc = await client.create_document(
                 "# Auto Title\n\nSome content here.",
                 uri="test://explicit-title",
@@ -213,7 +213,7 @@ class TestImportDocumentAutoTitle:
     async def test_auto_title_from_structural(self, temp_db_path):
         """import_document with auto_title=True extracts title from docling."""
         config = AppConfig(processing=ProcessingConfig(auto_title=True))
-        async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+        async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
             docling_doc = await client.convert("# Imported Doc\n\nContent here.")
             chunks = await client.chunk(docling_doc)
             doc = await client.import_document(
@@ -224,7 +224,7 @@ class TestImportDocumentAutoTitle:
     async def test_explicit_title_preserved(self, temp_db_path):
         """import_document explicit title is not overridden."""
         config = AppConfig(processing=ProcessingConfig(auto_title=True))
-        async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+        async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
             docling_doc = await client.convert("# Auto Title\n\nContent here.")
             chunks = await client.chunk(docling_doc)
             doc = await client.import_document(
@@ -245,7 +245,7 @@ class TestGenerateTitle:
     async def test_structural_title(self, temp_db_path):
         """generate_title extracts structural title from document."""
         config = AppConfig(processing=ProcessingConfig(auto_title=True))
-        async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+        async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
             doc = await client.create_document(
                 "# Great Heading\n\nSome content.", uri="test://gen-title"
             )
@@ -254,7 +254,7 @@ class TestGenerateTitle:
 
     async def test_no_structural_title_no_llm(self, temp_db_path):
         """generate_title raises when no structural title and LLM unavailable."""
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await client.create_document(
                 "Just plain text without headings.",
                 uri="test://gen-no-title",
@@ -267,11 +267,11 @@ class TestGenerateTitle:
         from pydantic_ai.messages import ModelResponse, TextPart
         from pydantic_ai.models.function import FunctionModel
 
-        from haiku.rag.client.titles import generate_title
-        from haiku.rag.store.models.document import Document
+        from reference_rag.client.titles import generate_title
+        from reference_rag.store.models.document import Document
 
         monkeypatch.setattr(
-            "haiku.rag.utils.models.get_model",
+            "reference_rag.utils.models.get_model",
             lambda *a, **kw: FunctionModel(
                 lambda messages, info: ModelResponse(parts=[TextPart("Model Title")])
             ),
@@ -284,7 +284,7 @@ class TestGenerateTitle:
     async def test_bypasses_auto_title_config(self, temp_db_path):
         """generate_title works even when auto_title is False."""
         config = AppConfig(processing=ProcessingConfig(auto_title=False))
-        async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+        async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
             doc = await client.create_document(
                 "# Heading Present\n\nBody text.", uri="test://gen-bypass"
             )
@@ -300,10 +300,10 @@ class TestGenerateTitle:
 class TestRebuildTitleOnly:
     async def test_generates_titles_for_untitled_docs(self, temp_db_path):
         """TITLE_ONLY mode generates titles for documents without one."""
-        from haiku.rag.client import RebuildMode
+        from reference_rag.client import RebuildMode
 
         config = AppConfig(processing=ProcessingConfig(auto_title=True))
-        async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+        async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
             doc1 = await client.create_document(
                 "# Doc With Heading\n\nContent.",
                 uri="test://titled",
@@ -337,14 +337,14 @@ async def test_generate_title_with_llm_returns_model_output(monkeypatch):
     from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
     from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-    from haiku.rag.client.titles import generate_title_with_llm
-    from haiku.rag.config import AppConfig
+    from reference_rag.client.titles import generate_title_with_llm
+    from reference_rag.config import AppConfig
 
     def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         return ModelResponse(parts=[TextPart("  A Generated Title  ")])
 
     monkeypatch.setattr(
-        "haiku.rag.utils.models.get_model", lambda *a, **kw: FunctionModel(respond)
+        "reference_rag.utils.models.get_model", lambda *a, **kw: FunctionModel(respond)
     )
 
     assert await generate_title_with_llm(AppConfig(), "body") == "A Generated Title"
@@ -354,14 +354,14 @@ async def test_generate_title_with_llm_returns_none_for_blank_output(monkeypatch
     from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
     from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-    from haiku.rag.client.titles import generate_title_with_llm
-    from haiku.rag.config import AppConfig
+    from reference_rag.client.titles import generate_title_with_llm
+    from reference_rag.config import AppConfig
 
     def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         return ModelResponse(parts=[TextPart("   ")])
 
     monkeypatch.setattr(
-        "haiku.rag.utils.models.get_model", lambda *a, **kw: FunctionModel(respond)
+        "reference_rag.utils.models.get_model", lambda *a, **kw: FunctionModel(respond)
     )
 
     assert await generate_title_with_llm(AppConfig(), "body") is None

@@ -5,16 +5,16 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from haiku.rag.capabilities.rag import RAGState, create_capability
+from reference_rag.capabilities.rag import RAGState, create_capability
 from tests.conftest import _covering_returns, for_path
 
 
 def test_run_chat_covers_a_configured_set(tmp_path, monkeypatch):
     """A configured set has no single path to fall back to: the app is handed
     None so the client opens the set."""
-    import haiku.rag.config as config_module
-    from haiku.rag.config import AppConfig, set_config
-    from haiku.rag.config.models import LanceDBConfig
+    import reference_rag.config as config_module
+    from reference_rag.config import AppConfig, set_config
+    from reference_rag.config.models import LanceDBConfig
 
     monkeypatch.setattr(config_module, "_config", None)
     set_config(
@@ -27,8 +27,8 @@ def test_run_chat_covers_a_configured_set(tmp_path, monkeypatch):
             )
         )
     )
-    with patch("haiku.rag.chat.app.ChatApp") as app:
-        from haiku.rag.chat import run_chat
+    with patch("reference_rag.chat.app.ChatApp") as app:
+        from reference_rag.chat import run_chat
 
         run_chat(db_path=None)
 
@@ -37,10 +37,10 @@ def test_run_chat_covers_a_configured_set(tmp_path, monkeypatch):
 
 def test_chat_capabilities_read_the_named_database(tmp_path, monkeypatch):
     """`--db PATH` and `--db-name NAME` reach the capabilities too."""
-    import haiku.rag.config as config_module
-    from haiku.rag.client.scope import DatabaseScope
-    from haiku.rag.config import set_config
-    from haiku.rag.config.models import AppConfig, LanceDBConfig
+    import reference_rag.config as config_module
+    from reference_rag.client.scope import DatabaseScope
+    from reference_rag.config import set_config
+    from reference_rag.config.models import AppConfig, LanceDBConfig
 
     monkeypatch.setattr(config_module, "_config", None)
     config = AppConfig(
@@ -53,8 +53,8 @@ def test_chat_capabilities_read_the_named_database(tmp_path, monkeypatch):
     )
     set_config(config)
 
-    with patch("haiku.rag.chat.app.ChatApp") as chat_app:
-        from haiku.rag.chat import run_chat
+    with patch("reference_rag.chat.app.ChatApp") as chat_app:
+        from reference_rag.chat import run_chat
 
         run_chat(scope=DatabaseScope.resolve(config, database_name="b"))
         named_scope = chat_app.call_args.kwargs["scope"]
@@ -75,7 +75,7 @@ def test_chat_capabilities_read_the_named_database(tmp_path, monkeypatch):
 @pytest.mark.parametrize("vision", [True, False])
 def test_run_chat_gates_capability_vision_on_qa_model(temp_db_path: Path, vision):
     """The capability's vision gate follows the model the chat runs on."""
-    from haiku.rag.config.models import AppConfig, ModelConfig
+    from reference_rag.config.models import AppConfig, ModelConfig
 
     config = AppConfig()
     config.qa.model = ModelConfig(provider="openai", name="qa-model", vision=vision)
@@ -86,11 +86,11 @@ def test_run_chat_gates_capability_vision_on_qa_model(temp_db_path: Path, vision
         return "resolved-model"
 
     with (
-        patch("haiku.rag.chat.app.ChatApp") as mock_app,
-        patch("haiku.rag.config.get_config", return_value=config),
-        patch("haiku.rag.utils.models.get_model", side_effect=fake_get_model),
+        patch("reference_rag.chat.app.ChatApp") as mock_app,
+        patch("reference_rag.config.get_config", return_value=config),
+        patch("reference_rag.utils.models.get_model", side_effect=fake_get_model),
     ):
-        from haiku.rag.chat import run_chat
+        from reference_rag.chat import run_chat
 
         run_chat(db_path=temp_db_path)
 
@@ -102,7 +102,7 @@ def test_run_chat_gates_capability_vision_on_qa_model(temp_db_path: Path, vision
 
 
 def _make_mock_client():
-    """Create a mock HaikuRAG client."""
+    """Create a mock ReferenceRAG client."""
     mock_client = AsyncMock()
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
     mock_client.__aexit__ = AsyncMock(return_value=None)
@@ -115,8 +115,8 @@ def _make_mock_client():
 
 
 def _make_app(db_path: Path, mock_client: AsyncMock | None = None):
-    """Create a ChatApp with mocked HaikuRAG."""
-    from haiku.rag.chat.app import ChatApp
+    """Create a ChatApp with mocked ReferenceRAG."""
+    from reference_rag.chat.app import ChatApp
 
     if mock_client is None:
         mock_client = _make_mock_client()
@@ -131,14 +131,14 @@ def _make_app(db_path: Path, mock_client: AsyncMock | None = None):
 @asynccontextmanager
 async def running(app, client):
     """Run `app` over `client` and yield the pilot."""
-    with patch("haiku.rag.chat.app.HaikuRAG") as stub, _covering_returns(stub, client):
+    with patch("reference_rag.chat.app.ReferenceRAG") as stub, _covering_returns(stub, client):
         async with app.run_test() as pilot:
             yield pilot
 
 
 async def test_chat_history_can_add_tool_calls(temp_db_path: Path):
     """Test that ChatHistory can display inline tool calls."""
-    from haiku.rag.chat.widgets.chat_history import ChatHistory, ToolCallWidget
+    from reference_rag.chat.widgets.chat_history import ChatHistory, ToolCallWidget
 
     app, mock_client = _make_app(temp_db_path)
 
@@ -157,7 +157,7 @@ async def test_chat_history_can_add_tool_calls(temp_db_path: Path):
 
 async def test_chat_history_thinking_indicator(temp_db_path: Path):
     """Test that ChatHistory can show and hide thinking indicator."""
-    from haiku.rag.chat.widgets.chat_history import ChatHistory, ThinkingWidget
+    from reference_rag.chat.widgets.chat_history import ChatHistory, ThinkingWidget
 
     app, mock_client = _make_app(temp_db_path)
 
@@ -176,7 +176,7 @@ async def test_chat_history_thinking_indicator(temp_db_path: Path):
 
 async def test_clear_chat_resets_state(temp_db_path: Path):
     """Test that clearing chat resets state, messages, and conversation id."""
-    from haiku.rag.chat.widgets.chat_history import ChatHistory
+    from reference_rag.chat.widgets.chat_history import ChatHistory
 
     app, mock_client = _make_app(temp_db_path)
 
@@ -200,9 +200,9 @@ async def test_clear_chat_resets_state(temp_db_path: Path):
 
 async def test_clear_chat_keeps_the_document_filter(temp_db_path: Path):
     """Clearing the chat keeps the selected document filter in force."""
-    from haiku.rag.capabilities.rag import STATE_NAMESPACE
-    from haiku.rag.chat.widgets.document_filter_modal import DocumentFilterModal
-    from haiku.rag.utils.sql import build_document_id_filter
+    from reference_rag.capabilities.rag import STATE_NAMESPACE
+    from reference_rag.chat.widgets.document_filter_modal import DocumentFilterModal
+    from reference_rag.utils.sql import build_document_id_filter
 
     app, mock_client = _make_app(temp_db_path)
 
@@ -222,8 +222,8 @@ async def test_clear_chat_keeps_the_document_filter(temp_db_path: Path):
 
 async def test_citation_expand_collapse_with_enter(temp_db_path: Path):
     """Test that pressing Enter on a focused citation toggles expand/collapse."""
-    from haiku.rag.chat.widgets.chat_history import ChatHistory, CitationWidget
-    from haiku.rag.store.models.citation import Citation
+    from reference_rag.chat.widgets.chat_history import ChatHistory, CitationWidget
+    from reference_rag.store.models.citation import Citation
 
     app, mock_client = _make_app(temp_db_path)
 
@@ -258,9 +258,9 @@ async def test_citation_expand_collapse_with_enter(temp_db_path: Path):
 
 async def test_show_citations_renders_from_flat_state(temp_db_path: Path):
     """Citations in state (flat list[str]) render into the chat history."""
-    from haiku.rag.capabilities.rag import STATE_NAMESPACE
-    from haiku.rag.chat.widgets.chat_history import ChatHistory, CitationWidget
-    from haiku.rag.store.models.citation import Citation
+    from reference_rag.capabilities.rag import STATE_NAMESPACE
+    from reference_rag.chat.widgets.chat_history import ChatHistory, CitationWidget
+    from reference_rag.store.models.citation import Citation
 
     app, mock_client = _make_app(temp_db_path)
 
@@ -291,9 +291,9 @@ async def test_show_citations_renders_from_flat_state(temp_db_path: Path):
 
 async def test_document_filter_updates_rag_state(temp_db_path: Path):
     """Selecting and clearing document filters updates RAGState.document_filter."""
-    from haiku.rag.capabilities.rag import STATE_NAMESPACE
-    from haiku.rag.chat.widgets.document_filter_modal import DocumentFilterModal
-    from haiku.rag.utils.sql import build_document_id_filter
+    from reference_rag.capabilities.rag import STATE_NAMESPACE
+    from reference_rag.chat.widgets.document_filter_modal import DocumentFilterModal
+    from reference_rag.utils.sql import build_document_id_filter
 
     app, mock_client = _make_app(temp_db_path)
 
@@ -330,8 +330,8 @@ async def test_document_filter_updates_rag_state(temp_db_path: Path):
 async def test_document_filter_narrows_sources_to_the_selection(temp_db_path: Path):
     """Over a set, the filter carries ids and `sources` restricts the question
     to the databases the selection names."""
-    from haiku.rag.capabilities.rag import STATE_NAMESPACE
-    from haiku.rag.chat.widgets.document_filter_modal import DocumentFilterModal
+    from reference_rag.capabilities.rag import STATE_NAMESPACE
+    from reference_rag.chat.widgets.document_filter_modal import DocumentFilterModal
 
     app, mock_client = _make_app(temp_db_path)
     mock_client.covers_multiple = True
@@ -366,7 +366,7 @@ async def test_document_filter_narrows_sources_to_the_selection(temp_db_path: Pa
 async def test_chat_app_open_failure_surfaces_real_error(tmp_path: Path):
     """A failed database open must surface its own error, not an
     AttributeError from tearing down a client that never opened."""
-    from haiku.rag.chat.app import ChatApp
+    from reference_rag.chat.app import ChatApp
 
     missing = tmp_path / "missing.lancedb"
     app = ChatApp(
@@ -428,9 +428,9 @@ async def test_a_cancelled_run_does_not_advance_persisted_state(temp_db_path: Pa
 async def test_visual_grounding_uses_the_database_holding_the_citation(tmp_path):
     """Chunks, pages and boxes come from one database. Covering a set, the
     citation's source says which, and a covering client has no repositories."""
-    from haiku.rag.chat.widgets.chat_history import ChatHistory, CitationWidget
-    from haiku.rag.store.models import Chunk
-    from haiku.rag.store.models.citation import Citation
+    from reference_rag.chat.widgets.chat_history import ChatHistory, CitationWidget
+    from reference_rag.store.models import Chunk
+    from reference_rag.store.models.citation import Citation
 
     owner = _make_mock_client()
     owner.source = "beta"
@@ -484,9 +484,9 @@ class TestLendingTheClient:
     async def test_mounting_gives_the_capability_the_apps_scope(self, tmp_path):
         """A capability built over the configured set covers what the chat
         selected once mounted: the sandbox is built over that scope."""
-        from haiku.rag.chat.app import ChatApp
-        from haiku.rag.client.scope import DatabaseScope
-        from haiku.rag.config.models import AppConfig, LanceDBConfig
+        from reference_rag.chat.app import ChatApp
+        from reference_rag.client.scope import DatabaseScope
+        from reference_rag.config.models import AppConfig, LanceDBConfig
 
         config = AppConfig(
             lancedb=LanceDBConfig(
@@ -513,11 +513,11 @@ class TestDocumentSelectionIdentity:
     the selection is by id and the label says which database."""
 
     async def test_a_repeated_title_selects_one_document(self, temp_db_path: Path):
-        from haiku.rag.chat.widgets.document_filter_modal import (
+        from reference_rag.chat.widgets.document_filter_modal import (
             DocumentCheckbox,
             DocumentFilterModal,
         )
-        from haiku.rag.store.models.document import Document
+        from reference_rag.store.models.document import Document
 
         client = AsyncMock()
         client.covers_multiple = True
@@ -550,11 +550,11 @@ class TestDocumentSelectionIdentity:
     ):
         """Copies of a database share document ids, so a selection carries the
         database name and checking one copy leaves the other unselected."""
-        from haiku.rag.chat.widgets.document_filter_modal import (
+        from reference_rag.chat.widgets.document_filter_modal import (
             DocumentCheckbox,
             DocumentFilterModal,
         )
-        from haiku.rag.store.models.document import Document
+        from reference_rag.store.models.document import Document
 
         client = AsyncMock()
         client.covers_multiple = True
@@ -586,11 +586,11 @@ class TestDocumentSelectionIdentity:
             assert [b.value for b in rebuilt] == [True, False]
 
     def test_a_label_that_looks_like_markup_is_text(self):
-        from haiku.rag.chat.widgets.document_filter_modal import (
+        from reference_rag.chat.widgets.document_filter_modal import (
             DocumentCheckbox,
             _labelled,
         )
-        from haiku.rag.store.models.document import Document
+        from reference_rag.store.models.document import Document
 
         docs = [
             Document(
@@ -606,8 +606,8 @@ class TestDocumentSelectionIdentity:
     def test_one_database_is_not_named_on_its_labels(self):
         """A single database names every document alike, so the label says
         nothing a title does not."""
-        from haiku.rag.chat.widgets.document_filter_modal import _labelled
-        from haiku.rag.store.models.document import Document
+        from reference_rag.chat.widgets.document_filter_modal import _labelled
+        from reference_rag.store.models.document import Document
 
         docs = [Document(id="id-one", content="", title="Report", source="test")]
 
@@ -619,8 +619,8 @@ class TestDocumentSelectionIdentity:
 def test_a_citation_title_that_looks_like_markup_is_text():
     from rich.text import Text
 
-    from haiku.rag.chat.widgets.chat_history import CitationWidget
-    from haiku.rag.store.models.citation import Citation
+    from reference_rag.chat.widgets.chat_history import CitationWidget
+    from reference_rag.store.models.citation import Citation
 
     citation = Citation(
         index=1,
@@ -646,8 +646,8 @@ class TestRenderingUnattributedPictures:
     ):
         """A citation without a source has no picture owner across databases.
         It renders with its figure markers."""
-        from haiku.rag.capabilities.rag import STATE_NAMESPACE
-        from haiku.rag.store.models.citation import Citation
+        from reference_rag.capabilities.rag import STATE_NAMESPACE
+        from reference_rag.store.models.citation import Citation
 
         covering = _make_mock_client()
         covering.covers_multiple = True
@@ -671,7 +671,7 @@ class TestRenderingUnattributedPictures:
                 "citations": ["c1"],
                 "citation_index": {"c1": citation.model_dump(mode="json")},
             }
-            from haiku.rag.chat.widgets.chat_history import ChatHistory
+            from reference_rag.chat.widgets.chat_history import ChatHistory
 
             await app._show_citations_and_programs(app.query_one(ChatHistory))
             await pilot.pause()
@@ -687,9 +687,9 @@ class TestRenderingUnattributedPictures:
 
         from PIL import Image as PILImage
 
-        from haiku.rag.capabilities.rag import STATE_NAMESPACE
-        from haiku.rag.chat.widgets.chat_history import ChatHistory, CitationWidget
-        from haiku.rag.store.models.citation import Citation
+        from reference_rag.capabilities.rag import STATE_NAMESPACE
+        from reference_rag.chat.widgets.chat_history import ChatHistory, CitationWidget
+        from reference_rag.store.models.citation import Citation
 
         def png(color: str) -> bytes:
             buffer = BytesIO()
@@ -750,9 +750,9 @@ class TestNamingACitationsCollection:
     @staticmethod
     async def _titles(temp_db_path, covering, *sources: str | None) -> list[str]:
         """The collapsed titles of one citation per source, all named alike."""
-        from haiku.rag.capabilities.rag import STATE_NAMESPACE
-        from haiku.rag.chat.widgets.chat_history import ChatHistory, CitationWidget
-        from haiku.rag.store.models.citation import Citation
+        from reference_rag.capabilities.rag import STATE_NAMESPACE
+        from reference_rag.chat.widgets.chat_history import ChatHistory, CitationWidget
+        from reference_rag.store.models.citation import Citation
 
         index = {
             f"c{position}": Citation(
@@ -812,12 +812,12 @@ class TestKeepingSelectionsReachable:
         paged the same way."""
         from textual.widgets import Button, Static
 
-        from haiku.rag.chat.widgets.document_filter_modal import (
+        from reference_rag.chat.widgets.document_filter_modal import (
             DOCUMENT_PAGE,
             DocumentCheckbox,
             DocumentFilterModal,
         )
-        from haiku.rag.store.models.document import Document
+        from reference_rag.store.models.document import Document
 
         picked = [
             Document(
@@ -877,12 +877,12 @@ class TestKeepingSelectionsReachable:
         and how far it runs. Its last page can stop existing."""
         from textual.widgets import Button, Checkbox, Static
 
-        from haiku.rag.chat.widgets.document_filter_modal import (
+        from reference_rag.chat.widgets.document_filter_modal import (
             DOCUMENT_PAGE,
             DocumentCheckbox,
             DocumentFilterModal,
         )
-        from haiku.rag.store.models.document import Document
+        from reference_rag.store.models.document import Document
 
         picked = [
             Document(
@@ -944,7 +944,7 @@ class TestKeepingSelectionsReachable:
         """An empty list is indistinguishable from one still loading."""
         from textual.widgets import Static
 
-        from haiku.rag.chat.widgets.document_filter_modal import DocumentFilterModal
+        from reference_rag.chat.widgets.document_filter_modal import DocumentFilterModal
 
         client = _make_mock_client()
         client.list_documents.return_value = []
@@ -967,12 +967,12 @@ class TestKeepingSelectionsReachable:
         """
         from textual.widgets import Button, Input, Static
 
-        from haiku.rag.chat.widgets.document_filter_modal import (
+        from reference_rag.chat.widgets.document_filter_modal import (
             DOCUMENT_PAGE,
             DocumentCheckbox,
             DocumentFilterModal,
         )
-        from haiku.rag.store.models.document import Document
+        from reference_rag.store.models.document import Document
 
         client = _make_mock_client()
         client.list_documents.return_value = [

@@ -8,8 +8,8 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from haiku.rag.cli import _cli as cli
-from haiku.rag.config.models import (
+from reference_rag.cli import _cli as cli
+from reference_rag.config.models import (
     AppConfig,
     ConversionOptions,
     DoclingServeConfig,
@@ -23,7 +23,7 @@ from haiku.rag.config.models import (
     ProvidersConfig,
     QAConfig,
 )
-from haiku.rag.doctor import (
+from reference_rag.doctor import (
     CheckResult,
     DoctorReport,
     Severity,
@@ -42,18 +42,18 @@ from haiku.rag.doctor import (
     run_doctor,
     run_provider_checks,
 )
-from haiku.rag.store.schema import (
+from reference_rag.store.schema import (
     DocumentItemRecord,
     DocumentMetaRecord,
     DocumentRecord,
     SettingsRecord,
     create_chunk_model,
 )
-from haiku.rag.store.upgrades import latest_schema_version
+from reference_rag.store.upgrades import latest_schema_version
 
 runner = CliRunner()
 
-CURRENT_VERSION = metadata.version("haiku.rag-slim")
+CURRENT_VERSION = metadata.version("reference-rag-slim")
 VECTOR_DIM = 4
 ChunkRecord = create_chunk_model(VECTOR_DIM)
 
@@ -179,7 +179,7 @@ def _stub_provider_probe(monkeypatch):
             },
         )
 
-    monkeypatch.setattr("haiku.rag.doctor._probe_endpoint", probe)
+    monkeypatch.setattr("reference_rag.doctor._probe_endpoint", probe)
 
 
 async def test_healthy_db_all_ok(temp_db_path):
@@ -445,7 +445,7 @@ async def test_heading_only_document_no_chunks_is_ok(temp_db_path):
                 position=0,
                 self_ref="#/texts/0",
                 label="section_header",
-                text="title: haiku.rag",
+                text="title: reference-rag",
             )
         ],
     )
@@ -729,7 +729,7 @@ async def test_a_newer_schema_fails_alone(temp_db_path):
     result = _result(report, "schema_version")
     assert result.severity is Severity.FAIL
     assert "100.0.0" in result.message
-    assert result.remediation == "Upgrade haiku.rag."
+    assert result.remediation == "Upgrade reference-rag."
     names = {r.name for r in report.results}
     assert not names & {"pending_migrations", "embedding_drift", "vector_index"}
 
@@ -795,12 +795,12 @@ def test_embedding_drift_ok_without_stored_identity():
         (
             {"num_rows": 100_000, "has_vector_index": False},
             Severity.WARN,
-            "haiku-rag create-index",
+            "reference-rag create-index",
         ),
         (
             {"num_rows": 300, "has_vector_index": True, "num_unindexed_rows": 5},
             Severity.WARN,
-            "haiku-rag create-index",
+            "reference-rag create-index",
         ),
         (
             {"num_rows": 300, "has_vector_index": True, "num_unindexed_rows": 0},
@@ -826,16 +826,16 @@ def _doctor_cli_args(db_path, tmp_path, monkeypatch, **build) -> list[str]:
     unreachable endpoint."""
     import asyncio
 
-    import haiku.rag.config as config_module
+    import reference_rag.config as config_module
 
     monkeypatch.setattr(config_module, "_config", None)
     asyncio.run(_build_db(db_path, **build))
-    config_path = tmp_path / "haiku.rag.yaml"
+    config_path = tmp_path / "reference-rag.yaml"
     config_path.write_text(
         yaml.safe_dump(_config().model_dump(mode="json")), encoding="utf-8"
     )
     monkeypatch.setattr(
-        "haiku.rag.doctor._probe_endpoint",
+        "reference_rag.doctor._probe_endpoint",
         _fake_probe((False, "Connection refused", None)),
     )
     return ["--config", str(config_path), "doctor", "--db", str(db_path)]
@@ -1110,7 +1110,7 @@ def _fake_probe(result):
 
 async def test_provider_check_ok_when_models_present(monkeypatch):
     monkeypatch.setattr(
-        "haiku.rag.doctor._probe_endpoint",
+        "reference_rag.doctor._probe_endpoint",
         _fake_probe(
             (
                 True,
@@ -1130,7 +1130,7 @@ async def test_provider_check_ok_when_models_present(monkeypatch):
 
 async def test_provider_check_warns_on_missing_model(monkeypatch):
     monkeypatch.setattr(
-        "haiku.rag.doctor._probe_endpoint",
+        "reference_rag.doctor._probe_endpoint",
         _fake_probe((True, None, {"models": [{"name": "something-else"}]})),
     )
     results = await run_provider_checks(AppConfig())
@@ -1141,7 +1141,7 @@ async def test_provider_check_warns_on_missing_model(monkeypatch):
 
 async def test_provider_check_fails_when_unreachable(monkeypatch):
     monkeypatch.setattr(
-        "haiku.rag.doctor._probe_endpoint",
+        "reference_rag.doctor._probe_endpoint",
         _fake_probe((False, "Connection refused", None)),
     )
     results = await run_provider_checks(AppConfig())
@@ -1152,7 +1152,7 @@ async def test_provider_check_fails_when_unreachable(monkeypatch):
 
 async def test_provider_check_reports_local_provider(monkeypatch):
     monkeypatch.setattr(
-        "haiku.rag.doctor._probe_endpoint",
+        "reference_rag.doctor._probe_endpoint",
         _fake_probe((True, None, {"models": [{"name": "qwen3.8:latest"}]})),
     )
     config = AppConfig(
@@ -1172,7 +1172,7 @@ async def test_provider_check_probes_nothing_without_endpoints(monkeypatch):
     async def probe(_client, _url, _headers):
         raise AssertionError("no endpoint to probe")
 
-    monkeypatch.setattr("haiku.rag.doctor._probe_endpoint", probe)
+    monkeypatch.setattr("reference_rag.doctor._probe_endpoint", probe)
     config = AppConfig(
         embeddings=EmbeddingsConfig(
             model=EmbeddingModelConfig(
@@ -1190,7 +1190,7 @@ async def test_provider_check_probes_nothing_without_endpoints(monkeypatch):
 async def test_run_doctor_includes_provider_results(temp_db_path, monkeypatch):
     await _build_db(temp_db_path)
     monkeypatch.setattr(
-        "haiku.rag.doctor._probe_endpoint",
+        "reference_rag.doctor._probe_endpoint",
         _fake_probe(
             (True, None, {"models": [{"name": "test"}, {"name": "qwen3.8:latest"}]})
         ),
@@ -1205,7 +1205,7 @@ async def test_run_doctor_without_providers_skips_keys_and_probes(
 ):
     await _build_db(temp_db_path, provider="openai", name="text-embedding-3-small")
     monkeypatch.setattr(
-        "haiku.rag.doctor._probe_endpoint",
+        "reference_rag.doctor._probe_endpoint",
         _fake_probe((False, "Connection refused", None)),
     )
     config = _config(provider="openai", name="text-embedding-3-small")
@@ -1499,8 +1499,8 @@ async def _build_dup_db(path, docs: dict[str, list[int]], *, vector_dim: int = 8
 
 
 async def test_scan_vectors_reduces_chunks_to_document_centroids(temp_db_path):
-    from haiku.rag.doctor import scan_vectors
-    from haiku.rag.store.engine import Store
+    from reference_rag.doctor import scan_vectors
+    from reference_rag.store.engine import Store
 
     db = await _build_dup_db(temp_db_path, {"a": [0, 1], "b": [2]})
     chunk_model = create_chunk_model(8)
@@ -1541,7 +1541,7 @@ async def test_scan_vectors_reduces_chunks_to_document_centroids(temp_db_path):
 
 
 def test_duplicates_yaml_is_what_the_export_writes(tmp_path):
-    from haiku.rag.doctor import duplicates_yaml
+    from reference_rag.doctor import duplicates_yaml
 
     spec = {"a": [0, 1, 2, 3], "b": [0, 1, 2, 3]}
     out = tmp_path / "dups.yaml"
@@ -1640,9 +1640,9 @@ async def test_embedding_drift_advises_re_embedding_not_adopting(temp_db_path):
     report = await run_doctor(_config(name="different"), temp_db_path, {})
     remediation = _result(report, "embedding_drift").remediation
     assert remediation is not None
-    assert "'haiku-rag rebuild --embed-only'" in remediation
+    assert "'reference-rag rebuild --embed-only'" in remediation
     assert "interrupted rebuild again" in remediation
     assert (
-        "'haiku-rag rebuild --set-embedder' only for an embedder that produces "
+        "'reference-rag rebuild --set-embedder' only for an embedder that produces "
         "the same vectors" in remediation
     )

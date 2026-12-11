@@ -4,12 +4,12 @@ import pytest
 from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.session import SingleDatabaseSession
-from haiku.rag.config import get_config
-from haiku.rag.store.exceptions import UnknownDatabaseError
-from haiku.rag.store.models import Chunk
-from haiku.rag.store.models.document_item import DocumentItem
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.session import SingleDatabaseSession
+from reference_rag.config import get_config
+from reference_rag.store.exceptions import UnknownDatabaseError
+from reference_rag.store.models import Chunk
+from reference_rag.store.models.document_item import DocumentItem
 from tests.documents import docling_doc
 from tests.multi_db.helpers import (
     _config,
@@ -26,7 +26,7 @@ class TestListingAcrossDatabases:
         await _seed(config, "alpha", ["alpha one", "alpha two"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             docs = await rag.list_documents()
 
         assert {d.uri for d in docs} == {
@@ -40,7 +40,7 @@ class TestListingAcrossDatabases:
         await _seed(config, "alpha", ["alpha one", "alpha two"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert await rag.count_documents() == 3
 
     async def test_a_limit_bounds_the_merged_listing(self, tmp_path):
@@ -49,7 +49,7 @@ class TestListingAcrossDatabases:
         await _seed(config, "alpha", ["alpha one", "alpha two"])
         await _seed(config, "beta", ["beta one", "beta two"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert len(await rag.list_documents(limit=3)) == 3
             assert len(await rag.list_documents(limit=2, offset=2)) == 2
             assert len(await rag.list_documents(offset=3)) == 1
@@ -61,7 +61,7 @@ class TestListingAcrossDatabases:
         await _seed(config, "alpha", [f"alpha {i}" for i in range(5)])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             page = await rag.list_documents(limit=3)
 
         assert len(page) == 3
@@ -72,7 +72,7 @@ class TestListingAcrossDatabases:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             docs = await rag.list_documents(filter="uri LIKE 'test://beta/%'")
 
         assert [d.uri for d in docs] == ["test://beta/beta one"]
@@ -87,7 +87,7 @@ class TestSourcesRestrictListing:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             docs = await rag.list_documents(sources=["alpha"])
 
         assert {d.uri for d in docs} == {"test://alpha/alpha one"}
@@ -99,7 +99,7 @@ class TestSourcesRestrictListing:
         config = _config(tmp_path, names)
         await _seed(config, "alpha", ["alpha one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert await rag.list_documents(sources=[]) == []
 
     @pytest.mark.parametrize(
@@ -109,7 +109,7 @@ class TestSourcesRestrictListing:
         config = _config(tmp_path, names)
         await _seed(config, "alpha", ["alpha one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             with pytest.raises(UnknownDatabaseError):
                 await rag.list_documents(sources=["nope"])
 
@@ -123,7 +123,7 @@ class TestLookupByIdentifier:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             beta = (await rag.clients_for(["beta"]))[0]
             [target] = await beta.document_repository.list_all(limit=1)
             assert target.id is not None
@@ -141,7 +141,7 @@ class TestLookupByIdentifier:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             beta = (await rag.clients_for(["beta"]))[0]
             [chunk] = await beta.chunk_repository.list_all(limit=1)
             assert chunk.id is not None
@@ -160,14 +160,14 @@ class TestLookupByIdentifier:
         await _seed(config, "alpha", ["shared body"])
         shutil.copytree(tmp_path / "alpha.lancedb", tmp_path / "beta.lancedb")
 
-        async with HaikuRAG(config=config, sources=["beta"]) as beta:
+        async with ReferenceRAG(config=config, sources=["beta"]) as beta:
             [held] = await beta.chunk_repository.list_all(limit=1)
             assert held.id is not None
             await beta.store.chunks_table.update(
                 {"content": "only in beta"}, where=f"id = '{held.id}'"
             )
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             from_alpha = await rag.get_chunk_by_id(held.id, "alpha")
             from_beta = await rag.get_chunk_by_id(held.id, "beta")
             unqualified = await rag.get_chunk_by_id(held.id)
@@ -190,7 +190,7 @@ class TestLookupByIdentifier:
         await _seed(config, "alpha", ["alpha one"])
         shutil.copytree(tmp_path / "alpha.lancedb", tmp_path / "beta.lancedb")
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             beta = (await rag.clients_for(["beta"]))[0]
             [target] = await beta.document_repository.list_all(limit=1)
             assert target.id is not None
@@ -209,7 +209,7 @@ class TestLookupByIdentifier:
         await _seed(config, "alpha", ["shared body"])
         shutil.copytree(tmp_path / "alpha.lancedb", tmp_path / "beta.lancedb")
 
-        async with HaikuRAG(config=config, sources=["beta"]) as beta:
+        async with ReferenceRAG(config=config, sources=["beta"]) as beta:
             [target] = await beta.document_repository.list_all(limit=1)
             target.title = "only in beta"
             target.uri = "test://beta/only"
@@ -219,7 +219,7 @@ class TestLookupByIdentifier:
     async def test_a_title_match_is_read_from_the_database_that_matched(self, tmp_path):
         config = await self._collided(tmp_path)
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             by_title = await rag.resolve_document("only in beta")
             by_uri = await rag.resolve_document("test://beta/only")
 
@@ -235,7 +235,7 @@ class TestLookupByIdentifier:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config, sources=["alpha"]) as alpha:
+        async with ReferenceRAG(config=config, sources=["alpha"]) as alpha:
             [target] = await alpha.document_repository.list_all(limit=1)
             assert target.id is not None
 
@@ -271,7 +271,7 @@ class TestLookupByIdentifier:
 
     async def test_a_database_at_a_path_answers_to_its_stem_alone(self, temp_db_path):
         stem = temp_db_path.stem
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             docling = DoclingDocument(name="one")
             docling.add_text(label=DocItemLabel.TEXT, text="body")
             dim = get_config().embeddings.model.vector_dim
@@ -301,7 +301,7 @@ class TestLookupByIdentifier:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert (
                 await rag.get_document_by_id("00000000-0000-4000-8000-000000000000")
                 is None
@@ -321,7 +321,7 @@ class TestWritesNameTheirDatabase:
         config = _config(tmp_path, ["alpha"])
         dim = get_config().embeddings.model.vector_dim
 
-        async with HaikuRAG(config=config, create=True, sources=["alpha"]) as rag:
+        async with ReferenceRAG(config=config, create=True, sources=["alpha"]) as rag:
             written = await rag.import_document(
                 docling_doc("cats", "cats"),
                 [Chunk(content="cats", embedding=[0.1] * dim, order=0)],
@@ -334,12 +334,12 @@ class TestWritesNameTheirDatabase:
         assert read is not None and read.source == written.source
 
     async def test_a_batch_import_names_every_document(self, tmp_path):
-        from haiku.rag.client.documents import DocumentImport
+        from reference_rag.client.documents import DocumentImport
 
         config = _config(tmp_path, ["alpha"])
         dim = get_config().embeddings.model.vector_dim
 
-        async with HaikuRAG(config=config, create=True, sources=["alpha"]) as rag:
+        async with ReferenceRAG(config=config, create=True, sources=["alpha"]) as rag:
             written = await rag.import_documents(
                 [
                     DocumentImport(
@@ -359,7 +359,7 @@ class TestWritesNameTheirDatabase:
         config = _config(tmp_path, ["alpha"])
         dim = get_config().embeddings.model.vector_dim
 
-        async with HaikuRAG(config=config, create=True, sources=["alpha"]) as rag:
+        async with ReferenceRAG(config=config, create=True, sources=["alpha"]) as rag:
             stored = await rag.import_document(
                 docling_doc("cats", "cats"),
                 [Chunk(content="cats", embedding=[0.1] * dim, order=0)],
@@ -378,12 +378,12 @@ class TestWritesNameTheirDatabase:
     async def test_the_revision_short_circuit_names_the_database(self, tmp_path):
         """`create_document_from_source` refreshes metadata in place when the
         revision is unchanged, returning the document it rewrote."""
-        from haiku.rag.client.documents import _refresh_doc_metadata
+        from reference_rag.client.documents import _refresh_doc_metadata
 
         config = _config(tmp_path, ["alpha"])
         dim = get_config().embeddings.model.vector_dim
 
-        async with HaikuRAG(config=config, create=True, sources=["alpha"]) as rag:
+        async with ReferenceRAG(config=config, create=True, sources=["alpha"]) as rag:
             stored = await rag.import_document(
                 docling_doc("cats", "cats"),
                 [Chunk(content="cats", embedding=[0.1] * dim, order=0)],
@@ -410,7 +410,7 @@ class TestDocumentsNameTheirDatabase:
         await _seed(config, "alpha", ["alpha one", "alpha two"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             docs = await rag.list_documents()
 
         assert {d.uri: d.source for d in docs} == {
@@ -424,7 +424,7 @@ class TestDocumentsNameTheirDatabase:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             beta = (await rag.clients_for(["beta"]))[0]
             [target] = await beta.document_repository.list_all(limit=1)
             assert target.id is not None
@@ -438,13 +438,13 @@ class TestDocumentsNameTheirDatabase:
         assert resolved is not None and resolved.source == "beta"
 
     async def test_one_named_database_still_names_itself(self, tmp_path):
-        """`haiku-rag --db-name alpha list` opens one database, and its name is
+        """`reference-rag --db-name alpha list` opens one database, and its name is
         the whole reason the option exists."""
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+        async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
             [listed] = await rag.list_documents()
             assert listed.id is not None
             by_id = await rag.get_document_by_id(listed.id)
@@ -457,7 +457,7 @@ class TestDocumentsNameTheirDatabase:
     async def test_one_database_at_a_path_is_named_by_its_stem(
         self, tmp_path, temp_db_path
     ):
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             dim = get_config().embeddings.model.vector_dim
             doc = DoclingDocument(name="solo")
             doc.add_text(label=DocItemLabel.TEXT, text="solo")

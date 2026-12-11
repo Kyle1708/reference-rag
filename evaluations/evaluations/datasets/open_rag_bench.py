@@ -19,7 +19,7 @@ PDF_SUBDIR = "pdf/arxiv"
 
 
 def get_cache_dir() -> Path:
-    cache_dir = Path.home() / ".cache" / "haiku.rag" / "evaluations" / "arxiv_pdfs"
+    cache_dir = Path.home() / ".cache" / "reference-rag" / "evaluations" / "arxiv_pdfs"
     cache_dir.mkdir(parents=True, exist_ok=True)
     return cache_dir
 

@@ -7,10 +7,10 @@ from datasets import Dataset
 
 from evaluations.config import DatasetSpec, DocumentPayload
 from evaluations.population import Throughput, _ingest_batched, populate_db
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import AppConfig
-from haiku.rag.store.engine import Store
-from haiku.rag.store.repositories import ChunkRepository, DocumentRepository
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import AppConfig
+from reference_rag.store.engine import Store
+from reference_rag.store.repositories import ChunkRepository, DocumentRepository
 from tests.specs import stub_spec
 
 
@@ -27,15 +27,15 @@ def _spec(corpus: Dataset, **kwargs: object) -> DatasetSpec:
 
 
 def _contexts(rag: MagicMock, progress: MagicMock) -> tuple[MagicMock, MagicMock]:
-    haiku = MagicMock()
-    haiku.return_value.__aenter__.return_value = rag
+    client_mock = MagicMock()
+    client_mock.return_value.__aenter__.return_value = rag
     progress_cls = MagicMock()
     progress_cls.return_value.__enter__.return_value = progress
-    return haiku, progress_cls
+    return client_mock, progress_cls
 
 
 def _rag() -> MagicMock:
-    rag = create_autospec(HaikuRAG, instance=True)
+    rag = create_autospec(ReferenceRAG, instance=True)
     rag.store = create_autospec(Store, instance=True)
     rag.chunk_repository = create_autospec(ChunkRepository, instance=True)
     rag.document_repository = create_autospec(DocumentRepository, instance=True)
@@ -53,10 +53,10 @@ async def test_populate_batched_limits_corpus_and_vacuums(tmp_path: Path) -> Non
     spec = _spec(corpus, document_limit=2, ingest_batch_size=10)
     rag = _rag()
     progress = MagicMock()
-    haiku, progress_cls = _contexts(rag, progress)
+    client_mock, progress_cls = _contexts(rag, progress)
 
     with (
-        patch("evaluations.population.HaikuRAG", haiku),
+        patch("evaluations.population.ReferenceRAG", client_mock),
         patch("evaluations.population.Progress", progress_cls),
         patch(
             "evaluations.population._ingest_batched", new_callable=AsyncMock
@@ -66,7 +66,7 @@ async def test_populate_batched_limits_corpus_and_vacuums(tmp_path: Path) -> Non
         await populate_db(spec, config, db_path=tmp_path / "db", vacuum_interval=4)
 
     assert config.storage.auto_vacuum is True
-    assert haiku.call_args.kwargs["config"].storage.auto_vacuum is False
+    assert client_mock.call_args.kwargs["config"].storage.auto_vacuum is False
     await_call = ingest.await_args
     assert await_call is not None
     assert len(await_call.args[2]) == 2
@@ -112,10 +112,10 @@ async def test_populate_resumes_and_handles_both_document_sources(
     ]
     rag.chunk_repository.get_by_document_id.side_effect = [[object()], []]
     progress = MagicMock()
-    haiku, progress_cls = _contexts(rag, progress)
+    client_mock, progress_cls = _contexts(rag, progress)
 
     with (
-        patch("evaluations.population.HaikuRAG", haiku),
+        patch("evaluations.population.ReferenceRAG", client_mock),
         patch("evaluations.population.Progress", progress_cls),
     ):
         await populate_db(spec, AppConfig(), db_path=tmp_path / "db", vacuum_interval=2)
@@ -282,8 +282,8 @@ class TestIngestReportsWhatItIngested:
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         rag = _resuming_rag(complete_uris=["u1"])
-        with patch("evaluations.population.HaikuRAG") as haiku:
-            haiku.return_value.__aenter__.return_value = rag
+        with patch("evaluations.population.ReferenceRAG") as client_mock:
+            client_mock.return_value.__aenter__.return_value = rag
             await populate_db(
                 _resuming_spec(batch_size=10),
                 AppConfig(),

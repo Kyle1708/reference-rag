@@ -13,14 +13,14 @@ import pytest
 import yaml
 from httpx import ASGITransport
 
-from haiku.rag.config import AppConfig, load_yaml_config
-from haiku.rag.ingester.app import IngesterApp
-from haiku.rag.ingester.exceptions import (
+from reference_rag.config import AppConfig, load_yaml_config
+from reference_rag.ingester.app import IngesterApp
+from reference_rag.ingester.exceptions import (
     InvalidConfigError,
     ReloadRefusedError,
 )
-from haiku.rag.sources.base import SourceEvent, SourceEventKind
-from haiku.rag.store.models.document import Document
+from reference_rag.sources.base import SourceEvent, SourceEventKind
+from reference_rag.store.models.document import Document
 from tests.conftest import capture_logs
 from tests.ingester.conftest import (
     _api,
@@ -36,7 +36,7 @@ from tests.ingester.conftest import (
     covering_stub,
 )
 
-_APP_LOGGER = logging.getLogger("haiku.rag.ingester.app")
+_APP_LOGGER = logging.getLogger("reference_rag.ingester.app")
 
 posix_only = pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
 
@@ -96,7 +96,7 @@ def _changes(report) -> set[tuple[str, str]]:
 
 def _refusing(names: set[str], clients: dict):
     """A `_covering` double whose open of a database in `names` fails."""
-    from haiku.rag.store.exceptions import MigrationRequiredError
+    from reference_rag.store.exceptions import MigrationRequiredError
 
     @asynccontextmanager
     async def _open(scope):
@@ -118,7 +118,7 @@ def clients(use_client):
 
 
 async def test_a_reload_applies_each_kind_of_change(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers, wiki, notes, kept, legacy = (
         _fs(tmp_path, name) for name in ("papers", "wiki", "notes", "kept", "legacy")
     )
@@ -178,7 +178,7 @@ async def test_a_reload_applies_each_kind_of_change(tmp_path, clients):
 
 
 async def test_a_change_outside_the_databases_is_refused(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     settings = _settings(
         tmp_path, {"papers": ("papers.lancedb", [_fs(tmp_path, "papers")])}
     )
@@ -213,7 +213,7 @@ async def test_a_change_outside_the_databases_is_refused(tmp_path, clients):
 async def test_a_reload_under_api_overrides_applies_a_database_change(
     tmp_path, clients, overrides
 ):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     _write(path, _settings(tmp_path, {"papers": ("papers.lancedb", [papers])}))
     config = AppConfig.model_validate(load_yaml_config(path))
@@ -241,8 +241,8 @@ async def test_a_reload_skips_an_unreadable_addition_and_adds_the_rest(
     tmp_path, monkeypatch
 ):
     clients = defaultdict(_mock_client)
-    monkeypatch.setattr("haiku.rag.client.HaikuRAG", _refusing({"broken"}, clients))
-    path = tmp_path / "haiku.rag.yaml"
+    monkeypatch.setattr("reference_rag.client.ReferenceRAG", _refusing({"broken"}, clients))
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     _write(path, _settings(tmp_path, {"papers": ("papers.lancedb", [papers])}))
     app = _app(path)
@@ -284,8 +284,8 @@ async def test_a_reload_skips_an_unreadable_addition_and_adds_the_rest(
 async def test_a_skipped_addition_is_retried_by_the_next_reload(tmp_path, monkeypatch):
     clients = defaultdict(_mock_client)
     refused = {"wiki"}
-    monkeypatch.setattr("haiku.rag.client.HaikuRAG", _refusing(refused, clients))
-    path = tmp_path / "haiku.rag.yaml"
+    monkeypatch.setattr("reference_rag.client.ReferenceRAG", _refusing(refused, clients))
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     _write(path, _settings(tmp_path, {"papers": ("papers.lancedb", [papers])}))
     app = _app(path)
@@ -325,8 +325,8 @@ async def test_a_running_database_is_not_listed_when_a_reload_stops(
     tmp_path, monkeypatch
 ):
     clients = defaultdict(_mock_client)
-    monkeypatch.setattr("haiku.rag.client.HaikuRAG", _refusing(set(), clients))
-    path = tmp_path / "haiku.rag.yaml"
+    monkeypatch.setattr("reference_rag.client.ReferenceRAG", _refusing(set(), clients))
+    path = tmp_path / "reference-rag.yaml"
     legacy, wiki = _fs(tmp_path, "legacy"), _fs(tmp_path, "wiki")
     _write(
         path,
@@ -341,7 +341,7 @@ async def test_a_running_database_is_not_listed_when_a_reload_stops(
     app = _app(path)
 
     async with _serving(app), _api(app) as api:
-        monkeypatch.setattr("haiku.rag.client.HaikuRAG", _refusing({"wiki"}, clients))
+        monkeypatch.setattr("reference_rag.client.ReferenceRAG", _refusing({"wiki"}, clients))
         assert app._jobs is not None
 
         async def _fails(source_ids):
@@ -371,8 +371,8 @@ async def test_a_failed_addition_is_not_listed_when_a_reload_stops(
     tmp_path, monkeypatch
 ):
     clients = defaultdict(_mock_client)
-    monkeypatch.setattr("haiku.rag.client.HaikuRAG", _refusing({"wiki"}, clients))
-    path = tmp_path / "haiku.rag.yaml"
+    monkeypatch.setattr("reference_rag.client.ReferenceRAG", _refusing({"wiki"}, clients))
+    path = tmp_path / "reference-rag.yaml"
     legacy = _fs(tmp_path, "legacy")
     _write(path, _settings(tmp_path, {"legacy": ("legacy.lancedb", [legacy])}))
     app = _app(path)
@@ -407,8 +407,8 @@ async def test_a_skipped_database_removed_from_the_file_is_forgotten(
     tmp_path, monkeypatch
 ):
     clients = defaultdict(_mock_client)
-    monkeypatch.setattr("haiku.rag.client.HaikuRAG", _refusing({"wiki"}, clients))
-    path = tmp_path / "haiku.rag.yaml"
+    monkeypatch.setattr("reference_rag.client.ReferenceRAG", _refusing({"wiki"}, clients))
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     wiki = _fs(tmp_path, "wiki")
     _write(
@@ -443,8 +443,8 @@ async def test_a_replacement_failing_to_open_is_retried_by_the_next_reload(
 ):
     clients = defaultdict(_mock_client)
     refused = {"renamed"}
-    monkeypatch.setattr("haiku.rag.client.HaikuRAG", _refusing(refused, clients))
-    path = tmp_path / "haiku.rag.yaml"
+    monkeypatch.setattr("reference_rag.client.ReferenceRAG", _refusing(refused, clients))
+    path = tmp_path / "reference-rag.yaml"
     papers, legacy = _fs(tmp_path, "papers"), _fs(tmp_path, "legacy")
     _write(
         path,
@@ -500,7 +500,7 @@ async def test_a_replacement_failing_to_open_is_retried_by_the_next_reload(
 async def test_a_removal_left_removing_is_completed_first_by_the_next_reload(
     tmp_path, clients, monkeypatch
 ):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     _write(path, _settings(tmp_path, {"papers": ("papers.lancedb", [papers])}))
     app = _app(path)
@@ -543,9 +543,9 @@ async def test_a_removal_left_removing_is_completed_first_by_the_next_reload(
 async def test_an_addition_failing_to_reconcile_is_reported(
     tmp_path, clients, monkeypatch
 ):
-    from haiku.rag.ingester.reconcile import reconcile
+    from reference_rag.ingester.reconcile import reconcile
 
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     _write(path, _settings(tmp_path, {"papers": ("papers.lancedb", [papers])}))
     app = _app(path)
@@ -556,7 +556,7 @@ async def test_an_addition_failing_to_reconcile_is_reported(
         return await reconcile(rag, sync, source_ids)
 
     async with _serving(app):
-        monkeypatch.setattr("haiku.rag.ingester.app.reconcile", _fails_for_wiki)
+        monkeypatch.setattr("reference_rag.ingester.app.reconcile", _fails_for_wiki)
         _write(
             path,
             _settings(
@@ -586,7 +586,7 @@ async def test_an_addition_failing_to_reconcile_is_reported(
 async def test_a_failed_addition_failing_to_close_does_not_block_the_next_reload(
     tmp_path, monkeypatch
 ):
-    from haiku.rag.ingester.reconcile import reconcile
+    from reference_rag.ingester.reconcile import reconcile
 
     clients = defaultdict(_mock_client)
     wiki = _FailsToCloseOnce(clients["wiki"])
@@ -596,7 +596,7 @@ async def test_a_failed_addition_failing_to_close_does_not_block_the_next_reload
         yield clients[scope.names[0]]
 
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG",
+        "reference_rag.client.ReferenceRAG",
         covering_stub(
             lambda scope, *a, **k: wiki if scope.names == ("wiki",) else _plain(scope)
         ),
@@ -608,13 +608,13 @@ async def test_a_failed_addition_failing_to_close_does_not_block_the_next_reload
             raise RuntimeError("store unreachable")
         return await reconcile(rag, sync, source_ids)
 
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     _write(path, _settings(tmp_path, {"papers": ("papers.lancedb", [papers])}))
     app = _app(path)
 
     async with _serving(app):
-        monkeypatch.setattr("haiku.rag.ingester.app.reconcile", _fails_for_wiki)
+        monkeypatch.setattr("reference_rag.ingester.app.reconcile", _fails_for_wiki)
         _write(
             path,
             _settings(
@@ -647,7 +647,7 @@ async def test_a_failed_addition_failing_to_close_does_not_block_the_next_reload
 
 
 async def test_two_keys_at_one_configured_location_are_refused_whole(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     _write(path, _settings(tmp_path, {"papers": ("papers.lancedb", [papers])}))
     app = _app(path)
@@ -680,16 +680,16 @@ def _case_insensitive(directory) -> bool:
 async def test_an_addition_refused_once_opened_is_closed_and_the_rest_added(
     tmp_path, monkeypatch
 ):
-    from haiku.rag.ingester import app as app_module
-    from haiku.rag.store.exceptions import AmbiguousDatabaseError
+    from reference_rag.ingester import app as app_module
+    from reference_rag.store.exceptions import AmbiguousDatabaseError
 
     clients = defaultdict(_mock_client)
     opened = {name: _Opened(clients[name]) for name in ("one", "two")}
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG",
+        "reference_rag.client.ReferenceRAG",
         covering_stub(lambda scope, *a, **k: opened[scope.names[0]]),
     )
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     _write(path, _settings(tmp_path, {}))
     app = _app(path)
     refuse = app_module._refuse_shared_locations
@@ -705,7 +705,7 @@ async def test_an_addition_refused_once_opened_is_closed_and_the_rest_added(
 
     async with _serving(app):
         monkeypatch.setattr(
-            "haiku.rag.ingester.app._refuse_shared_locations", _refusing_two
+            "reference_rag.ingester.app._refuse_shared_locations", _refusing_two
         )
         _write(
             path,
@@ -756,8 +756,8 @@ async def test_a_second_name_for_one_directory_is_skipped_once_opened(
         name = scope.names[0]
         return _Creating(scope, lower if name == "lower" else _Opened(clients[name]))
 
-    monkeypatch.setattr("haiku.rag.client.HaikuRAG", covering_stub(_covering))
-    path = tmp_path / "haiku.rag.yaml"
+    monkeypatch.setattr("reference_rag.client.ReferenceRAG", covering_stub(_covering))
+    path = tmp_path / "reference-rag.yaml"
     _write(path, _settings(tmp_path, {}))
     app = _app(path)
 
@@ -799,7 +799,7 @@ async def test_a_second_name_for_one_directory_is_skipped_once_opened(
 def _unwinding_hooks(monkeypatch, *others) -> list[str]:
     """Configure a hook whose lifespan records the exception each client
     closes on, or "clean", beside the entry points `others`."""
-    from haiku.rag.hooks import Hook
+    from reference_rag.hooks import Hook
 
     seen: list[str] = []
 
@@ -820,7 +820,7 @@ def _unwinding_hooks(monkeypatch, *others) -> list[str]:
             return _Recording
 
     monkeypatch.setattr(
-        "haiku.rag.hooks.entry_points", lambda group: [_EntryPoint(), *others]
+        "reference_rag.hooks.entry_points", lambda group: [_EntryPoint(), *others]
     )
     return seen
 
@@ -828,7 +828,7 @@ def _unwinding_hooks(monkeypatch, *others) -> list[str]:
 def _hooked(tmp_path, databases: dict[str, tuple[str, list[dict]]]) -> IngesterApp:
     settings = _settings(tmp_path, databases)
     settings["hooks"] = ["recording"]
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     _write(path, settings)
     return _app(path)
 
@@ -847,7 +847,7 @@ async def test_hooks_see_the_exception_that_ends_ingestion(tmp_path, monkeypatch
 async def test_hooks_see_the_exception_that_skips_a_database_at_startup(
     tmp_path, monkeypatch
 ):
-    from haiku.rag.ingester.reconcile import reconcile
+    from reference_rag.ingester.reconcile import reconcile
 
     seen = _unwinding_hooks(monkeypatch)
     app = _hooked(
@@ -863,7 +863,7 @@ async def test_hooks_see_the_exception_that_skips_a_database_at_startup(
             raise RuntimeError("store unreachable")
         return await reconcile(rag, sync, source_ids)
 
-    monkeypatch.setattr("haiku.rag.ingester.app.reconcile", _fails_for_wiki)
+    monkeypatch.setattr("reference_rag.ingester.app.reconcile", _fails_for_wiki)
 
     with capture_logs(_APP_LOGGER, logging.ERROR) as records:
         async with app._resources():
@@ -878,7 +878,7 @@ async def test_hooks_see_the_exception_that_skips_a_database_at_startup(
 async def test_a_hook_failing_to_start_skips_its_database_at_startup(
     tmp_path, monkeypatch
 ):
-    from haiku.rag.hooks import Hook
+    from reference_rag.hooks import Hook
 
     class _Refusing(Hook):
         @asynccontextmanager
@@ -902,7 +902,7 @@ async def test_a_hook_failing_to_start_skips_its_database_at_startup(
         },
     )
     settings["hooks"] = ["recording", "refusing"]
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     _write(path, settings)
     app = _app(path)
 
@@ -926,9 +926,9 @@ async def test_hooks_see_the_exception_that_fails_a_reload(tmp_path, monkeypatch
         raise RuntimeError("store unreachable")
 
     async with _serving(app):
-        monkeypatch.setattr("haiku.rag.ingester.app.reconcile", _fails)
+        monkeypatch.setattr("reference_rag.ingester.app.reconcile", _fails)
         _write(
-            tmp_path / "haiku.rag.yaml",
+            tmp_path / "reference-rag.yaml",
             {
                 **_settings(
                     tmp_path, {"wiki": ("wiki.lancedb", [_fs(tmp_path, "wiki")])}
@@ -947,7 +947,7 @@ def _ingester_hooks(monkeypatch, *others, refuse=lambda client: False, cancel=Fa
     lifespan, beside the entry points `others`. Its ingester lifespan fails
     to start when `refuse(client)` is true, and is cancelled on exit when
     `cancel` is."""
-    from haiku.rag.hooks import Hook
+    from reference_rag.hooks import Hook
 
     log: list[str] = []
 
@@ -979,7 +979,7 @@ def _ingester_hooks(monkeypatch, *others, refuse=lambda client: False, cancel=Fa
             return _Recording
 
     monkeypatch.setattr(
-        "haiku.rag.hooks.entry_points", lambda group: [_EntryPoint(), *others]
+        "reference_rag.hooks.entry_points", lambda group: [_EntryPoint(), *others]
     )
     return log
 
@@ -990,7 +990,7 @@ async def test_a_database_added_by_reload_enters_its_ingester_lifespan(
     log = _ingester_hooks(monkeypatch)
     papers = ("papers.lancedb", [_fs(tmp_path, "papers")])
     app = _hooked(tmp_path, {"papers": papers})
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
 
     async with _serving(app):
         assert log == ["enter papers", "enter ingester papers"]
@@ -1062,7 +1062,7 @@ async def test_a_replacement_failing_its_ingester_lifespan_leaves_the_database_r
 
     async with _serving(app):
         _write(
-            tmp_path / "haiku.rag.yaml",
+            tmp_path / "reference-rag.yaml",
             {
                 **_settings(tmp_path, {"wiki": ("wiki-b", [_fs(tmp_path, "wiki")])}),
                 "hooks": ["recording"],
@@ -1121,7 +1121,7 @@ async def test_a_cancelled_ingester_lifespan_exit_still_closes_the_client(
 async def test_a_batch_ingest_runs_after_ingest_inside_the_ingester_lifespan(
     tmp_path, monkeypatch
 ):
-    from haiku.rag.hooks import Hook
+    from reference_rag.hooks import Hook
 
     seen: list[bool] = []
 
@@ -1145,7 +1145,7 @@ async def test_a_batch_ingest_runs_after_ingest_inside_the_ingester_lifespan(
         def load(self):
             return _Observing
 
-    monkeypatch.setattr("haiku.rag.hooks.entry_points", lambda group: [_EntryPoint()])
+    monkeypatch.setattr("reference_rag.hooks.entry_points", lambda group: [_EntryPoint()])
     app = _hooked(tmp_path, {"papers": ("papers.lancedb", [_fs(tmp_path, "papers")])})
 
     report = await app.run_batch()
@@ -1157,7 +1157,7 @@ async def test_a_batch_ingest_runs_after_ingest_inside_the_ingester_lifespan(
 async def test_a_removal_exits_the_ingester_lifespan_after_its_job_in_flight(
     tmp_path, clients
 ):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers, wiki = _fs(tmp_path, "papers"), _fs(tmp_path, "wiki")
     _write(
         path,
@@ -1205,7 +1205,7 @@ async def test_a_removal_exits_the_ingester_lifespan_after_its_job_in_flight(
 
 
 async def test_a_removal_closes_the_client_after_its_edit_in_flight(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers, wiki = _fs(tmp_path, "papers"), _fs(tmp_path, "wiki")
     _write(
         path,
@@ -1262,7 +1262,7 @@ async def test_a_removal_closes_the_client_after_its_edit_in_flight(tmp_path, cl
 async def test_a_cancelled_unwind_after_a_failed_ingester_lifespan_closes_the_client(
     tmp_path, monkeypatch
 ):
-    from haiku.rag.hooks import Hook
+    from reference_rag.hooks import Hook
 
     class _Refusing(Hook):
         @asynccontextmanager
@@ -1281,7 +1281,7 @@ async def test_a_cancelled_unwind_after_a_failed_ingester_lifespan_closes_the_cl
         tmp_path, {"papers": ("papers.lancedb", [_fs(tmp_path, "papers")])}
     )
     settings["hooks"] = ["recording", "refusing"]
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     _write(path, settings)
 
     with pytest.raises(asyncio.CancelledError):
@@ -1342,9 +1342,9 @@ def _with_good(tmp_path, monkeypatch, good: _Closing, *, legacy: bool = True):
     """An app opening `good` through its double, running `legacy` when asked."""
     clients = defaultdict(_mock_client)
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG", _opening({"good": good}, clients, set())
+        "reference_rag.client.ReferenceRAG", _opening({"good": good}, clients, set())
     )
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     running = {"legacy": ("legacy.lancedb", [_fs(tmp_path, "legacy")])}
     _write(path, _settings(tmp_path, running if legacy else {}))
     return _app(path), path
@@ -1421,7 +1421,7 @@ async def test_an_addition_failing_to_apply_and_to_close_is_logged_and_dropped(
         raise RuntimeError("store unreachable")
 
     async with _serving(app):
-        monkeypatch.setattr("haiku.rag.ingester.app.reconcile", _fails)
+        monkeypatch.setattr("reference_rag.ingester.app.reconcile", _fails)
         _write(
             path,
             _settings(tmp_path, {"good": ("good.lancedb", [_fs(tmp_path, "good")])}),
@@ -1456,7 +1456,7 @@ async def test_a_cancelled_close_retry_keeps_the_leftover(tmp_path, monkeypatch)
 
 
 async def test_concurrent_reloads_apply_one_after_the_other(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers, wiki = _fs(tmp_path, "papers"), _fs(tmp_path, "wiki")
     _write(
         path,
@@ -1487,7 +1487,7 @@ async def test_concurrent_reloads_apply_one_after_the_other(tmp_path, clients):
 async def test_a_client_that_stops_waiting_does_not_cancel_the_reload(
     tmp_path, clients
 ):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers, wiki = _fs(tmp_path, "papers"), _fs(tmp_path, "wiki")
     _write(
         path,
@@ -1514,7 +1514,7 @@ async def test_a_client_that_stops_waiting_does_not_cancel_the_reload(
 
 
 async def test_removing_the_last_database_then_adding_one(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     _write(path, _settings(tmp_path, {"papers": ("papers.lancedb", [papers])}))
     app = _app(path)
@@ -1533,7 +1533,7 @@ async def test_removing_the_last_database_then_adding_one(tmp_path, clients):
 
 
 async def test_a_reload_adds_and_retires_the_databases_of_fragments(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     settings = _settings(
         tmp_path, {"papers": ("papers.lancedb", [_fs(tmp_path, "papers")])}
     )
@@ -1560,7 +1560,7 @@ async def test_a_reload_adds_and_retires_the_databases_of_fragments(tmp_path, cl
 
 
 async def test_post_reload_answers_422_for_an_invalid_fragment(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     _write(path, {"databases_include": "databases.d", **_settings(tmp_path, {})})
     app = _app(path)
 
@@ -1574,7 +1574,7 @@ async def test_post_reload_answers_422_for_an_invalid_fragment(tmp_path, clients
 
 
 async def test_a_reload_without_a_configuration_file_is_refused(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     _write(path, _settings(tmp_path, {}))
     config = AppConfig.model_validate(load_yaml_config(path))
     app = IngesterApp(config=config)
@@ -1585,7 +1585,7 @@ async def test_a_reload_without_a_configuration_file_is_refused(tmp_path, client
 
 
 def test_a_selected_database_cannot_be_reloaded(tmp_path):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     _write(path, _settings(tmp_path, {"papers": ("papers", [_fs(tmp_path, "p")])}))
 
     with pytest.raises(ValueError, match="database_name"):
@@ -1593,7 +1593,7 @@ def test_a_selected_database_cannot_be_reloaded(tmp_path):
 
 
 async def test_an_invalid_configuration_file_changes_nothing(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     _write(path, _settings(tmp_path, {"papers": ("papers.lancedb", [papers])}))
     app = _app(path)
@@ -1615,7 +1615,7 @@ async def test_an_invalid_configuration_file_changes_nothing(tmp_path, clients):
 async def test_serve_starts_on_an_empty_set_and_ingests_after_a_reload(
     tmp_path, clients
 ):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     _write(path, _settings(tmp_path, {}))
     app = _app(path)
 
@@ -1637,7 +1637,7 @@ async def test_serve_starts_on_an_empty_set_and_ingests_after_a_reload(
 
 
 async def test_other_databases_keep_claiming_during_a_removals_drain(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers, wiki = _fs(tmp_path, "papers"), _fs(tmp_path, "wiki")
     _write(
         path,
@@ -1674,7 +1674,7 @@ async def test_other_databases_keep_claiming_during_a_removals_drain(tmp_path, c
 async def test_other_databases_keep_claiming_during_a_refresh_sweep(
     tmp_path, clients, monkeypatch
 ):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers, wiki = _fs(tmp_path, "papers"), _fs(tmp_path, "wiki")
     _write(
         path,
@@ -1724,7 +1724,7 @@ async def test_other_databases_keep_claiming_during_a_refresh_sweep(
 
 
 async def test_post_reload_reports_what_it_applied(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     _write(path, _settings(tmp_path, {"papers": ("papers.lancedb", [papers])}))
     app = _app(path)
@@ -1753,8 +1753,8 @@ async def test_post_reload_answers_500_when_nothing_could_be_applied(
     tmp_path, monkeypatch
 ):
     clients = defaultdict(_mock_client)
-    monkeypatch.setattr("haiku.rag.client.HaikuRAG", _refusing({"broken"}, clients))
-    path = tmp_path / "haiku.rag.yaml"
+    monkeypatch.setattr("reference_rag.client.ReferenceRAG", _refusing({"broken"}, clients))
+    path = tmp_path / "reference-rag.yaml"
     _write(path, _settings(tmp_path, {}))
     app = _app(path)
 
@@ -1775,7 +1775,7 @@ async def test_post_reload_answers_500_when_nothing_could_be_applied(
 async def test_post_reload_answers_409_for_a_change_outside_the_databases(
     tmp_path, clients
 ):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     settings = _settings(tmp_path, {})
     _write(path, settings)
     app = _app(path)
@@ -1790,7 +1790,7 @@ async def test_post_reload_answers_409_for_a_change_outside_the_databases(
 
 
 async def test_post_reload_answers_422_for_an_unreadable_file(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     _write(path, _settings(tmp_path, {}))
     app = _app(path)
 
@@ -1802,7 +1802,7 @@ async def test_post_reload_answers_422_for_an_unreadable_file(tmp_path, clients)
 
 
 async def test_post_reload_needs_the_token(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     _write(path, _settings(tmp_path, {}))
     app = _app(path)
 
@@ -1815,7 +1815,7 @@ async def test_post_reload_needs_the_token(tmp_path, clients):
 
 
 async def test_post_reload_answers_503_without_a_running_app(jobs, sync):
-    from haiku.rag.ingester.api.server import APIState, build_app
+    from reference_rag.ingester.api.server import APIState, build_app
 
     state = APIState(config=AppConfig(), job_repo=jobs, sync_repo=sync)
     async with httpx.AsyncClient(
@@ -1831,7 +1831,7 @@ async def test_post_reload_answers_503_without_a_running_app(jobs, sync):
 
 @posix_only
 async def test_sighup_applies_the_file(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     _write(path, _settings(tmp_path, {}))
     app = _app(path)
 
@@ -1849,8 +1849,8 @@ async def test_sighup_applies_the_file(tmp_path, clients):
 @posix_only
 async def test_a_failed_reload_under_sighup_is_logged(tmp_path, monkeypatch):
     clients = defaultdict(_mock_client)
-    monkeypatch.setattr("haiku.rag.client.HaikuRAG", _refusing({"broken"}, clients))
-    path = tmp_path / "haiku.rag.yaml"
+    monkeypatch.setattr("reference_rag.client.ReferenceRAG", _refusing({"broken"}, clients))
+    path = tmp_path / "reference-rag.yaml"
     _write(path, _settings(tmp_path, {}))
     app = _app(path)
 
@@ -1882,7 +1882,7 @@ async def test_a_failed_reload_under_sighup_is_logged(tmp_path, monkeypatch):
 
 @posix_only
 async def test_a_refused_reload_under_sighup_is_logged(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     settings = _settings(tmp_path, {})
     _write(path, settings)
     app = _app(path)
@@ -1899,7 +1899,7 @@ async def test_a_refused_reload_under_sighup_is_logged(tmp_path, clients):
 
 @posix_only
 async def test_a_shutdown_cancels_a_reload_under_sighup(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     _write(path, _settings(tmp_path, {"papers": ("papers.lancedb", [papers])}))
     _gate(clients["papers"], asyncio.Event())
@@ -1919,7 +1919,7 @@ async def test_a_shutdown_cancels_a_reload_under_sighup(tmp_path, clients):
 
 @posix_only
 async def test_sighups_during_a_reload_queue_one_more(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     _write(path, _settings(tmp_path, {}))
     app = _app(path)
 
@@ -1935,9 +1935,9 @@ async def test_sighups_during_a_reload_queue_one_more(tmp_path, clients):
 async def test_a_reload_requested_during_shutdown_is_refused(
     tmp_path, clients, monkeypatch
 ):
-    from haiku.rag.ingester.exceptions import ReloadCancelledError
+    from reference_rag.ingester.exceptions import ReloadCancelledError
 
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     _write(path, _settings(tmp_path, {"papers": ("papers.lancedb", [papers])}))
     app = _app(path)
@@ -1976,7 +1976,7 @@ async def test_a_reload_requested_during_shutdown_is_refused(
 
 @posix_only
 async def test_sigterm_during_a_reload_waiting_on_a_drain_shuts_down(tmp_path, clients):
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     papers = _fs(tmp_path, "papers")
     _write(path, _settings(tmp_path, {"papers": ("papers.lancedb", [papers])}))
     _gate(clients["papers"], asyncio.Event())

@@ -1,7 +1,7 @@
 import lancedb
 import pytest
 
-from haiku.rag.store.engine import Store
+from reference_rag.store.engine import Store
 
 
 @pytest.fixture

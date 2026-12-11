@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.processing import _warn_if_descriptions_missing, convert
-from haiku.rag.config import AppConfig
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.processing import _warn_if_descriptions_missing, convert
+from reference_rag.config import AppConfig
+from reference_rag.store.models.chunk import Chunk
 from tests.conftest import capture_logs, serving_url
 
 
@@ -48,7 +48,7 @@ def _doc_without_pictures():
 @pytest.fixture
 def caplog_warnings():
     """Capture WARNING-level records from the processing logger."""
-    from haiku.rag.client.processing import logger as proc_logger
+    from reference_rag.client.processing import logger as proc_logger
 
     with capture_logs(proc_logger, logging.WARNING) as records:
         yield records
@@ -120,9 +120,9 @@ async def test_convert_emits_warning_via_chokepoint(
 ):
     """End-to-end: ``convert(...)`` runs the description-missing check
     after the converter returns, so a VLM error swallowed inside
-    docling-serve still surfaces as a warning at the haiku.rag layer
+    docling-serve still surfaces as a warning at the reference-rag layer
     regardless of which converter (local vs serve) ran."""
-    from haiku.rag.converters.base import DocumentConverter
+    from reference_rag.converters.base import DocumentConverter
 
     pdf = tmp_path / "fake.pdf"
     pdf.write_bytes(b"%PDF-1.4 stub")
@@ -145,7 +145,7 @@ async def test_convert_emits_warning_via_chokepoint(
             return _doc_without_pictures()
 
     monkeypatch.setattr(
-        "haiku.rag.client.processing.get_converter", lambda config: StubConverter()
+        "reference_rag.client.processing.get_converter", lambda config: StubConverter()
     )
 
     config = AppConfig()
@@ -165,7 +165,7 @@ async def test_convert_text_path_also_warns(monkeypatch, caplog_warnings):
     convert_text branch too — otherwise an HTML-with-images source
     would never trigger the warning even when picture_description is
     enabled and the VLM didn't actually run."""
-    from haiku.rag.converters.base import DocumentConverter
+    from reference_rag.converters.base import DocumentConverter
 
     class StubConverter(DocumentConverter):
         @property
@@ -185,7 +185,7 @@ async def test_convert_text_path_also_warns(monkeypatch, caplog_warnings):
             return _doc_with_pictures(with_descriptions=False)
 
     monkeypatch.setattr(
-        "haiku.rag.client.processing.get_converter", lambda config: StubConverter()
+        "reference_rag.client.processing.get_converter", lambda config: StubConverter()
     )
 
     config = AppConfig()
@@ -200,8 +200,8 @@ async def test_convert_text_path_also_warns(monkeypatch, caplog_warnings):
 def test_merge_picture_chunks_no_pictures_returns_text_chunks():
     """When there are no picture chunks, _merge_picture_chunks returns
     text chunks with order set."""
-    from haiku.rag.client.processing import _merge_picture_chunks
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.client.processing import _merge_picture_chunks
+    from reference_rag.store.models.chunk import Chunk
 
     doc = _doc_without_pictures()
     text_chunks = [Chunk(content="a"), Chunk(content="b")]
@@ -232,7 +232,7 @@ async def test_convert_dispatches_large_pdfs_through_split_and_merge(
         return DoclingDocument(name="merged")
 
     monkeypatch.setattr(
-        "haiku.rag.converters.pdf_split.convert_pdf_with_splitting", fake_split
+        "reference_rag.converters.pdf_split.convert_pdf_with_splitting", fake_split
     )
 
     doc = await convert(config, pdf)
@@ -257,7 +257,7 @@ def _write_unsupported(directory):
     ids=["missing_file", "unsupported_extension"],
 )
 async def test_convert_rejects_bad_file_uris(tmp_path, make_source, match):
-    from haiku.rag.client.exceptions import UnsupportedSourceError
+    from reference_rag.client.exceptions import UnsupportedSourceError
 
     with pytest.raises(UnsupportedSourceError, match=match):
         await convert(AppConfig(), make_source(tmp_path))
@@ -277,7 +277,7 @@ async def test_convert_percent_encoded_file_uri(tmp_path):
 async def test_client_convert_text(temp_db_path):
     from docling_core.types.doc.document import DoclingDocument
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         text = "This is some test content for conversion."
         docling_doc = await client.convert(text)
 
@@ -290,7 +290,7 @@ async def test_client_convert_text(temp_db_path):
 async def test_client_convert_file(temp_db_path):
     from docling_core.types.doc.document import DoclingDocument
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir) / "test.txt"
             temp_path.write_text("File content for conversion test.")
@@ -304,7 +304,7 @@ async def test_client_convert_file(temp_db_path):
 
 @pytest.mark.vcr()
 async def test_client_convert_file_not_found(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with pytest.raises(ValueError, match="File does not exist"):
             await client.convert(Path("/nonexistent/path/file.txt"))
 
@@ -312,7 +312,7 @@ async def test_client_convert_file_not_found(temp_db_path):
 async def test_client_convert_from_url(temp_db_path):
     from docling_core.types.doc.document import DoclingDocument
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with serving_url(
             b"<html><body><p>URL convert path content.</p></body></html>", "text/html"
         ):
@@ -324,7 +324,7 @@ async def test_client_convert_from_url(temp_db_path):
 
 
 async def test_client_convert_from_url_unsupported_content_type(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with serving_url(b"\x00\x01\x02binary", "application/octet-stream"):
             with pytest.raises(ValueError, match="Unsupported content type"):
                 await client.convert("https://example.com/blob.bin")
@@ -332,7 +332,7 @@ async def test_client_convert_from_url_unsupported_content_type(temp_db_path):
 
 @pytest.mark.vcr()
 async def test_client_convert_unsupported_extension(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir) / "test.xyz"
             temp_path.write_text("content")
@@ -343,7 +343,7 @@ async def test_client_convert_unsupported_extension(temp_db_path):
 
 @pytest.mark.vcr()
 async def test_client_chunk_basic(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         docling_doc = await client.convert("This is test content for chunking.")
         chunks = await client.chunk(docling_doc)
 
@@ -357,7 +357,7 @@ async def test_client_chunk_basic(temp_db_path):
 
 @pytest.mark.vcr()
 async def test_client_chunk_preserves_metadata(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         markdown = """# Chapter 1
 
 This is the first paragraph.
@@ -385,7 +385,7 @@ This is a subsection.
 async def test_client_chunk_empty_document(temp_db_path):
     from docling_core.types.doc.document import DoclingDocument
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         empty_doc = DoclingDocument(name="empty")
 
         chunks = await client.chunk(empty_doc)
@@ -399,7 +399,7 @@ async def test_import_document_embeds_chunks_without_embeddings(temp_db_path):
     from docling_core.types.doc.document import DoclingDocument
     from docling_core.types.doc.labels import DocItemLabel
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         docling_doc = DoclingDocument(name="test")
         docling_doc.add_text(
             label=DocItemLabel.TEXT, text="Document with unembedded chunks"
@@ -426,7 +426,7 @@ async def test_import_document_embeds_chunks_without_embeddings(temp_db_path):
 
 @pytest.mark.vcr()
 async def test_update_document_embeds_chunks_without_embeddings(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content="Initial content")
         assert doc.id is not None
 
@@ -450,7 +450,7 @@ async def test_update_document_embeds_chunks_without_embeddings(temp_db_path):
 
 @pytest.mark.vcr()
 async def test_client_create_document_with_html_format(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         html_content = """
         <h1>Main Title</h1>
         <p>Introduction paragraph.</p>
@@ -482,7 +482,7 @@ async def test_client_create_document_with_html_format(temp_db_path):
 
 @pytest.mark.vcr()
 async def test_client_convert_with_html_format(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         html_content = "<h1>Title</h1><p>Text</p>"
 
         docling_doc = await client.convert(html_content, format="html")

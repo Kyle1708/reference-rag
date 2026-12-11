@@ -11,8 +11,8 @@ from rich.progress import Progress
 
 from evaluations.config import DatasetSpec
 from evaluations.experiment import build_experiment_metadata, corpus_fingerprint
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import AppConfig
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import AppConfig
 
 console = Console()
 
@@ -78,7 +78,7 @@ async def run_retrieval_benchmark(
         if spec.uses_configured_databases(config, db_path)
         else spec.db_path(db_path)
     )
-    async with HaikuRAG(db, config=config, read_only=True) as rag:
+    async with ReferenceRAG(db, config=config, read_only=True) as rag:
 
         async def retrieval_target(question: str) -> list[str]:
             chunks = await rag.search(

@@ -1,5 +1,5 @@
-from haiku.rag.config import get_config
-from haiku.rag.converters import get_converter
+from reference_rag.config import get_config
+from reference_rag.converters import get_converter
 
 
 async def test_code_file_wrapped_in_code_block(tmp_path):

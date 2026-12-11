@@ -5,7 +5,7 @@ import sqlite3
 import pytest
 from starlette.exceptions import HTTPException
 
-from haiku_rag_app.sessions import Sessions, default_path, text_of
+from reference_rag_app.sessions import Sessions, default_path, text_of
 
 
 class Guard:
@@ -155,9 +155,9 @@ async def test_a_session_from_another_version_is_refused(tmp_path):
 
 
 def test_the_store_lives_where_the_environment_says(monkeypatch, tmp_path):
-    monkeypatch.setenv("HAIKU_RAG_APP_SESSIONS", str(tmp_path / "s.db"))
+    monkeypatch.setenv("REFERENCE_RAG_APP_SESSIONS", str(tmp_path / "s.db"))
     assert default_path() == tmp_path / "s.db"
-    monkeypatch.delenv("HAIKU_RAG_APP_SESSIONS")
+    monkeypatch.delenv("REFERENCE_RAG_APP_SESSIONS")
     assert default_path().name == "sessions.db"
 
 

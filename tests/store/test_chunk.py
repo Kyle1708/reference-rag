@@ -2,9 +2,9 @@ from unittest.mock import patch
 
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import get_config
-from haiku.rag.store.models.chunk import Chunk, ChunkMetadata, SearchResult
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import get_config
+from reference_rag.store.models.chunk import Chunk, ChunkMetadata, SearchResult
 from tests.conftest import capture_logs
 
 
@@ -13,7 +13,7 @@ async def test_chunk_repository_operations(
     qa_corpus: list[dict[str, str]], temp_db_path
 ):
     """Test ChunkRepository operations."""
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         # Get the first document from the corpus
@@ -56,7 +56,7 @@ async def test_chunk_repository_pagination(
     qa_corpus: list[dict[str, str]], temp_db_path
 ):
     """Test ChunkRepository pagination with get_by_document_id and count_by_document_id."""
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         # Get the first document from the corpus (should produce multiple chunks)
@@ -109,7 +109,7 @@ async def test_chunk_pages_follow_document_order_not_insertion_order(temp_db_pat
     from docling_core.types.doc.document import DoclingDocument
 
     dim = get_config().embeddings.model.vector_dim
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         document = await client.import_document(
             DoclingDocument(name="ordered"), [], uri="test://ordered"
         )
@@ -137,10 +137,10 @@ async def test_chunk_pages_follow_document_order_not_insertion_order(temp_db_pat
 @pytest.mark.vcr()
 async def test_chunking_pipeline(qa_corpus: list[dict[str, str]], temp_db_path):
     """Test document chunking using client primitives."""
-    from haiku.rag.client import HaikuRAG
-    from haiku.rag.embeddings import embed_chunks
+    from reference_rag.client import ReferenceRAG
+    from reference_rag.embeddings import embed_chunks
 
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         # Get the first document from the corpus
         first_doc = qa_corpus[0]
         document_text = first_doc["document_extracted"]
@@ -510,9 +510,9 @@ def test_search_result_get_primary_label(labels, expected):
 )
 async def test_chunk_content_fts(temp_db_path, metadata, content, expected_content_fts):
     """content_fts holds the contextualized content while content stays raw."""
-    from haiku.rag.embeddings import get_embedder
+    from reference_rag.embeddings import get_embedder
 
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         chunk = Chunk(
@@ -584,9 +584,9 @@ async def test_fts_search_warns_when_index_covers_no_rows(temp_db_path):
 
     from lancedb.index import FTS
 
-    from haiku.rag.store.repositories import chunk as chunk_module
+    from reference_rag.store.repositories import chunk as chunk_module
 
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         await client.store.chunks_table.create_index(
@@ -607,7 +607,7 @@ async def test_fts_search_warns_when_index_is_missing(temp_db_path, monkeypatch)
 
     from lancedb.table import AsyncTable
 
-    from haiku.rag.store.repositories import chunk as chunk_module
+    from reference_rag.store.repositories import chunk as chunk_module
 
     original = AsyncTable.list_indices
 
@@ -616,7 +616,7 @@ async def test_fts_search_warns_when_index_is_missing(temp_db_path, monkeypatch)
             return []
         return await original(self)
 
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         await _import_one(client)
@@ -638,9 +638,9 @@ async def test_fts_search_warns_when_index_is_missing(temp_db_path, monkeypatch)
 async def test_fts_search_does_not_warn_when_index_covers_rows(temp_db_path):
     import logging
 
-    from haiku.rag.store.repositories import chunk as chunk_module
+    from reference_rag.store.repositories import chunk as chunk_module
 
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         await _import_one(client)
@@ -661,7 +661,7 @@ async def test_fts_coverage_check_failure_does_not_break_search(temp_db_path):
     async def boom(self):
         raise RuntimeError("metadata unavailable")
 
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         await _import_one(client)
@@ -675,9 +675,9 @@ async def test_fts_coverage_check_failure_does_not_break_search(temp_db_path):
 async def test_create_assigns_the_id_when_index_maintenance_fails(temp_db_path):
     """The row is committed before the index is ensured, so the chunk carries
     the id it was written with even when that ensure fails."""
-    from haiku.rag.store.repositories import chunk as chunk_module
+    from reference_rag.store.repositories import chunk as chunk_module
 
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         repo = client.chunk_repository
@@ -708,9 +708,9 @@ async def test_fts_search_on_an_empty_table_does_not_suppress_later_warnings(
 
     from lancedb.index import FTS
 
-    from haiku.rag.store.repositories import chunk as chunk_module
+    from reference_rag.store.repositories import chunk as chunk_module
 
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         await client.store.chunks_table.create_index(
@@ -728,9 +728,9 @@ async def test_fts_search_on_an_empty_table_does_not_suppress_later_warnings(
 async def test_fts_search_does_not_warn_on_an_empty_table(temp_db_path):
     import logging
 
-    from haiku.rag.store.repositories import chunk as chunk_module
+    from reference_rag.store.repositories import chunk as chunk_module
 
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         with capture_logs(chunk_module.logger, logging.WARNING) as records:
@@ -742,7 +742,7 @@ async def test_fts_search_does_not_warn_on_an_empty_table(temp_db_path):
 async def test_search_populates_embeddings_only_when_asked(temp_db_path):
     """Vectors ride the result frame either way; the per-chunk lists are
     materialized only for the caller that reads them (federated fusion)."""
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         await _import_one(client)
@@ -764,7 +764,7 @@ async def test_chunk_repository_get_by_id_and_list_all_pagination(
     qa_corpus: list[dict[str, str]], temp_db_path
 ):
     """get_by_id resolves a stored chunk; list_all honours limit and offset."""
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         # A corpus document is long enough to chunk more than once, which is
@@ -800,7 +800,7 @@ async def test_chunk_repository_get_by_id_and_list_all_pagination(
 @pytest.mark.vcr()
 async def test_chunk_search_returns_empty_for_blank_query(temp_db_path):
     """A blank query with no precomputed vector short-circuits before searching."""
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         await client.create_document(content="Searchable body about elections.")
@@ -814,7 +814,7 @@ async def test_chunk_search_returns_empty_for_blank_query(temp_db_path):
 @pytest.mark.vcr()
 async def test_chunk_search_with_precomputed_vector_skips_text_query(temp_db_path):
     """The image-as-query path searches vector-only using a stored embedding."""
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         doc = await client.create_document(content="Vector-only search target.")
@@ -879,7 +879,7 @@ async def test_vector_metric_ranking_matches_before_and_after_index(
         for i in range(254)
     )
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         await client.store.chunks_table.add(rows)
         query_vector = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
@@ -906,7 +906,7 @@ async def test_vector_metric_ranking_matches_before_and_after_index(
 
 
 async def test_get_chunk_ids_by_self_ref_grouped_without_documents(temp_db_path):
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         assert await client.chunk_repository.get_chunk_ids_by_self_ref_grouped([]) == {}
@@ -916,7 +916,7 @@ async def test_process_search_results_rejects_unknown_score_column(temp_db_path)
     """A result frame with no recognised score column is a programming error."""
     import pandas as pd
 
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
 
@@ -946,7 +946,7 @@ async def test_search_applies_configured_nprobes(
 
     config = get_config()
     config.search.vector_nprobes = 7
-    async with HaikuRAG(db_path=temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, config=config, create=True) as client:
         await _import_one(client)
         await client.chunk_repository.search(
             "gardens",
@@ -962,12 +962,12 @@ async def test_chunk_lookups_read_an_id_as_a_literal(temp_db_path):
     from docling_core.types.doc.document import DoclingDocument
     from docling_core.types.doc.labels import DocItemLabel
 
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.store.models.chunk import Chunk
 
     docling = DoclingDocument(name="doc")
     docling.add_text(label=DocItemLabel.TEXT, text="stored")
     dim = get_config().embeddings.model.vector_dim
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await client.import_document(
             docling, [Chunk(content="stored", embedding=[0.1] * dim, order=0)]
         )
@@ -983,7 +983,7 @@ async def test_chunk_lookups_read_an_id_as_a_literal(temp_db_path):
 
 
 async def test_deleting_chunks_by_a_document_id_holding_a_quote(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         store = client.store
         await store.chunks_table.add(
             [
@@ -1003,9 +1003,9 @@ async def test_deleting_chunks_by_a_document_id_holding_a_quote(temp_db_path):
 
 
 async def test_searching_a_document_whose_id_holds_a_quote(temp_db_path):
-    from haiku.rag.store.schema import DocumentMetaRecord, ensure_indexes
+    from reference_rag.store.schema import DocumentMetaRecord, ensure_indexes
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         store = client.store
         await store.document_meta_table.add(
             [DocumentMetaRecord(id="it's", uri="mem://quoted")]
@@ -1034,7 +1034,7 @@ async def test_searching_a_document_whose_id_holds_a_quote(temp_db_path):
 async def test_chunk_delete_by_document_ids(temp_db_path):
     """Deletes the listed documents' chunks in one version, reading each id as a
     literal; [] writes nothing."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         store = client.store
         repo = client.chunk_repository
         await store.chunks_table.add(

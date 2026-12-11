@@ -1,5 +1,5 @@
 """IngesterApp lifecycle: run_batch (one sweep -> drain -> exit) and serve
-(pollers + workers + API until shutdown). The document store (HaikuRAG) is
+(pollers + workers + API until shutdown). The document store (ReferenceRAG) is
 patched out — the behavior under test is the orchestration and orphan
 pruning, not embedding."""
 
@@ -13,8 +13,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from haiku.rag.client.exceptions import UnsupportedSourceError
-from haiku.rag.config import (
+from reference_rag.client.exceptions import UnsupportedSourceError
+from reference_rag.config import (
     APIConfig,
     AppConfig,
     FSSourceConfig,
@@ -25,16 +25,16 @@ from haiku.rag.config import (
     RetryPolicyConfig,
     WorkerConfig,
 )
-from haiku.rag.ingester.app import IngesterApp
-from haiku.rag.ingester.batch import BatchChange, BatchManifest
-from haiku.rag.ingester.exceptions import EmptyListingError, QueueError
-from haiku.rag.ingester.pollers.manager import PollerManager
-from haiku.rag.ingester.queue.migrations import open_queue
-from haiku.rag.ingester.queue.models import JobOp, JobStatus
-from haiku.rag.ingester.queue.repository import JobRepo, SyncStateRepo
-from haiku.rag.ingester.workers.pool import WorkerPool
-from haiku.rag.store.models.document import Document
-from haiku.rag.uri import uri_to_path
+from reference_rag.ingester.app import IngesterApp
+from reference_rag.ingester.batch import BatchChange, BatchManifest
+from reference_rag.ingester.exceptions import EmptyListingError, QueueError
+from reference_rag.ingester.pollers.manager import PollerManager
+from reference_rag.ingester.queue.migrations import open_queue
+from reference_rag.ingester.queue.models import JobOp, JobStatus
+from reference_rag.ingester.queue.repository import JobRepo, SyncStateRepo
+from reference_rag.ingester.workers.pool import WorkerPool
+from reference_rag.store.models.document import Document
+from reference_rag.uri import uri_to_path
 from tests.conftest import capture_logs
 from tests.ingester.conftest import (
     _ingested,
@@ -47,8 +47,8 @@ from tests.ingester.conftest import (
     finished_job,
 )
 
-_POLLER_LOGGER = logging.getLogger("haiku.rag.ingester.pollers.base")
-_APP_LOGGER = logging.getLogger("haiku.rag.ingester.app")
+_POLLER_LOGGER = logging.getLogger("reference_rag.ingester.pollers.base")
+_APP_LOGGER = logging.getLogger("reference_rag.ingester.app")
 
 
 def _config(tmp_path, root=None, **worker_kwargs) -> AppConfig:
@@ -59,11 +59,11 @@ def _config(tmp_path, root=None, **worker_kwargs) -> AppConfig:
         **worker_kwargs,
     )
     return AppConfig(
-        lancedb=LanceDBConfig(databases={"haiku.rag": str(tmp_path / "db.lancedb")}),
+        lancedb=LanceDBConfig(databases={"reference-rag": str(tmp_path / "db.lancedb")}),
         ingester=IngesterConfig(
             queue=QueueConfig(path=tmp_path / "queue.db"),
             databases={
-                "haiku.rag": IngestedDatabase(
+                "reference-rag": IngestedDatabase(
                     sources=[
                         FSSourceConfig(
                             type="fs",
@@ -241,7 +241,7 @@ async def test_run_batch_drains_rows_of_an_emptied_source_that_stored_nothing(
 
 
 async def test_run_batch_retries_with_the_sources_backoff(tmp_path, use_client):
-    from haiku.rag.ingester.exceptions import TransientError
+    from reference_rag.ingester.exceptions import TransientError
 
     (tmp_path / "a.md").write_text("hello")
     client = _mock_client()
@@ -260,7 +260,7 @@ async def test_run_batch_retries_with_the_sources_backoff(tmp_path, use_client):
     config.ingester.workers.retry = RetryPolicyConfig(
         max_attempts=2, base_delay_s=3600.0, jitter=0.0
     )
-    config.ingester.databases["haiku.rag"].sources[0].retry = RetryPolicyConfig(
+    config.ingester.databases["reference-rag"].sources[0].retry = RetryPolicyConfig(
         max_attempts=2, base_delay_s=0.0, jitter=0.0
     )
 
@@ -287,7 +287,7 @@ async def test_run_batch_reports_dead_on_permanent_failure(tmp_path, use_client)
 
 
 async def test_run_batch_reports_rejections_apart_from_dead(tmp_path, use_client):
-    from haiku.rag.hooks import DocumentRejected
+    from reference_rag.hooks import DocumentRejected
 
     (tmp_path / "a.md").write_text("hello")
     (tmp_path / "b.md").write_text("world")
@@ -344,7 +344,7 @@ async def _jobs_with(config: AppConfig, status: JobStatus) -> set[str]:
 async def test_run_batch_retries_failures_beside_the_sweep(tmp_path, use_client):
     """One run retries earlier failures, a stalled conversion included,
     ingests a new file and deletes a removed one, with no sweep skipped."""
-    from haiku.rag.converters.exceptions import ConversionTimeoutError
+    from reference_rag.converters.exceptions import ConversionTimeoutError
 
     for name in ("failed.md", "stalled.md", "removed.md"):
         (tmp_path / name).write_text(name)
@@ -429,9 +429,9 @@ async def test_run_batch_reports_failed_sweep(
         raise RuntimeError("discover blew up")
         yield  # unreachable; makes this an async generator
 
-    monkeypatch.setattr("haiku.rag.sources.fs.FSSource.discover", _failing_discover)
+    monkeypatch.setattr("reference_rag.sources.fs.FSSource.discover", _failing_discover)
 
-    with caplog.at_level("ERROR", logger="haiku.rag.ingester.pollers.base"):
+    with caplog.at_level("ERROR", logger="reference_rag.ingester.pollers.base"):
         report = await IngesterApp(config=_config(tmp_path)).run_batch()
 
     assert report.failed_sweeps == ["local"]
@@ -602,7 +602,7 @@ async def test_run_batch_without_docling_fails_at_startup(tmp_path, monkeypatch)
     (tmp_path / "a.md").write_text("hello")
     monkeypatch.setitem(sys.modules, "docling", None)
 
-    with pytest.raises(ImportError, match=r"haiku\.rag-slim\[docling\]"):
+    with pytest.raises(ImportError, match=r"reference-rag-slim\[docling\]"):
         await IngesterApp(config=_config(tmp_path)).run_batch_dry_run()
 
 
@@ -854,7 +854,7 @@ async def test_run_batch_aborts_when_all_workers_die(
 
     monkeypatch.setattr(WorkerPool, "_worker_loop", _ended)
 
-    with caplog.at_level("ERROR", logger="haiku.rag.ingester.app"):
+    with caplog.at_level("ERROR", logger="reference_rag.ingester.app"):
         report = await asyncio.wait_for(
             IngesterApp(config=config).run_batch(),
             timeout=10.0,
@@ -973,7 +973,7 @@ async def test_stop_pool_warns_when_shutdown_grace_elapses(tmp_path, caplog):
     pool = _SlowPool()
     app._pool = pool
 
-    with caplog.at_level("WARNING", logger="haiku.rag.ingester.app"):
+    with caplog.at_level("WARNING", logger="reference_rag.ingester.app"):
         await app._stop_pool()
 
     assert pool.released == 1
@@ -1082,7 +1082,7 @@ async def test_each_database_is_reconciled_against_its_own_sources(
         seen.append((rag, source_ids))
         return []
 
-    monkeypatch.setattr("haiku.rag.ingester.app.reconcile", _reconcile)
+    monkeypatch.setattr("reference_rag.ingester.app.reconcile", _reconcile)
 
     await IngesterApp(config=_two_databases(tmp_path)).run_batch()
 
@@ -1091,7 +1091,7 @@ async def test_each_database_is_reconciled_against_its_own_sources(
 
 @pytest.mark.parametrize("explicit", [True, False])
 async def test_duplicate_source_ids_are_refused(tmp_path, use_client, explicit):
-    from haiku.rag.ingester.exceptions import DuplicateSourceError
+    from reference_rag.ingester.exceptions import DuplicateSourceError
 
     use_client(_mock_client())
     config = _two_databases(tmp_path)
@@ -1107,8 +1107,8 @@ async def test_duplicate_source_ids_are_refused(tmp_path, use_client, explicit):
 
 
 async def test_a_lone_database_failing_to_open_is_named(tmp_path, monkeypatch):
-    from haiku.rag.ingester.exceptions import NoDatabaseStartedError
-    from haiku.rag.store.exceptions import MigrationRequiredError
+    from reference_rag.ingester.exceptions import NoDatabaseStartedError
+    from reference_rag.store.exceptions import MigrationRequiredError
 
     @asynccontextmanager
     async def _open(scope):
@@ -1117,14 +1117,14 @@ async def test_a_lone_database_failing_to_open_is_named(tmp_path, monkeypatch):
         yield _mock_client()
 
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG", covering_stub(lambda scope, *a, **k: _open(scope))
+        "reference_rag.client.ReferenceRAG", covering_stub(lambda scope, *a, **k: _open(scope))
     )
 
     config = _two_databases(tmp_path)
     del config.ingester.databases["papers"]
 
     with capture_logs(
-        logging.getLogger("haiku.rag.ingester.app"), logging.ERROR
+        logging.getLogger("reference_rag.ingester.app"), logging.ERROR
     ) as records:
         with pytest.raises(
             NoDatabaseStartedError,
@@ -1150,7 +1150,7 @@ async def test_two_names_for_one_new_directory_are_refused_once_opened(tmp_path)
     config = _two_databases(tmp_path)
     config.lancedb.databases["papers"] = str(tmp_path / "Shared.lancedb")
     config.lancedb.databases["wiki"] = str(tmp_path / "shared.lancedb")
-    from haiku.rag.store.exceptions import AmbiguousDatabaseError
+    from reference_rag.store.exceptions import AmbiguousDatabaseError
 
     with pytest.raises(AmbiguousDatabaseError, match="'papers' and 'wiki'"):
         await IngesterApp(config=config).run_batch()
@@ -1164,7 +1164,7 @@ def test_two_names_for_one_existing_directory_are_refused(tmp_path):
     config = _two_databases(tmp_path)
     config.lancedb.databases["papers"] = str(tmp_path / "Shared.lancedb")
     config.lancedb.databases["wiki"] = str(tmp_path / "shared.lancedb")
-    from haiku.rag.store.exceptions import AmbiguousDatabaseError
+    from reference_rag.store.exceptions import AmbiguousDatabaseError
 
     with pytest.raises(AmbiguousDatabaseError, match="'papers' and 'wiki'"):
         IngesterApp(config=config)
@@ -1300,7 +1300,7 @@ async def test_a_selected_replay_refuses_another_databases_changes(
 
 
 def test_an_unknown_selection_is_refused(tmp_path):
-    from haiku.rag.store.exceptions import UnknownDatabaseError
+    from reference_rag.store.exceptions import UnknownDatabaseError
 
     with pytest.raises(UnknownDatabaseError, match="'nope'.*papers, wiki"):
         IngesterApp(config=_two_databases(tmp_path), database_name="nope")
@@ -1309,7 +1309,7 @@ def test_an_unknown_selection_is_refused(tmp_path):
 async def test_an_unselected_source_that_fails_to_build_closes_the_selected(
     tmp_path, use_client, monkeypatch
 ):
-    from haiku.rag.config import PluginSourceConfig
+    from reference_rag.config import PluginSourceConfig
 
     use_client({"papers": _mock_client(), "wiki": _mock_client()})
     config = _two_databases(tmp_path)

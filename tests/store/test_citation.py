@@ -1,5 +1,5 @@
-from haiku.rag.store.models.chunk import SearchResult
-from haiku.rag.store.models.citation import resolve_citations
+from reference_rag.store.models.chunk import SearchResult
+from reference_rag.store.models.citation import resolve_citations
 
 
 def _result(

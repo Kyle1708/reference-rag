@@ -2,9 +2,9 @@ import asyncio
 
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.session import SingleDatabaseSession
-from haiku.rag.store.engine import Store
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.session import SingleDatabaseSession
+from reference_rag.store.engine import Store
 
 
 @pytest.mark.vcr()
@@ -20,7 +20,7 @@ from haiku.rag.store.engine import Store
 async def test_version_rollback_on_create_failure(temp_db_path, error, content):
     """A failure or cancellation between two table writes rolls back, leaving no
     chunks committed without their document."""
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         orig_create = client.chunk_repository.create
 
         async def succeed_then_fail(chunks):
@@ -38,7 +38,7 @@ async def test_version_rollback_on_create_failure(temp_db_path, error, content):
 
 @pytest.mark.vcr()
 async def test_version_rollback_on_update_failure(temp_db_path):
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         # Create a valid document first
         base_content = "Base content"
         created = await client.create_document(content=base_content)
@@ -70,7 +70,7 @@ async def test_version_rollback_on_update_failure(temp_db_path):
 @pytest.mark.vcr()
 async def test_rollback_failure_keeps_the_original_cause(temp_db_path):
     """A failed rollback must not hide what failed first."""
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
 
         async def failing_restore(versions, *, best_effort=False):
             return [("chunks", RuntimeError("restore refused"))]
@@ -93,7 +93,7 @@ async def test_rollback_failure_keeps_the_original_cause(temp_db_path):
 async def test_cancellation_during_rollback_is_redelivered(temp_db_path):
     """A cancellation arriving while rollback runs cannot cut it short, and is
     delivered to the caller once the restore has completed."""
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         rollback_started = asyncio.Event()
         rollback_finished = asyncio.Event()
 
@@ -124,10 +124,10 @@ async def test_cancellation_during_rollback_is_redelivered(temp_db_path):
 async def test_batch_import_rolls_back_the_documents_write(temp_db_path):
     """The batch document write is inside the guarded body, so a failure after
     it lands restores the documents table too."""
-    from haiku.rag.client.documents import DocumentImport
+    from reference_rag.client.documents import DocumentImport
     from tests.documents import docling_doc_with_picture
 
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         orig_create = client.document_repository.create
 
         async def succeed_then_fail(documents):
@@ -155,7 +155,7 @@ async def test_new_database_does_not_run_upgrades(monkeypatch, temp_db_path):
         raise AssertionError("run_pending_upgrades should not be called for new DB")
 
     monkeypatch.setattr(
-        "haiku.rag.store.upgrades.run_pending_upgrades",
+        "reference_rag.store.upgrades.run_pending_upgrades",
         fail_if_called,
     )
 
@@ -170,7 +170,7 @@ async def _wait_for_background_vacuum(client):
 
 @pytest.mark.vcr()
 async def test_vacuum_with_retention_threshold(temp_db_path):
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         # Create first document
         await client.create_document(content="First document")
         await _wait_for_background_vacuum(client)
@@ -231,12 +231,12 @@ async def test_vacuum_with_retention_threshold(temp_db_path):
 @pytest.mark.vcr()
 async def test_vacuum_completes_before_context_exit(temp_db_path, monkeypatch):
     """Test that background vacuum completes when context manager exits."""
-    from haiku.rag.config import get_config
+    from reference_rag.config import get_config
 
     # Set aggressive vacuum retention for this test
     monkeypatch.setattr(get_config().storage, "vacuum_retention_seconds", 0)
 
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         # Create multiple documents - each creation triggers automatic vacuum with retention=0
         # This aggressively cleans up old versions between operations
         for i in range(3):
@@ -262,14 +262,14 @@ async def test_aexit_awaits_background_vacuum(temp_db_path, monkeypatch):
     it yet when __aexit__ runs. Simply acquiring the vacuum lock (which is free until
     the task actually starts) would let close() proceed before vacuum runs.
     """
-    from haiku.rag.config import get_config
+    from reference_rag.config import get_config
 
     monkeypatch.setattr(get_config().storage, "auto_vacuum", True)
 
     vacuum_started = asyncio.Event()
     vacuum_completed = asyncio.Event()
 
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         original_vacuum = client.store.vacuum
 
         async def instrumented_vacuum(*args, **kwargs):
@@ -299,14 +299,14 @@ async def test_aexit_awaits_all_background_vacuums(temp_db_path, monkeypatch):
     __aexit__ awaits the fast no-op B and closes the connection while Task A
     is still running.
     """
-    from haiku.rag.config import get_config
+    from reference_rag.config import get_config
 
     monkeypatch.setattr(get_config().storage, "auto_vacuum", True)
 
     first_vacuum_started = asyncio.Event()
     release_first_vacuum = asyncio.Event()
     first_vacuum_completed = asyncio.Event()
-    client = HaikuRAG(db_path=temp_db_path, create=True)
+    client = ReferenceRAG(db_path=temp_db_path, create=True)
     await client.__aenter__()
     exit_task = None
     try:
@@ -352,12 +352,12 @@ async def test_aexit_awaits_all_background_vacuums(temp_db_path, monkeypatch):
 @pytest.mark.vcr()
 async def test_auto_vacuum_disabled_skips_vacuum(temp_db_path, monkeypatch):
     """Test that auto_vacuum=False prevents automatic vacuum after operations."""
-    from haiku.rag.config import get_config
+    from reference_rag.config import get_config
 
     # Disable auto-vacuum
     monkeypatch.setattr(get_config().storage, "auto_vacuum", False)
 
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         # Create multiple documents
         for i in range(3):
             await client.create_document(content=f"Test document {i}")
@@ -378,7 +378,7 @@ async def test_auto_vacuum_disabled_skips_vacuum(temp_db_path, monkeypatch):
 async def test_close_suppresses_failing_drain_vacuum(temp_db_path, monkeypatch):
     """A failing final vacuum on close must not raise out of __aexit__,
     where it would mask an in-flight exception from the context body."""
-    client = HaikuRAG(db_path=temp_db_path, create=True)
+    client = ReferenceRAG(db_path=temp_db_path, create=True)
     await client.__aenter__()
 
     calls: list[int] = []

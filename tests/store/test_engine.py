@@ -1,5 +1,5 @@
-from haiku.rag.store.engine import Store
-from haiku.rag.store.info import get_database_stats
+from reference_rag.store.engine import Store
+from reference_rag.store.info import get_database_stats
 
 
 class TestStoredSettings:
@@ -11,7 +11,7 @@ class TestStoredSettings:
 
         async with Store(temp_db_path, create=True) as store:
             assert store.stored_settings["version"] == metadata.version(
-                "haiku.rag-slim"
+                "reference-rag-slim"
             )
             stats = await get_database_stats(store.db)
 

@@ -13,8 +13,8 @@ from docling_core.types.doc.labels import DocItemLabel
 from PIL import Image
 from starlette.applications import Starlette
 
-from haiku.rag.config.models import AppConfig
-from haiku_rag_app.main import create_app
+from reference_rag.config.models import AppConfig
+from reference_rag_app.main import create_app
 
 
 def image_bytes(fmt: str, width: int = 8, height: int = 8) -> bytes:

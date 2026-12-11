@@ -2,13 +2,13 @@ import pyarrow as pa
 import pytest
 from lancedb.index import FTS, BTree
 
-from haiku.rag.config import AppConfig
-from haiku.rag.config.models import FTSLanguage
-from haiku.rag.store.engine import Store
-from haiku.rag.store.models import Chunk, Document
-from haiku.rag.store.repositories.chunk import ChunkRepository
-from haiku.rag.store.repositories.document import DocumentRepository
-from haiku.rag.store.schema import ensure_indexes, rebuild_indexes
+from reference_rag.config import AppConfig
+from reference_rag.config.models import FTSLanguage
+from reference_rag.store.engine import Store
+from reference_rag.store.models import Chunk, Document
+from reference_rag.store.repositories.chunk import ChunkRepository
+from reference_rag.store.repositories.document import DocumentRepository
+from reference_rag.store.schema import ensure_indexes, rebuild_indexes
 
 EXPECTED_INDEXED_COLUMNS = {
     "documents": {"id"},
@@ -443,7 +443,7 @@ async def test_store_rebuild_indexes_covers_every_table(temp_db_path):
 
 
 async def test_store_rebuild_indexes_refuses_read_only(temp_db_path):
-    from haiku.rag.store.exceptions import ReadOnlyError
+    from reference_rag.store.exceptions import ReadOnlyError
 
     async with Store(temp_db_path, create=True):
         pass

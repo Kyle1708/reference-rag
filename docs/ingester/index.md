@@ -1,31 +1,31 @@
 # Ingester
 
-`haiku-ingester` is a long-running service that watches sources for changes and keeps a haiku.rag database in step with them. It runs as its own process, keeps a job queue (SQLite by default, or Postgres) with retries and a dead-letter queue, and serves an HTTP control plane with a dashboard.
+`reference-rag-ingester` is a long-running service that watches sources for changes and keeps a reference-rag database in step with them. It runs as its own process, keeps a job queue (SQLite by default, or Postgres) with retries and a dead-letter queue, and serves an HTTP control plane with a dashboard.
 
-For one-off ingestion, `haiku-rag add-src` is enough, see [CLI](../cli.md#add).
+For one-off ingestion, `reference-rag add-src` is enough, see [CLI](../cli.md#add).
 
-One ingester writes every database its configuration names, with one queue and one control plane. haiku.rag allows one writing process per database (see [Operational constraints](../configuration/storage.md#operational-constraints)), so no other process writes them. MCP servers and other read-only consumers can run beside it.
+One ingester writes every database its configuration names, with one queue and one control plane. reference-rag allows one writing process per database (see [Operational constraints](../configuration/storage.md#operational-constraints)), so no other process writes them. MCP servers and other read-only consumers can run beside it.
 
 [Running the ingester](running.md) covers serving, retries, maintenance and the HTTP API. [Queue and attribution](queue.md) covers the job queue, Postgres, and how documents are tied to their sources.
 
 ## Install
 
 ```bash
-pip install 'haiku.rag-slim[ingester]'
+pip install 'reference-rag-slim[ingester]'
 # or, with the full package:
-pip install 'haiku.rag[ingester]'
+pip install 'reference-rag[ingester]'
 ```
 
-The extra pulls `fastapi`, `uvicorn`, `sqlalchemy`, `aiosqlite`, `asyncpg` and the `s3` extra. It does not pull docling. The default converter, `docling-local`, also needs the `docling` extra: `haiku.rag-slim[ingester,docling]`. The full package includes it. Without docling, `haiku-ingester` exits at startup and names the extra.
+The extra pulls `fastapi`, `uvicorn`, `sqlalchemy`, `aiosqlite`, `asyncpg` and the `s3` extra. It does not pull docling. The default converter, `docling-local`, also needs the `docling` extra: `reference-rag-slim[ingester,docling]`. The full package includes it. Without docling, `reference-rag-ingester` exits at startup and names the extra.
 
 ## Configure sources
 
-Sources are listed under `ingester.databases` in `haiku.rag.yaml`, keyed by the database they are ingested into: a name in `lancedb.databases`, or `haiku.rag` when none is configured. The minimum is one source:
+Sources are listed under `ingester.databases` in `reference-rag.yaml`, keyed by the database they are ingested into: a name in `lancedb.databases`, or `reference-rag` when none is configured. The minimum is one source:
 
 ```yaml
 ingester:
   databases:
-    haiku.rag:
+    reference-rag:
       sources:
         - type: fs
           id: local-docs
@@ -38,9 +38,9 @@ With `lancedb.databases` configured, each key names one of its entries. One proc
 ```yaml
 lancedb:
   databases:
-    papers: /srv/haiku/papers.lancedb
+    papers: /srv/reference-rag/papers.lancedb
     wiki: s3://my-bucket/wiki.lancedb
-    papers-release: {location: /srv/haiku/papers.lancedb, tag: v1}
+    papers-release: {location: /srv/reference-rag/papers.lancedb, tag: v1}
 
 ingester:
   databases:
@@ -60,9 +60,9 @@ ingester:
 ```
 
 ```bash
-haiku-ingester serve                         # papers and wiki
-haiku-ingester run-batch                     # one sweep over both, then exit
-haiku-ingester run-batch --db-name wiki      # wiki's sources only
+reference-rag-ingester serve                         # papers and wiki
+reference-rag-ingester run-batch                     # one sweep over both, then exit
+reference-rag-ingester run-batch --db-name wiki      # wiki's sources only
 ```
 
 The ingester writes every database a key names, each through its own client, and leaves the other entries to readers, such as `papers-release` here. A key naming no configured database, or one configured at a tag, fails at load, and so does an entry without sources. A configuration carrying `ingester.sources` fails at load. `run-batch` refuses to start when `ingester.databases` names no database. `serve` starts, ingests nothing until a [reload](running.md#reloading-databases) adds a database, and deletes every queued and claimed job of its queue namespace, as it does for any source it does not configure.
@@ -91,7 +91,7 @@ A source moved under another key keeps its id and its queue record. At the next 
 ```yaml
 ingester:
   databases:
-    haiku.rag:
+    reference-rag:
       sources:
         - type: fs
           id: local-docs                          # optional, derived from root
@@ -111,7 +111,7 @@ With `converter: docling-local`, a LaTeX document is converted where it sits, an
 ```yaml
 ingester:
   databases:
-    haiku.rag:
+    reference-rag:
       sources:
         - type: s3
           id: corp-docs
@@ -137,7 +137,7 @@ Each sweep lists the prefix and fetches only keys whose ETag differs from the do
 ```yaml
 ingester:
   databases:
-    haiku.rag:
+    reference-rag:
       sources:
         - type: http
           id: arxiv
@@ -157,7 +157,7 @@ Under `delete_orphans`, a sweep in which every URL counts as gone follows the em
 ```yaml
 ingester:
   databases:
-    haiku.rag:
+    reference-rag:
       sources:
         - type: webdav
           id: nextcloud
@@ -196,7 +196,7 @@ FS sources check the file size before reading. S3 sources check the GET response
 
 ### Metadata providers
 
-A source can attach custom metadata to every document it ingests through a `metadata_provider`, a callable registered by an external package under the `haiku.rag.metadata_providers` entry-point group:
+A source can attach custom metadata to every document it ingests through a `metadata_provider`, a callable registered by an external package under the `reference_rag.metadata_providers` entry-point group:
 
 ```yaml
         - type: webdav
@@ -218,7 +218,7 @@ A source can attach custom metadata to every document it ingests through a `meta
 # example_pkg/__init__.py
 from urllib.parse import urlparse
 
-from haiku.rag.sources import FetchResult
+from reference_rag.sources import FetchResult
 
 
 class Provider:
@@ -241,7 +241,7 @@ class Provider:
 
 ```toml
 # in the provider package's pyproject.toml
-[project.entry-points."haiku.rag.metadata_providers"]
+[project.entry-points."reference_rag.metadata_providers"]
 example-provider = "example_pkg:Provider"
 ```
 
@@ -253,7 +253,7 @@ The provider is also called for each [PDF attachment](../configuration/processin
 
 ### Custom sources
 
-To ingest from something the four built-in types (`fs`, `http`, `s3`, `webdav`) do not cover, such as a git host or a ticketing system, a package registers a source factory under the `haiku.rag.sources` entry-point group and the configuration names it with `type: plugin`:
+To ingest from something the four built-in types (`fs`, `http`, `s3`, `webdav`) do not cover, such as a git host or a ticketing system, a package registers a source factory under the `reference_rag.sources` entry-point group and the configuration names it with `type: plugin`:
 
 ```yaml
         - type: plugin
@@ -305,14 +305,14 @@ class Source(Protocol):
     ) -> AsyncIterator[SourceEvent]: ...
 ```
 
-`FetchResult`, `SourceEvent`, `SourceEventKind` and `RevisionSnapshot` are in `haiku.rag.sources`.
+`FetchResult`, `SourceEvent`, `SourceEventKind` and `RevisionSnapshot` are in `reference_rag.sources`.
 
 ```toml
 # in the source package's pyproject.toml
-[project.entry-points."haiku.rag.sources"]
+[project.entry-points."reference_rag.sources"]
 git = "example_pkg:build_git_source"
 ```
 
 Only plugins a source references are imported. A `plugin` name with no installed entry point fails startup, as does a factory that returns something other than a `Source`.
 
-Custom sources are reached through the ingester only, not through `haiku-rag add-src`. Change detection is per source and URI, so a source that needs one cursor for the whole source (a git commit SHA, say) keeps it in each URI's revision or under a sentinel URI.
+Custom sources are reached through the ingester only, not through `reference-rag add-src`. Change detection is per source and URI, so a source that needs one cursor for the whole source (a git commit SHA, say) keeps it in each URI's revision or under a sentinel URI.

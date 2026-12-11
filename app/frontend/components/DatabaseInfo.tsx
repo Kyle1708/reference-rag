@@ -23,7 +23,7 @@ export interface DatabaseInfo {
 }
 
 export function describeDatabase(info: DatabaseInfo): string {
-	return `haiku.rag ${info.stored_version} · ${info.embeddings.provider}/${info.embeddings.name}, ${info.embeddings.vector_dim} dimensions`;
+	return `reference-rag ${info.stored_version} · ${info.embeddings.provider}/${info.embeddings.name}, ${info.embeddings.vector_dim} dimensions`;
 }
 
 export default function DatabaseTables({ info }: { info: DatabaseInfo }) {

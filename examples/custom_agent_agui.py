@@ -1,7 +1,7 @@
 """Custom agent with AG-UI streaming.
 
 A Starlette app that serves an AG-UI streaming endpoint using the
-haiku.rag's native Pydantic AI RAG capability.
+reference-rag's native Pydantic AI RAG capability.
 
 Requirements:
     - An Ollama instance running locally (default embedder)
@@ -10,8 +10,8 @@ Requirements:
 Usage:
     uv run uvicorn examples.custom_agent_agui:app --reload --port 8000
 
-    The configuration places the database (HAIKU_RAG_CONFIG_PATH, or
-    ./haiku.rag.yaml).
+    The configuration places the database (REFERENCE_RAG_CONFIG_PATH, or
+    ./reference-rag.yaml).
 """
 
 from dataclasses import dataclass, field
@@ -26,9 +26,9 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
-from haiku.rag.capabilities.compaction import create_capability as compaction
-from haiku.rag.capabilities.policy import create_capability as citation_policy
-from haiku.rag.capabilities.rag import RAGState, create_capability
+from reference_rag.capabilities.compaction import create_capability as compaction
+from reference_rag.capabilities.policy import create_capability as citation_policy
+from reference_rag.capabilities.rag import RAGState, create_capability
 
 capability = create_capability()
 

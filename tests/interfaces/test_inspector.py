@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from PIL import Image as PILImage
 
-from haiku.rag.store.models import Chunk, Document, SearchResult
+from reference_rag.store.models import Chunk, Document, SearchResult
 from tests.conftest import for_path
 
 
@@ -18,8 +18,8 @@ def _png_b64(color: str = "red", size: tuple[int, int] = (8, 8)) -> str:
 
 
 def _make_client(*, vision: bool, image_data: dict[str, str] | None) -> MagicMock:
-    """Stub HaikuRAG that returns one expanded SearchResult with the given attachments."""
-    from haiku.rag.config import AppConfig
+    """Stub ReferenceRAG that returns one expanded SearchResult with the given attachments."""
+    from reference_rag.config import AppConfig
 
     config = AppConfig()
     config.qa.model.vision = vision
@@ -45,7 +45,7 @@ async def test_document_list_loads_in_batches():
     no more documents after a partial batch."""
     from textual.app import App
 
-    from haiku.rag.inspector.widgets.document_list import DocumentList
+    from reference_rag.inspector.widgets.document_list import DocumentList
 
     full = [
         Document(id=f"doc-{i}", content=f"Content {i}", title=f"Doc {i}")
@@ -86,7 +86,7 @@ async def test_detail_view_shows_chunk_metadata():
     page_numbers, labels, doc_item_refs)."""
     from textual.app import App
 
-    from haiku.rag.inspector.widgets.detail_view import DetailView
+    from reference_rag.inspector.widgets.detail_view import DetailView
 
     chunk = Chunk(
         id="chunk-1",
@@ -114,7 +114,7 @@ async def test_detail_view_omits_metadata_block_when_only_standard_fields():
     beyond what _format_provenance already renders."""
     from textual.app import App
 
-    from haiku.rag.inspector.widgets.detail_view import DetailView
+    from reference_rag.inspector.widgets.detail_view import DetailView
 
     chunk = Chunk(
         id="chunk-1",
@@ -140,7 +140,7 @@ async def test_detail_view_shows_search_result_chunk_meta():
     keys, the anchor chunk's own metadata carried through search/expansion."""
     from textual.app import App
 
-    from haiku.rag.inspector.widgets.detail_view import DetailView
+    from reference_rag.inspector.widgets.detail_view import DetailView
 
     chunk = Chunk(id="chunk-1", document_id="doc-1", content="raw chunk text")
     search_result = SearchResult(
@@ -186,7 +186,7 @@ async def test_context_modal_renders_pictures_only_with_vision(
     from textual.app import App
     from textual_image.widget import Image as TextualImage
 
-    from haiku.rag.inspector.widgets.context_modal import ContextModal
+    from reference_rag.inspector.widgets.context_modal import ContextModal
 
     chunk = Chunk(
         id="chunk-1", document_id="doc-1", content="raw chunk text", metadata={}
@@ -208,7 +208,7 @@ async def test_context_modal_renders_pictures_only_with_vision(
 async def test_inspector_open_failure_surfaces_real_error(tmp_path):
     """A failed database open must surface its own error, not an
     AttributeError from tearing down a client that never opened."""
-    from haiku.rag.inspector.app import InspectorApp
+    from reference_rag.inspector.app import InspectorApp
 
     app = InspectorApp(scope=for_path(tmp_path / "missing.lancedb"), read_only=True)
     with pytest.raises(FileNotFoundError):
@@ -222,9 +222,9 @@ class TestReportedLocation:
 
     @staticmethod
     def _session(location: str):
-        from haiku.rag.client.scope import DatabaseScope
-        from haiku.rag.client.session import SingleDatabaseSession
-        from haiku.rag.config.models import AppConfig, LanceDBConfig
+        from reference_rag.client.scope import DatabaseScope
+        from reference_rag.client.session import SingleDatabaseSession
+        from reference_rag.config.models import AppConfig, LanceDBConfig
 
         config = AppConfig(lancedb=LanceDBConfig(databases={"alpha": location}))
         [ref] = DatabaseScope.resolve(config, database_name="alpha").databases
@@ -249,8 +249,8 @@ class TestReportingReusesTheConnection:
     ):
         """Statistics are read through the connection the client already
         holds."""
-        from haiku.rag.inspector.widgets.info_modal import database_lines
-        from haiku.rag.store.engine import ConnectionMode
+        from reference_rag.inspector.widgets.info_modal import database_lines
+        from reference_rag.store.engine import ConnectionMode
 
         asked: list[object] = []
 
@@ -263,7 +263,7 @@ class TestReportingReusesTheConnection:
                 "chunks": {"num_rows": 1},
             }
 
-        monkeypatch.setattr("haiku.rag.store.info.get_database_stats", fake_stats)
+        monkeypatch.setattr("reference_rag.store.info.get_database_stats", fake_stats)
 
         connection = object()
         client = MagicMock()
@@ -282,8 +282,8 @@ class TestReportingReusesTheConnection:
     ):
         """The store read and parsed the settings blob on open, and reporting
         reads it from there."""
-        from haiku.rag.inspector.widgets.info_modal import database_lines
-        from haiku.rag.store.engine import ConnectionMode
+        from reference_rag.inspector.widgets.info_modal import database_lines
+        from reference_rag.store.engine import ConnectionMode
 
         async def fake_stats(db, tag=None):  # noqa: ARG001
             return {
@@ -292,7 +292,7 @@ class TestReportingReusesTheConnection:
                 "chunks": {"num_rows": 1},
             }
 
-        monkeypatch.setattr("haiku.rag.store.info.get_database_stats", fake_stats)
+        monkeypatch.setattr("reference_rag.store.info.get_database_stats", fake_stats)
 
         client = MagicMock()
         client.store.db_path = tmp_path
@@ -312,10 +312,10 @@ class TestReportingReusesTheConnection:
 
 class TestReportingAtATag:
     async def test_statistics_are_read_at_the_clients_tag(self, temp_db_path):
-        from haiku.rag.client import HaikuRAG
-        from haiku.rag.inspector.widgets.info_modal import database_lines
-        from haiku.rag.store.engine import Store
-        from haiku.rag.store.repositories.document import DocumentRepository
+        from reference_rag.client import ReferenceRAG
+        from reference_rag.inspector.widgets.info_modal import database_lines
+        from reference_rag.store.engine import Store
+        from reference_rag.store.repositories.document import DocumentRepository
 
         async with Store(temp_db_path, create=True) as store:
             repo = DocumentRepository(store)
@@ -323,7 +323,7 @@ class TestReportingAtATag:
             await store.create_tag("before")
             await repo.create(Document(content="after the tag"))
 
-        async with HaikuRAG(temp_db_path, tag="before") as client:
+        async with ReferenceRAG(temp_db_path, tag="before") as client:
             lines = await database_lines(client)
 
         assert any(
@@ -335,8 +335,8 @@ class TestReportingAtATag:
 class TestReportingEachDatabase:
     async def test_a_database_that_cannot_be_opened_reports_itself(self):
         """One unreachable database must not cost the report on the others."""
-        from haiku.rag.inspector.widgets.info_modal import InfoModal
-        from haiku.rag.store.exceptions import SourceUnavailableError
+        from reference_rag.inspector.widgets.info_modal import InfoModal
+        from reference_rag.store.exceptions import SourceUnavailableError
 
         modal = InfoModal.__new__(InfoModal)
         client = AsyncMock()
@@ -354,8 +354,8 @@ class TestReportingEachDatabase:
         """Error text and database names render verbatim, not as Rich markup."""
         from rich.text import Text
 
-        from haiku.rag.inspector.widgets.info_modal import InfoModal
-        from haiku.rag.store.exceptions import SourceUnavailableError
+        from reference_rag.inspector.widgets.info_modal import InfoModal
+        from reference_rag.store.exceptions import SourceUnavailableError
 
         modal = InfoModal.__new__(InfoModal)
         client = AsyncMock()
@@ -374,8 +374,8 @@ class TestReportingEachDatabase:
         """A stats-read failure renders its message verbatim, not as markup."""
         from rich.text import Text
 
-        from haiku.rag.inspector.widgets.info_modal import database_lines
-        from haiku.rag.store.engine import ConnectionMode
+        from reference_rag.inspector.widgets.info_modal import database_lines
+        from reference_rag.store.engine import ConnectionMode
 
         client = MagicMock()
         client.store.db_path = tmp_path

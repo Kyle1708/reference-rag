@@ -3,9 +3,9 @@ from unittest.mock import patch
 
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config.models import AppConfig
-from haiku.rag.embeddings import EmbedderWrapper
+from reference_rag.client import ReferenceRAG
+from reference_rag.config.models import AppConfig
+from reference_rag.embeddings import EmbedderWrapper
 
 VECTOR_DIM = 2560
 
@@ -49,7 +49,7 @@ async def rag_db(tmp_path_factory):
         patch.object(EmbedderWrapper, "embed_query", _fake_embed_query),
         patch.object(EmbedderWrapper, "embed_documents", _fake_embed_documents),
     ):
-        async with HaikuRAG(db_path, create=True) as rag:
+        async with ReferenceRAG(db_path, create=True) as rag:
             await rag.create_document(
                 "Artificial intelligence is transforming industries worldwide. "
                 "Deep learning models are used in healthcare, finance, and transportation.",
@@ -68,15 +68,15 @@ async def rag_db(tmp_path_factory):
 
 @pytest.fixture
 async def rag_client(rag_db):
-    """Yield an open read-only HaikuRAG client on the sample db."""
-    async with HaikuRAG(rag_db, read_only=True) as rag:
+    """Yield an open read-only ReferenceRAG client on the sample db."""
+    async with ReferenceRAG(rag_db, read_only=True) as rag:
         yield rag
 
 
 @pytest.fixture
 def sandbox_factory(rag_db, test_app_config):
     """Build Sandbox instances bound to the sample db, optionally with a doc filter."""
-    from haiku.rag.sandbox import AnalysisContext, Sandbox
+    from reference_rag.sandbox import AnalysisContext, Sandbox
 
     def _make(filter: str | None = None) -> Sandbox:
         return Sandbox(

@@ -7,26 +7,26 @@ from unittest.mock import AsyncMock
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import FSSourceConfig, get_config
-from haiku.rag.ingester.exceptions import PermanentError, TransientError
-from haiku.rag.ingester.pollers.periodic import PeriodicPoller
-from haiku.rag.ingester.queue.models import JobOp, JobStatus
-from haiku.rag.ingester.workers import pool as pool_module
-from haiku.rag.ingester.workers.pool import WorkerPool
-from haiku.rag.ingester.workers.retry import RetryPolicy
-from haiku.rag.sources.base import SourceEventKind
-from haiku.rag.sources.fs import FSSource
-from haiku.rag.store.models.document import Document
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import FSSourceConfig, get_config
+from reference_rag.ingester.exceptions import PermanentError, TransientError
+from reference_rag.ingester.pollers.periodic import PeriodicPoller
+from reference_rag.ingester.queue.models import JobOp, JobStatus
+from reference_rag.ingester.workers import pool as pool_module
+from reference_rag.ingester.workers.pool import WorkerPool
+from reference_rag.ingester.workers.retry import RetryPolicy
+from reference_rag.sources.base import SourceEventKind
+from reference_rag.sources.fs import FSSource
+from reference_rag.store.models.document import Document
 from tests.conftest import capture_logs
 
-_PIPELINE_LOGGER = logging.getLogger("haiku.rag.ingester.workers.pipeline")
-_POOL_LOGGER = logging.getLogger("haiku.rag.ingester.workers.pool")
+_PIPELINE_LOGGER = logging.getLogger("reference_rag.ingester.workers.pipeline")
+_POOL_LOGGER = logging.getLogger("reference_rag.ingester.workers.pool")
 
 
 @pytest.fixture
 def client():
-    client = AsyncMock(spec=HaikuRAG)
+    client = AsyncMock(spec=ReferenceRAG)
     client.delete_document.return_value = True
     return client
 
@@ -54,7 +54,7 @@ def _pool(client, jobs, sync, **kwargs) -> WorkerPool:
 
 
 def _ingesting_client() -> AsyncMock:
-    client = AsyncMock(spec=HaikuRAG)
+    client = AsyncMock(spec=ReferenceRAG)
     client._ingest_observed.side_effect = lambda uri, **_: Document(
         id=uri, content="x", uri=uri, metadata={"md5": "m", "source_revision": "r"}
     )
@@ -216,7 +216,7 @@ async def test_sweeps_retire_documents_not_owned_by_source(
 ):
     from docling_core.types.doc.document import DoclingDocument
 
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.store.models.chunk import Chunk
 
     root = (tmp_path / "source").resolve()
     root.mkdir()
@@ -226,7 +226,7 @@ async def test_sweeps_retire_documents_not_owned_by_source(
     source = FSSource(root=root, source_id="src")
     await sync.upsert("src", kept.as_uri(), revision=await source.head(kept.as_uri()))
     await sync.upsert("src", uri, revision="e1", ingested=True)
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         document = await rag.import_document(
             DoclingDocument(name="d"),
             [
@@ -416,7 +416,7 @@ async def test_permanent_error_with_revision_records_marker(client, jobs, sync):
 
 
 async def test_a_rejection_is_recorded_rejected_with_its_marker(client, jobs, sync):
-    from haiku.rag.hooks import DocumentRejected
+    from reference_rag.hooks import DocumentRejected
 
     client._ingest_observed.side_effect = DocumentRejected("draft")
     job = await jobs.enqueue("src", "file:///x/y.md", JobOp.UPSERT, revision="r0")
@@ -440,7 +440,7 @@ async def test_transient_exhausted_job_is_not_queued_again_while_unchanged(
 ):
     """A job dead after max_attempts records its revision, so the next sweep
     over the unchanged file queues nothing."""
-    from haiku.rag.config import RetryPolicyConfig
+    from reference_rag.config import RetryPolicyConfig
 
     root = (tmp_path / "source").resolve()
     root.mkdir()
@@ -598,7 +598,7 @@ async def test_drain_passes_configured_sources_to_client(client, jobs, sync):
     """The pool's `sources` list flows through run_job to
     client._ingest_observed so resolve_fetcher can pick the
     configured authenticated source over an adhoc adapter."""
-    from haiku.rag.sources.http import HTTPSource
+    from reference_rag.sources.http import HTTPSource
 
     client._ingest_observed.return_value = Document(
         id="d", content="x", uri="u", metadata={"md5": "m", "source_revision": "r"}
@@ -889,7 +889,7 @@ async def test_heartbeat_survives_a_renewal_failure(
     )
     await pool.start()
     try:
-        with caplog.at_level("ERROR", logger="haiku.rag.ingester.workers.pool"):
+        with caplog.at_level("ERROR", logger="reference_rag.ingester.workers.pool"):
             for _ in range(100):
                 refreshed = await jobs.get_job(job.id)
                 if refreshed is not None and refreshed.status is JobStatus.CLAIMED:
@@ -917,7 +917,7 @@ async def test_heartbeat_done_callback_logs_unexpected_outcomes(
     died = asyncio.create_task(_raises())
     with pytest.raises(RuntimeError):
         await died
-    with caplog.at_level("ERROR", logger="haiku.rag.ingester.workers.pool"):
+    with caplog.at_level("ERROR", logger="reference_rag.ingester.workers.pool"):
         pool._on_heartbeat_done(died)
     assert "Heartbeat task died" in caplog.text
 
@@ -927,7 +927,7 @@ async def test_heartbeat_done_callback_logs_unexpected_outcomes(
     exited = asyncio.create_task(_exits())
     await exited
     caplog.clear()
-    with caplog.at_level("ERROR", logger="haiku.rag.ingester.workers.pool"):
+    with caplog.at_level("ERROR", logger="reference_rag.ingester.workers.pool"):
         pool._on_heartbeat_done(exited)
     assert "exited while the pool was still running" in caplog.text
 
@@ -955,7 +955,7 @@ async def test_reaper_logs_when_it_resets_a_stale_claim(
         )
         await conn.commit()
 
-        with caplog.at_level("INFO", logger="haiku.rag.ingester.workers.pool"):
+        with caplog.at_level("INFO", logger="reference_rag.ingester.workers.pool"):
             for _ in range(40):
                 refreshed = await jobs.get_job(job.id)
                 if refreshed is not None and refreshed.status is JobStatus.QUEUED:
@@ -1173,7 +1173,7 @@ async def test_breaker_opens_after_n_consecutive_transient_failures(client, jobs
     """N back-to-back TransientErrors from one source flips that source's
     breaker open. While open, _worker_loop excludes the source from
     claim_next so its other jobs don't burn attempts during the same outage."""
-    from haiku.rag.ingester.workers.pool import _WORKER_BREAKER_THRESHOLD
+    from reference_rag.ingester.workers.pool import _WORKER_BREAKER_THRESHOLD
 
     client._ingest_observed.side_effect = TransientError("downstream down")
     # Enough jobs to trip the breaker on attempt 1 of each, with one extra
@@ -1201,8 +1201,8 @@ async def test_breaker_open_emits_logfire_event(client, jobs, sync, monkeypatch)
     """The worker breaker opening emits exactly one structured Logfire event
     (on the closed->open transition, not on every failure), tagged with the
     source so it's queryable without scraping stderr logs."""
-    from haiku.rag.ingester.workers import pool as pool_module
-    from haiku.rag.ingester.workers.pool import _WORKER_BREAKER_THRESHOLD
+    from reference_rag.ingester.workers import pool as pool_module
+    from reference_rag.ingester.workers.pool import _WORKER_BREAKER_THRESHOLD
 
     events: list[dict] = []
 
@@ -1284,7 +1284,7 @@ async def test_breaker_closes_when_success_lands_while_open(client, jobs, sync, 
     assert breaker.is_open
 
     await jobs.enqueue("src", "u", JobOp.UPSERT)
-    with caplog.at_level("INFO", logger="haiku.rag.ingester.workers.pool"):
+    with caplog.at_level("INFO", logger="reference_rag.ingester.workers.pool"):
         await pool.drain_once()
     assert pool.breaker_consecutive_failures == 0
     assert "Worker breaker closed" in caplog.text
@@ -1348,7 +1348,7 @@ async def test_breaker_isolates_sources(client, jobs, sync):
 async def test_breaker_ignores_permanent_errors(client, jobs, sync):
     """Permanent errors are about the document, not downstream — they
     shouldn't poison the breaker against unrelated jobs."""
-    from haiku.rag.ingester.workers.pool import _WORKER_BREAKER_THRESHOLD
+    from reference_rag.ingester.workers.pool import _WORKER_BREAKER_THRESHOLD
 
     client._ingest_observed.side_effect = PermanentError("bad URI")
     for i in range(_WORKER_BREAKER_THRESHOLD + 2):
@@ -1917,7 +1917,7 @@ async def test_fatal_permanent_error_terminates_after_the_job_is_dead(
 ):
     """The job must be recorded dead before the process goes. Terminating
     first leaves the claim to the reaper, which returns it to the queue."""
-    from haiku.rag.ingester.workers import pool as pool_module
+    from reference_rag.ingester.workers import pool as pool_module
 
     client._ingest_observed.side_effect = PermanentError(
         "conversion deadline: took too long", fatal_to_process=True
@@ -1965,7 +1965,7 @@ async def test_fatal_error_terminates_whatever_mark_dead_does(
 ):
     """A fatal error terminates the process even when mark_dead fails or rejects
     the claim."""
-    from haiku.rag.ingester.workers import pool as pool_module
+    from reference_rag.ingester.workers import pool as pool_module
 
     client._ingest_observed.side_effect = PermanentError(
         "conversion deadline", conversion_stalled=True, fatal_to_process=True

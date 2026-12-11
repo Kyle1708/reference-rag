@@ -37,7 +37,7 @@ _CLAPNQ_COLLECTION = "mt-rag-clapnq-elser-512-100-20240503"
 
 
 def get_cache_dir() -> Path:
-    cache_dir = Path.home() / ".cache" / "haiku.rag" / "evaluations" / "mtrag"
+    cache_dir = Path.home() / ".cache" / "reference-rag" / "evaluations" / "mtrag"
     cache_dir.mkdir(parents=True, exist_ok=True)
     return cache_dir
 

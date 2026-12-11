@@ -4,13 +4,13 @@ import asyncio
 import inspect
 from unittest.mock import AsyncMock
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import FSSourceConfig, HTTPSourceConfig
-from haiku.rag.ingester.pollers.manager import PollerManager
-from haiku.rag.ingester.queue.models import JobOp
-from haiku.rag.ingester.workers.pool import WorkerPool
-from haiku.rag.sources.http import HTTPSource
-from haiku.rag.store.models.document import Document
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import FSSourceConfig, HTTPSourceConfig
+from reference_rag.ingester.pollers.manager import PollerManager
+from reference_rag.ingester.queue.models import JobOp
+from reference_rag.ingester.workers.pool import WorkerPool
+from reference_rag.sources.http import HTTPSource
+from reference_rag.store.models.document import Document
 
 
 async def _wait_for(predicate, *, timeout: float = 5.0, interval: float = 0.05):
@@ -28,9 +28,9 @@ async def _wait_for(predicate, *, timeout: float = 5.0, interval: float = 0.05):
 
 
 def _mock_client(docs_root) -> AsyncMock:
-    """A HaikuRAG mock that returns a fresh Document for each URI it's asked
+    """A ReferenceRAG mock that returns a fresh Document for each URI it's asked
     to ingest, mirroring real metadata shape (content_type + md5)."""
-    client = AsyncMock(spec=HaikuRAG)
+    client = AsyncMock(spec=ReferenceRAG)
 
     counter = {"n": 0}
 

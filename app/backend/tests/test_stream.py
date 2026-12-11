@@ -10,9 +10,9 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
-from haiku.rag.config.models import AppConfig, LanceDBConfig
-from haiku_rag_app.chat import agent_for
-from haiku_rag_app.main import Databases
+from reference_rag.config.models import AppConfig, LanceDBConfig
+from reference_rag_app.chat import agent_for
+from reference_rag_app.main import Databases
 from tests.support import image_bytes, png, served
 
 
@@ -114,7 +114,7 @@ async def test_a_finished_turn_is_committed_with_its_run(app, client):
     events = _events(response.text)
     types = [event["type"] for event in events]
     assert types[-3:] == ["CUSTOM", "STATE_SNAPSHOT", "RUN_FINISHED"]
-    assert events[-3]["name"] == "haiku.run_summary"
+    assert events[-3]["name"] == "reference-rag.run_summary"
     assert events[-3]["value"] == {"citation_status": "missing", "violation": False}
 
     session = (await client.get(f"/api/sessions/{session_id}")).json()
@@ -305,7 +305,7 @@ async def test_a_selection_scopes_the_search(app, client):
 
 
 async def test_one_database_scopes_by_id_alone(tmp_path, seed_database):
-    from haiku.rag.config.models import AppConfig, LanceDBConfig
+    from reference_rag.config.models import AppConfig, LanceDBConfig
 
     config = AppConfig(
         lancedb=LanceDBConfig(databases={"only": str(tmp_path / "only.lancedb")})
@@ -324,7 +324,7 @@ async def test_one_database_scopes_by_id_alone(tmp_path, seed_database):
 
 
 async def test_the_agent_borrows_the_apps_client(app):
-    from haiku.rag.capabilities.rag import RAGCapability
+    from reference_rag.capabilities.rag import RAGCapability
 
     agent = await served_agent(app)
     assert await served_agent(app) is agent
@@ -335,7 +335,7 @@ async def test_the_agent_borrows_the_apps_client(app):
 
 
 async def test_chat_is_unavailable_while_the_database_is(tmp_path):
-    from haiku.rag.config.models import AppConfig, LanceDBConfig
+    from reference_rag.config.models import AppConfig, LanceDBConfig
 
     config = AppConfig(
         lancedb=LanceDBConfig(databases={"gone": str(tmp_path / "gone.lancedb")})
@@ -353,7 +353,7 @@ async def test_chat_is_unavailable_while_the_database_is(tmp_path):
 async def test_events_reach_the_client_while_the_model_is_still_answering(app):
     from pydantic_ai.ui.ag_ui import AGUIAdapter
 
-    from haiku_rag_app.chat import ChatDeps, chat_events
+    from reference_rag_app.chat import ChatDeps, chat_events
 
     release = asyncio.Event()
 
@@ -397,8 +397,8 @@ async def test_a_commit_lands_when_the_run_is_cancelled_during_it(app, monkeypat
 
     from pydantic_ai.ui.ag_ui import AGUIAdapter
 
-    from haiku_rag_app.chat import ChatDeps, chat_events
-    from haiku_rag_app.sessions import Sessions
+    from reference_rag_app.chat import ChatDeps, chat_events
+    from reference_rag_app.sessions import Sessions
 
     sessions: Sessions = app.state.sessions
     session_id = (await sessions.create())["id"]
@@ -535,7 +535,7 @@ def _redirected(chunk_id: str | None, rounds: int = 2):
     asks, cites `chunk_id`, or answers again without citing when it is None."""
     from pydantic_ai.messages import UserPromptPart
 
-    from haiku.rag.capabilities.policy import CITATION_REDIRECT_TAG
+    from reference_rag.capabilities.policy import CITATION_REDIRECT_TAG
 
     async def stream(messages: list[ModelMessage], _info: AgentInfo):
         last = messages[-1]
@@ -587,7 +587,7 @@ def _redirected(chunk_id: str | None, rounds: int = 2):
 async def test_the_policy_asks_once_for_an_undeclared_answer(
     app, client, seeded, query_embedding, cites, rounds, summary
 ):
-    from haiku.rag.capabilities.policy import CITATION_REDIRECT_TAG
+    from reference_rag.capabilities.policy import CITATION_REDIRECT_TAG
 
     _, ids = seeded
     session_id = await _session(client)

@@ -39,13 +39,13 @@ Describe this image for a blind user. State the image type (screenshot, chart, p
 what it depicts, any visible text, and key visual details. Be concise and accurate.
 ```
 
-The prompt is used when `processing.pictures` is `"description"`, and by `haiku-rag rebuild --descriptions`. See [Picture Handling](processing.md#picture-handling) for full configuration.
+The prompt is used when `processing.pictures` is `"description"`, and by `reference-rag rebuild --descriptions`. See [Picture Handling](processing.md#picture-handling) for full configuration.
 
 ## Programmatic configuration
 
 ```python
-from haiku.rag.config import AppConfig
-from haiku.rag.config.models import PromptsConfig
+from reference_rag.config import AppConfig
+from reference_rag.config.models import PromptsConfig
 
 config = AppConfig(
     prompts=PromptsConfig(

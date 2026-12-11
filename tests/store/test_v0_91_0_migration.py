@@ -1,11 +1,11 @@
 from importlib import metadata
 
-from haiku.rag.store import upgrades
-from haiku.rag.store.engine import Store
-from haiku.rag.store.models import Chunk
-from haiku.rag.store.repositories.chunk import ChunkRepository
-from haiku.rag.store.upgrades import get_pending_upgrades
-from haiku.rag.store.upgrades.v0_91_0 import _apply_fts_format_v2
+from reference_rag.store import upgrades
+from reference_rag.store.engine import Store
+from reference_rag.store.models import Chunk
+from reference_rag.store.repositories.chunk import ChunkRepository
+from reference_rag.store.upgrades import get_pending_upgrades
+from reference_rag.store.upgrades.v0_91_0 import _apply_fts_format_v2
 
 
 async def _add_chunks(store: Store) -> None:
@@ -83,8 +83,8 @@ async def test_leaves_a_v2_database_unwritten(temp_db_path):
 
 async def test_a_new_database_has_no_pending_migration(temp_db_path):
     async with Store(temp_db_path, create=True) as store:
-        assert await store.get_haiku_version() == metadata.version("haiku.rag-slim")
-        assert get_pending_upgrades(await store.get_haiku_version()) == []
+        assert await store.get_reference_version() == metadata.version("reference-rag-slim")
+        assert get_pending_upgrades(await store.get_reference_version()) == []
 
 
 async def test_migrating_a_v2_database_writes_only_the_version(
@@ -97,7 +97,7 @@ async def test_migrating_a_v2_database_writes_only_the_version(
     )
     async with Store(temp_db_path, create=True) as store:
         await _add_chunks(store)
-        await store.set_haiku_version("0.90.0")
+        await store.set_reference_version("0.90.0")
 
     async with Store(temp_db_path, skip_migration_check=True) as store:
         assert [u.version for u in get_pending_upgrades("0.90.0")] == ["0.91.0"]
@@ -112,7 +112,7 @@ async def test_migrating_a_v2_database_writes_only_the_version(
         assert after["settings"] > versions["settings"]
 
     async with Store(temp_db_path) as store:
-        assert await store.get_haiku_version() == metadata.version("haiku.rag-slim")
+        assert await store.get_reference_version() == metadata.version("reference-rag-slim")
 
 
 async def test_an_undeclared_v1_fts_index_triggers_nothing(temp_db_path):

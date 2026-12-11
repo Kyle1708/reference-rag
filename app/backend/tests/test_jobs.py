@@ -2,8 +2,8 @@ import asyncio
 
 import pytest
 
-from haiku.rag.client.scope import DatabaseRef
-from haiku_rag_app import jobs
+from reference_rag.client.scope import DatabaseRef
+from reference_rag_app import jobs
 
 
 def test_a_job_finishing_after_the_request_loop_closed_is_dropped():

@@ -2,14 +2,14 @@ from pathlib import Path
 
 import pytest
 
-from haiku.rag.client.scope import DatabaseRef, DatabaseScope, database_name
-from haiku.rag.config.models import (
+from reference_rag.client.scope import DatabaseRef, DatabaseScope, database_name
+from reference_rag.config.models import (
     AppConfig,
     DatabaseEntry,
     LanceDBConfig,
     StorageConfig,
 )
-from haiku.rag.store.exceptions import (
+from reference_rag.store.exceptions import (
     AmbiguousDatabaseError,
     UnknownDatabaseError,
 )
@@ -72,7 +72,7 @@ class TestResolution:
 
         with pytest.raises(
             UnknownDatabaseError,
-            match="unknown database 'nope'.*the databases are haiku.rag",
+            match="unknown database 'nope'.*the databases are reference-rag",
         ):
             DatabaseScope.resolve(_config(), database_name="nope")
 
@@ -96,22 +96,22 @@ class TestResolution:
         assert not scope.covers_multiple
 
     def test_nothing_configured_is_the_default_entry(self, tmp_path):
-        """No `databases` reads as one entry, `haiku.rag`, under the data
+        """No `databases` reads as one entry, `reference-rag`, under the data
         directory: an ordinary configured database in every respect."""
         config = AppConfig(storage=StorageConfig(data_dir=tmp_path))
 
         scope = DatabaseScope.resolve(config)
 
         assert scope.databases == (
-            DatabaseRef("haiku.rag", tmp_path / "haiku.rag.lancedb"),
+            DatabaseRef("reference-rag", tmp_path / "reference-rag.lancedb"),
         )
-        assert scope.names == ("haiku.rag",)
+        assert scope.names == ("reference-rag",)
 
     def test_the_default_entry_is_selectable_by_name(self, tmp_path):
         config = AppConfig(storage=StorageConfig(data_dir=tmp_path))
 
-        by_name = DatabaseScope.resolve(config, database_name="haiku.rag")
-        selected = DatabaseScope.resolve(config).select(["haiku.rag"])
+        by_name = DatabaseScope.resolve(config, database_name="reference-rag")
+        selected = DatabaseScope.resolve(config).select(["reference-rag"])
 
         assert by_name == selected == DatabaseScope.resolve(config)
 
@@ -122,12 +122,12 @@ class TestResolution:
             lancedb=LanceDBConfig(databases={"alpha": "/data/alpha.lancedb"}),
         )
 
-        with pytest.raises(UnknownDatabaseError, match="haiku.rag"):
-            DatabaseScope.resolve(config, database_name="haiku.rag")
+        with pytest.raises(UnknownDatabaseError, match="reference-rag"):
+            DatabaseScope.resolve(config, database_name="reference-rag")
 
     def test_the_environment_is_not_consulted(self, monkeypatch):
         """Resolution reads the configuration alone."""
-        monkeypatch.setenv("HAIKU_RAG_DB", "/data/from-the-environment.lancedb")
+        monkeypatch.setenv("REFERENCE_RAG_DB", "/data/from-the-environment.lancedb")
         config = _config(databases={"alpha": "/data/alpha.lancedb"})
 
         scope = DatabaseScope.resolve(config)
@@ -237,7 +237,7 @@ class TestNamingAPath:
     def test_the_stem_names_the_database(self):
         assert database_name(Path("/data/foo.lancedb")) == "foo"
         assert database_name(Path("relative.lancedb")) == "relative"
-        assert database_name(Path("/data/haiku.rag.lancedb")) == "haiku.rag"
+        assert database_name(Path("/data/reference-rag.lancedb")) == "reference-rag"
 
     def test_a_path_with_no_stem_is_refused(self):
         with pytest.raises(ValueError, match="no name"):

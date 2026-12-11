@@ -6,13 +6,13 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from haiku.rag.config import AppConfig, set_config
-from haiku.rag.config.loader import (
+from reference_rag.config import AppConfig, set_config
+from reference_rag.config.loader import (
     find_config_file,
     generate_default_config,
     load_yaml_config,
 )
-from haiku.rag.config.models import (
+from reference_rag.config.models import (
     ConversionOptions,
     EvaluationsConfig,
     ProcessingConfig,
@@ -85,7 +85,7 @@ embeddings:
 
 
 def test_reranking_model_kwargs_load_from_yaml():
-    from haiku.rag.config.models import RerankingConfig
+    from reference_rag.config.models import RerankingConfig
 
     config = RerankingConfig.model_validate(
         yaml.safe_load("""
@@ -102,9 +102,9 @@ model_kwargs:
 
 def test_find_config_file_cwd(tmp_path, monkeypatch):
     """Test finding config in current directory."""
-    monkeypatch.delenv("HAIKU_RAG_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("REFERENCE_RAG_CONFIG_PATH", raising=False)
     monkeypatch.chdir(tmp_path)
-    config_file = tmp_path / "haiku.rag.yaml"
+    config_file = tmp_path / "reference-rag.yaml"
     config_file.write_text("environment: production")
 
     found = find_config_file()
@@ -113,7 +113,7 @@ def test_find_config_file_cwd(tmp_path, monkeypatch):
 
 def test_find_config_file_user_config(tmp_path, monkeypatch):
     """Test finding config in user config directory."""
-    monkeypatch.delenv("HAIKU_RAG_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("REFERENCE_RAG_CONFIG_PATH", raising=False)
 
     # The data dir must differ from the cwd, or the cwd branch answers first
     # and this never reaches the user-directory lookup.
@@ -122,9 +122,9 @@ def test_find_config_file_user_config(tmp_path, monkeypatch):
     data_dir = tmp_path / "data"
     data_dir.mkdir()
     monkeypatch.chdir(cwd)
-    monkeypatch.setattr("haiku.rag.utils.paths.get_default_data_dir", lambda: data_dir)
+    monkeypatch.setattr("reference_rag.utils.paths.get_default_data_dir", lambda: data_dir)
 
-    config_file = data_dir / "haiku.rag.yaml"
+    config_file = data_dir / "reference-rag.yaml"
     config_file.write_text("environment: production")
 
     found = find_config_file()
@@ -141,18 +141,18 @@ def test_find_config_file_cli_path(tmp_path):
 
 
 def test_find_config_file_env_var(tmp_path, monkeypatch):
-    """Test finding config via HAIKU_RAG_CONFIG_PATH env var."""
+    """Test finding config via REFERENCE_RAG_CONFIG_PATH env var."""
     config_file = tmp_path / "from-env.yaml"
     config_file.write_text("environment: production")
 
-    monkeypatch.setenv("HAIKU_RAG_CONFIG_PATH", str(config_file))
+    monkeypatch.setenv("REFERENCE_RAG_CONFIG_PATH", str(config_file))
 
     found = find_config_file()
     assert found == config_file
 
 
 def test_find_config_file_env_var_tilde_expansion(tmp_path, monkeypatch):
-    """Test that ~ in HAIKU_RAG_CONFIG_PATH is expanded."""
+    """Test that ~ in REFERENCE_RAG_CONFIG_PATH is expanded."""
     config_file = tmp_path / "from-env.yaml"
     config_file.write_text("environment: production")
 
@@ -160,7 +160,7 @@ def test_find_config_file_env_var_tilde_expansion(tmp_path, monkeypatch):
     # reads USERPROFILE and never HOME, so both are set.
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
-    monkeypatch.setenv("HAIKU_RAG_CONFIG_PATH", "~/from-env.yaml")
+    monkeypatch.setenv("REFERENCE_RAG_CONFIG_PATH", "~/from-env.yaml")
 
     found = find_config_file()
     assert found == config_file
@@ -176,7 +176,7 @@ def test_find_config_file_cli_path_not_exists(tmp_path):
 
 def test_config_precedence_cwd_over_user(tmp_path, monkeypatch):
     """Test that cwd config takes precedence over user config."""
-    monkeypatch.delenv("HAIKU_RAG_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("REFERENCE_RAG_CONFIG_PATH", raising=False)
 
     # Create separate directories for cwd and user config
     cwd_dir = tmp_path / "cwd"
@@ -191,14 +191,14 @@ def test_config_precedence_cwd_over_user(tmp_path, monkeypatch):
         return user_dir
 
     monkeypatch.setattr(
-        "haiku.rag.utils.paths.get_default_data_dir", mock_get_default_data_dir
+        "reference_rag.utils.paths.get_default_data_dir", mock_get_default_data_dir
     )
 
     # Create both configs
-    cwd_config = cwd_dir / "haiku.rag.yaml"
+    cwd_config = cwd_dir / "reference-rag.yaml"
     cwd_config.write_text("environment: from-cwd")
 
-    user_config = user_dir / "haiku.rag.yaml"
+    user_config = user_dir / "reference-rag.yaml"
     user_config.write_text("environment: from-user")
 
     found = find_config_file()
@@ -210,17 +210,17 @@ def test_config_precedence_cwd_over_user(tmp_path, monkeypatch):
 
 
 def test_config_precedence_env_var_over_cwd(tmp_path, monkeypatch):
-    """Test that HAIKU_RAG_CONFIG_PATH env var takes precedence."""
+    """Test that REFERENCE_RAG_CONFIG_PATH env var takes precedence."""
     monkeypatch.chdir(tmp_path)
 
     # Create cwd config
-    cwd_config = tmp_path / "haiku.rag.yaml"
+    cwd_config = tmp_path / "reference-rag.yaml"
     cwd_config.write_text("environment: from-cwd")
 
     # Create env var config
     env_config = tmp_path / "from-env.yaml"
     env_config.write_text("environment: from-env-var")
-    monkeypatch.setenv("HAIKU_RAG_CONFIG_PATH", str(env_config))
+    monkeypatch.setenv("REFERENCE_RAG_CONFIG_PATH", str(env_config))
 
     found = find_config_file()
     assert found == env_config
@@ -261,10 +261,10 @@ def test_generate_default_config_completeness():
 
 
 def test_init_config_writes_a_loadable_config(tmp_path):
-    """`haiku-rag init-config` output has to load back as an AppConfig."""
+    """`reference-rag init-config` output has to load back as an AppConfig."""
     from typer.testing import CliRunner
 
-    from haiku.rag.cli import _cli as cli
+    from reference_rag.cli import _cli as cli
 
     config_file = tmp_path / "test-config.yaml"
     result = CliRunner().invoke(cli, ["init-config", str(config_file)])
@@ -280,7 +280,7 @@ def test_init_config_refuses_to_overwrite(tmp_path):
     """Overwriting a config in place would lose an operator's settings."""
     from typer.testing import CliRunner
 
-    from haiku.rag.cli import _cli as cli
+    from reference_rag.cli import _cli as cli
 
     config_file = tmp_path / "test-config.yaml"
     config_file.write_text("environment: development\n")
@@ -293,7 +293,7 @@ def test_init_config_refuses_to_overwrite(tmp_path):
 
 
 def _write(tmp_path, body: str):
-    p = tmp_path / "haiku.rag.yaml"
+    p = tmp_path / "reference-rag.yaml"
     p.write_text(body)
     return p
 
@@ -432,7 +432,7 @@ analysis:
 
 
 def test_redact_secrets_masks_nested_secret_keys():
-    from haiku.rag.config.loader import redact_secrets
+    from reference_rag.config.loader import redact_secrets
 
     data = {
         "api_key": "sk-123",
@@ -456,7 +456,7 @@ def test_redact_secrets_masks_nested_secret_keys():
 
 
 def test_redact_secrets_masks_credentials_embedded_in_urls():
-    from haiku.rag.config.loader import redact_secrets
+    from reference_rag.config.loader import redact_secrets
 
     data = {
         "dburi": "postgresql+asyncpg://ingest:PGSECRET@db.internal:5432/queue",
@@ -492,7 +492,7 @@ def test_redact_secrets_masks_credentials_embedded_in_urls():
 
 
 def test_redact_secrets_masks_every_header_value():
-    from haiku.rag.config.loader import redact_secrets
+    from reference_rag.config.loader import redact_secrets
 
     data = {
         "headers": {"Authorization": "Bearer HDR", "X-Api": "X"},
@@ -506,7 +506,7 @@ def test_redact_secrets_masks_every_header_value():
 
 
 def test_redact_secrets_masks_camel_case_and_concatenated_secret_keys():
-    from haiku.rag.config.loader import redact_secrets
+    from reference_rag.config.loader import redact_secrets
 
     data = {
         "clientSecret": "a",
@@ -521,7 +521,7 @@ def test_redact_secrets_masks_camel_case_and_concatenated_secret_keys():
 
 
 def test_redact_secrets_leaves_token_counts_and_tokenizers():
-    from haiku.rag.config.loader import redact_secrets
+    from reference_rag.config.loader import redact_secrets
 
     data = {
         "max_tokens": 512,
@@ -535,12 +535,12 @@ def test_redact_secrets_leaves_token_counts_and_tokenizers():
 
 def test_expand_env_var_set(tmp_path, monkeypatch):
     """A ${VAR} referencing a set variable is substituted."""
-    monkeypatch.setenv("HAIKU_TEST_MODEL", "my-model")
+    monkeypatch.setenv("REFERENCE_RAG_TEST_MODEL", "my-model")
     config_file = tmp_path / "test.yaml"
     config_file.write_text("""
 embeddings:
   model:
-    name: ${HAIKU_TEST_MODEL}
+    name: ${REFERENCE_RAG_TEST_MODEL}
 """)
 
     config = load_yaml_config(config_file)
@@ -549,12 +549,12 @@ embeddings:
 
 def test_expand_env_var_dburi_preserves_special_chars(tmp_path, monkeypatch):
     """A password containing : and @ fills the string without breaking the URL."""
-    monkeypatch.setenv("HAIKU_TEST_PGPW", "p@ss:word")
+    monkeypatch.setenv("REFERENCE_RAG_TEST_PGPW", "p@ss:word")
     config_file = tmp_path / "test.yaml"
     config_file.write_text("""
 ingester:
   queue:
-    dburi: "postgresql+asyncpg://user:${HAIKU_TEST_PGPW}@host/db"
+    dburi: "postgresql+asyncpg://user:${REFERENCE_RAG_TEST_PGPW}@host/db"
 """)
 
     config = load_yaml_config(config_file)
@@ -566,25 +566,25 @@ ingester:
 
 def test_expand_env_var_unset_raises(tmp_path, monkeypatch):
     """An unset ${VAR} without a default raises, naming the variable."""
-    from haiku.rag.config.loader import MissingEnvVarError
+    from reference_rag.config.loader import MissingEnvVarError
 
-    monkeypatch.delenv("HAIKU_TEST_MISSING", raising=False)
+    monkeypatch.delenv("REFERENCE_RAG_TEST_MISSING", raising=False)
     config_file = tmp_path / "test.yaml"
-    config_file.write_text("environment: ${HAIKU_TEST_MISSING}")
+    config_file.write_text("environment: ${REFERENCE_RAG_TEST_MISSING}")
 
-    with pytest.raises(MissingEnvVarError, match="HAIKU_TEST_MISSING"):
+    with pytest.raises(MissingEnvVarError, match="REFERENCE_RAG_TEST_MISSING"):
         load_yaml_config(config_file)
 
 
 def test_expand_env_var_empty_raises(tmp_path, monkeypatch):
     """A bare ${VAR} set to an empty string is treated as unset and raises."""
-    from haiku.rag.config.loader import MissingEnvVarError
+    from reference_rag.config.loader import MissingEnvVarError
 
-    monkeypatch.setenv("HAIKU_TEST_EMPTY", "")
+    monkeypatch.setenv("REFERENCE_RAG_TEST_EMPTY", "")
     config_file = tmp_path / "test.yaml"
-    config_file.write_text("api_key: ${HAIKU_TEST_EMPTY}")
+    config_file.write_text("api_key: ${REFERENCE_RAG_TEST_EMPTY}")
 
-    with pytest.raises(MissingEnvVarError, match="HAIKU_TEST_EMPTY"):
+    with pytest.raises(MissingEnvVarError, match="REFERENCE_RAG_TEST_EMPTY"):
         load_yaml_config(config_file)
 
 
@@ -595,11 +595,11 @@ def test_expand_env_var_empty_raises(tmp_path, monkeypatch):
 def test_expand_env_var_default(tmp_path, monkeypatch, value, expected):
     """${VAR:-default} falls back to the default when VAR is unset or empty."""
     if value is None:
-        monkeypatch.delenv("HAIKU_TEST_ENV", raising=False)
+        monkeypatch.delenv("REFERENCE_RAG_TEST_ENV", raising=False)
     else:
-        monkeypatch.setenv("HAIKU_TEST_ENV", value)
+        monkeypatch.setenv("REFERENCE_RAG_TEST_ENV", value)
     config_file = tmp_path / "test.yaml"
-    config_file.write_text("environment: ${HAIKU_TEST_ENV:-production}")
+    config_file.write_text("environment: ${REFERENCE_RAG_TEST_ENV:-production}")
 
     config = load_yaml_config(config_file)
     assert config["environment"] == expected
@@ -616,8 +616,8 @@ def test_expand_env_var_dollar_escape(tmp_path):
 
 def test_expand_env_var_nested_in_list_and_dict(tmp_path, monkeypatch):
     """Expansion recurses through lists and nested dicts."""
-    monkeypatch.setenv("HAIKU_TEST_TOKEN", "abc123")
-    monkeypatch.setenv("HAIKU_TEST_KEY", "AKIA")
+    monkeypatch.setenv("REFERENCE_RAG_TEST_TOKEN", "abc123")
+    monkeypatch.setenv("REFERENCE_RAG_TEST_KEY", "AKIA")
     config_file = tmp_path / "test.yaml"
     config_file.write_text("""
 ingester:
@@ -625,9 +625,9 @@ ingester:
     - type: http
       id: arxiv
       urls:
-        - https://example.com/${HAIKU_TEST_TOKEN}.pdf
+        - https://example.com/${REFERENCE_RAG_TEST_TOKEN}.pdf
       storage_options:
-        aws_access_key_id: ${HAIKU_TEST_KEY}
+        aws_access_key_id: ${REFERENCE_RAG_TEST_KEY}
 """)
 
     config = load_yaml_config(config_file)
@@ -665,40 +665,40 @@ def test_expand_env_var_plain_string_unchanged(tmp_path):
 
 
 def test_config_dir_expands_to_the_config_files_directory(tmp_path, monkeypatch):
-    """${HAIKU_RAG_CONFIG_DIR} is the absolute directory of the loaded file."""
+    """${REFERENCE_RAG_CONFIG_DIR} is the absolute directory of the loaded file."""
     config_dir = tmp_path / "project"
     config_dir.mkdir()
-    (config_dir / "haiku.rag.yaml").write_text("""
+    (config_dir / "reference-rag.yaml").write_text("""
 lancedb:
   databases:
-    papers: ${HAIKU_RAG_CONFIG_DIR}/papers.lancedb
+    papers: ${REFERENCE_RAG_CONFIG_DIR}/papers.lancedb
 """)
     monkeypatch.chdir(tmp_path)
 
-    config = load_yaml_config(Path("project/haiku.rag.yaml"))
+    config = load_yaml_config(Path("project/reference-rag.yaml"))
     papers = Path(config["lancedb"]["databases"]["papers"])
     assert papers == config_dir.resolve() / "papers.lancedb"
 
 
 def test_config_dir_expands_inside_a_tagged_entry(tmp_path):
-    (tmp_path / "haiku.rag.yaml").write_text("""
+    (tmp_path / "reference-rag.yaml").write_text("""
 lancedb:
   databases:
     old:
-      location: ${HAIKU_RAG_CONFIG_DIR}/papers.lancedb
+      location: ${REFERENCE_RAG_CONFIG_DIR}/papers.lancedb
       tag: v1
 """)
 
-    config = load_yaml_config(tmp_path / "haiku.rag.yaml")
+    config = load_yaml_config(tmp_path / "reference-rag.yaml")
     old = config["lancedb"]["databases"]["old"]
     assert Path(old["location"]) == tmp_path.resolve() / "papers.lancedb"
 
 
 def test_config_dir_ignores_the_environment(tmp_path, monkeypatch):
     """An environment variable of the same name does not override the file's directory."""
-    monkeypatch.setenv("HAIKU_RAG_CONFIG_DIR", "/elsewhere")
+    monkeypatch.setenv("REFERENCE_RAG_CONFIG_DIR", "/elsewhere")
     config_file = tmp_path / "test.yaml"
-    config_file.write_text("environment: ${HAIKU_RAG_CONFIG_DIR}")
+    config_file.write_text("environment: ${REFERENCE_RAG_CONFIG_DIR}")
 
     config = load_yaml_config(config_file)
     assert config["environment"] == str(tmp_path.resolve())
@@ -706,13 +706,13 @@ def test_config_dir_ignores_the_environment(tmp_path, monkeypatch):
 
 def test_find_config_file_returns_none_when_nothing_exists(tmp_path, monkeypatch):
     """No env var, no file in cwd, none in the data dir."""
-    monkeypatch.delenv("HAIKU_RAG_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("REFERENCE_RAG_CONFIG_PATH", raising=False)
     monkeypatch.chdir(tmp_path)
 
     empty_data_dir = tmp_path / "data"
     empty_data_dir.mkdir()
     monkeypatch.setattr(
-        "haiku.rag.utils.paths.get_default_data_dir", lambda: empty_data_dir
+        "reference_rag.utils.paths.get_default_data_dir", lambda: empty_data_dir
     )
 
     assert find_config_file() is None
@@ -720,9 +720,9 @@ def test_find_config_file_returns_none_when_nothing_exists(tmp_path, monkeypatch
 
 def test_load_default_config_falls_back_to_builtin_defaults(monkeypatch):
     """With no config file discoverable, the packaged defaults are used."""
-    from haiku.rag.config import _load_default_config
+    from reference_rag.config import _load_default_config
 
-    monkeypatch.setattr("haiku.rag.config.find_config_file", lambda _=None: None)
+    monkeypatch.setattr("reference_rag.config.find_config_file", lambda _=None: None)
 
     config = _load_default_config()
 
@@ -736,7 +736,7 @@ def test_get_config_initialises_lazily_then_reuses(monkeypatch):
     first caller in its worker process: under xdist that depends on how cases
     shard across workers, which varies with the core count.
     """
-    from haiku.rag import config as config_module
+    from reference_rag import config as config_module
 
     monkeypatch.setattr(config_module, "_config", None)
 
@@ -770,7 +770,7 @@ def test_example_config_validates(path: Path, monkeypatch):
 
 def _use_config(monkeypatch, cfg):
     """Install cfg as the global config, restored by monkeypatch teardown."""
-    import haiku.rag.config as config_module
+    import reference_rag.config as config_module
 
     monkeypatch.setattr(config_module, "_config", None)
     set_config(cfg)
@@ -779,16 +779,16 @@ def _use_config(monkeypatch, cfg):
 def test_set_config_reaches_the_factories(monkeypatch, tmp_path):
     """A config installed after import must reach every factory and
     constructor that resolves the global config itself."""
-    from haiku.rag.chunkers import get_chunker
-    from haiku.rag.chunkers.docling_serve import DoclingServeChunker
-    from haiku.rag.client import HaikuRAG
-    from haiku.rag.config.models import ModelConfig, RerankingConfig
-    from haiku.rag.converters import get_converter
-    from haiku.rag.converters.docling_serve import DoclingServeConverter
-    from haiku.rag.embeddings import get_embedder
-    from haiku.rag.reranking import get_reranker
-    from haiku.rag.reranking.vllm import VLLMReranker
-    from haiku.rag.store.engine import Store
+    from reference_rag.chunkers import get_chunker
+    from reference_rag.chunkers.docling_serve import DoclingServeChunker
+    from reference_rag.client import ReferenceRAG
+    from reference_rag.config.models import ModelConfig, RerankingConfig
+    from reference_rag.converters import get_converter
+    from reference_rag.converters.docling_serve import DoclingServeConverter
+    from reference_rag.embeddings import get_embedder
+    from reference_rag.reranking import get_reranker
+    from reference_rag.reranking.vllm import VLLMReranker
+    from reference_rag.store.engine import Store
 
     cfg = AppConfig()
     cfg.processing.converter = "docling-serve"
@@ -809,7 +809,7 @@ def test_set_config_reaches_the_factories(monkeypatch, tmp_path):
     assert isinstance(reranker, VLLMReranker)
     assert reranker._model == "reranker-x"
 
-    assert HaikuRAG(tmp_path / "db")._config is cfg
+    assert ReferenceRAG(tmp_path / "db")._config is cfg
     assert Store(tmp_path / "db", create=True)._config is cfg
 
 
@@ -840,7 +840,7 @@ def test_set_config_reaches_the_factories(monkeypatch, tmp_path):
             {
                 "ingester": {
                     "databases": {
-                        "haiku.rag": {
+                        "reference-rag": {
                             "sources": [
                                 {
                                     "type": "fs",
@@ -852,19 +852,19 @@ def test_set_config_reaches_the_factories(monkeypatch, tmp_path):
                     }
                 }
             },
-            "ingester.databases.haiku.rag.sources.0.fs.metadata_provider.MetadataProviderConfig.option",
+            "ingester.databases.reference-rag.sources.0.fs.metadata_provider.MetadataProviderConfig.option",
         ),
         (
             {
                 "ingester": {
                     "databases": {
-                        "haiku.rag": {
+                        "reference-rag": {
                             "sources": [{"type": "fs", "root": "/tmp", "bogus": 1}]
                         }
                     }
                 }
             },
-            "ingester.databases.haiku.rag.sources.0.fs.bogus",
+            "ingester.databases.reference-rag.sources.0.fs.bogus",
         ),
         (
             {
@@ -943,7 +943,7 @@ def _documented_config_blocks() -> list[tuple[str, int, str]]:
     blocks = []
     sources = sorted(_DOCS_ROOT.glob("docs/**/*.md")) + [
         _DOCS_ROOT / "README.md",
-        _DOCS_ROOT / "haiku_rag_slim" / "README.md",
+        _DOCS_ROOT / "reference_rag_slim" / "README.md",
     ]
     for path in sources:
         if not path.exists():
@@ -987,7 +987,7 @@ def test_empty_data_dir_means_the_platform_default(value):
     """Both doc pages promise this, and soliplex's example config relies on it.
     Without it the value coerces to Path("") and the database lands in whatever
     directory the process started from."""
-    from haiku.rag.utils.paths import get_default_data_dir
+    from reference_rag.utils.paths import get_default_data_dir
 
     config = AppConfig.model_validate({"storage": {"data_dir": value}})
 
@@ -1039,7 +1039,7 @@ def test_complete_example_matches_the_defaults():
 def test_lancedb_uri_is_refused_with_the_replacement_named():
     """`lancedb.uri` no longer places a database; a config carrying it fails to
     load with the `databases` spelling to use instead."""
-    from haiku.rag.config.models import LanceDBConfig
+    from reference_rag.config.models import LanceDBConfig
 
     with pytest.raises(ValidationError) as raised:
         AppConfig.model_validate({"lancedb": {"uri": "s3://bucket/notes.lancedb"}})
@@ -1070,7 +1070,7 @@ def test_thinking_levels_match_pydantic_ai():
 
     from pydantic_ai.settings import ThinkingEffort
 
-    from haiku.rag.config import models
+    from reference_rag.config import models
 
     assert get_args(models.ThinkingEffort) == get_args(ThinkingEffort)
 
@@ -1079,7 +1079,7 @@ def test_thinking_levels_match_pydantic_ai():
     "value", [True, False, "minimal", "low", "medium", "high", "xhigh", "max"]
 )
 def test_thinking_accepts_bools_and_levels(value):
-    from haiku.rag.config.models import ModelConfig
+    from reference_rag.config.models import ModelConfig
 
     assert ModelConfig(thinking=value).thinking == value
     assert ModelConfig().thinking is None
@@ -1087,14 +1087,14 @@ def test_thinking_accepts_bools_and_levels(value):
 
 @pytest.mark.parametrize("value", ["none", "maximum"])
 def test_thinking_rejects_values_outside_the_vocabulary(value):
-    from haiku.rag.config.models import ModelConfig
+    from reference_rag.config.models import ModelConfig
 
     with pytest.raises(ValidationError):
         ModelConfig(thinking=value)
 
 
 def test_enable_thinking_is_rejected():
-    from haiku.rag.config.models import ModelConfig
+    from reference_rag.config.models import ModelConfig
 
     with pytest.raises(ValidationError, match="enable_thinking"):
         ModelConfig.model_validate({"enable_thinking": True})
@@ -1102,7 +1102,7 @@ def test_enable_thinking_is_rejected():
 
 def test_generated_config_carries_thinking_not_the_old_key():
     """`init-config` and `settings` emit the current key only."""
-    from haiku.rag.config.loader import generate_default_config
+    from reference_rag.config.loader import generate_default_config
 
     model = generate_default_config()["qa"]["model"]
     assert model["thinking"] is True
@@ -1131,11 +1131,11 @@ def test_expand_file_relative_to_config(tmp_path, monkeypatch):
     config_file.write_text("""
 ingester:
   queue:
-    dburi: postgresql+asyncpg://${HAIKU_TEST_USER}:${file:password}@db/name
+    dburi: postgresql+asyncpg://${REFERENCE_RAG_TEST_USER}:${file:password}@db/name
 values:
   - ${file:password}/${file:password}
 """)
-    monkeypatch.setenv("HAIKU_TEST_USER", "user")
+    monkeypatch.setenv("REFERENCE_RAG_TEST_USER", "user")
     monkeypatch.chdir(tmp_path)
 
     config = load_yaml_config(Path("config/test.yaml"))
@@ -1235,7 +1235,7 @@ def _fragment(directory: Path, name: str, body: str) -> None:
 
 
 def test_fragments_add_databases_in_sorted_order(tmp_path):
-    (tmp_path / "haiku.rag.yaml").write_text("""
+    (tmp_path / "reference-rag.yaml").write_text("""
 databases_include: databases.d
 lancedb:
   databases:
@@ -1248,7 +1248,7 @@ lancedb:
         """
 lancedb:
   databases:
-    notes: ${HAIKU_RAG_CONFIG_DIR}/notes.lancedb
+    notes: ${REFERENCE_RAG_CONFIG_DIR}/notes.lancedb
 ingester:
   databases:
     notes:
@@ -1262,7 +1262,7 @@ ingester:
     _fragment(fragments, "notes.txt", "processing:\n  chunk_size: 1\n")
     _fragment(fragments, "empty.yaml", "")
 
-    data = load_yaml_config(tmp_path / "haiku.rag.yaml")
+    data = load_yaml_config(tmp_path / "reference-rag.yaml")
     config = AppConfig.model_validate(data)
 
     assert list(config.lancedb.databases) == ["main", "wiki", "notes"]
@@ -1274,20 +1274,20 @@ ingester:
 def test_a_missing_or_empty_include_directory_adds_nothing(tmp_path, make_directory):
     if make_directory:
         (tmp_path / "databases.d").mkdir()
-    (tmp_path / "haiku.rag.yaml").write_text("databases_include: databases.d\n")
+    (tmp_path / "reference-rag.yaml").write_text("databases_include: databases.d\n")
 
-    assert load_yaml_config(tmp_path / "haiku.rag.yaml") == {}
+    assert load_yaml_config(tmp_path / "reference-rag.yaml") == {}
 
 
 def test_an_absolute_include_directory(tmp_path):
     fragments = tmp_path / "elsewhere"
     _fragment(fragments, "a.yaml", "lancedb:\n  databases:\n    wiki: /data/wiki\n")
     (tmp_path / "project").mkdir()
-    (tmp_path / "project" / "haiku.rag.yaml").write_text(
+    (tmp_path / "project" / "reference-rag.yaml").write_text(
         f"databases_include: {fragments}\n"
     )
 
-    data = load_yaml_config(tmp_path / "project" / "haiku.rag.yaml")
+    data = load_yaml_config(tmp_path / "project" / "reference-rag.yaml")
     assert data == {"lancedb": {"databases": {"wiki": "/data/wiki"}}}
 
 
@@ -1303,11 +1303,11 @@ def test_an_absolute_include_directory(tmp_path):
     ],
 )
 def test_a_fragment_may_set_only_the_database_maps(tmp_path, body):
-    (tmp_path / "haiku.rag.yaml").write_text("databases_include: databases.d\n")
+    (tmp_path / "reference-rag.yaml").write_text("databases_include: databases.d\n")
     _fragment(tmp_path / "databases.d", "bad.yaml", body)
 
     with pytest.raises(ValueError, match=r"bad\.yaml.*lancedb\.databases"):
-        load_yaml_config(tmp_path / "haiku.rag.yaml")
+        load_yaml_config(tmp_path / "reference-rag.yaml")
 
 
 @pytest.mark.parametrize("section", ["lancedb", "ingester"])
@@ -1316,18 +1316,18 @@ def test_a_name_defined_twice_is_refused(tmp_path, section):
         "/data/notes" if section == "lancedb" else "{sources: [{type: fs, root: /x}]}"
     )
     body = f"{section}:\n  databases:\n    notes: {entry}\n"
-    (tmp_path / "haiku.rag.yaml").write_text("databases_include: databases.d\n")
+    (tmp_path / "reference-rag.yaml").write_text("databases_include: databases.d\n")
     _fragment(tmp_path / "databases.d", "a.yaml", body)
     _fragment(tmp_path / "databases.d", "b.yaml", body)
 
     with pytest.raises(
         ValueError, match=rf"{section}\.databases.*'notes'.*a\.yaml.*b\.yaml"
     ):
-        load_yaml_config(tmp_path / "haiku.rag.yaml")
+        load_yaml_config(tmp_path / "reference-rag.yaml")
 
 
 def test_a_fragment_redefining_a_main_file_database_is_refused(tmp_path):
-    (tmp_path / "haiku.rag.yaml").write_text("""
+    (tmp_path / "reference-rag.yaml").write_text("""
 databases_include: databases.d
 lancedb:
   databases:
@@ -1339,24 +1339,24 @@ lancedb:
         "lancedb:\n  databases:\n    notes: /data/other\n",
     )
 
-    with pytest.raises(ValueError, match=r"'notes'.*haiku\.rag\.yaml.*a\.yaml"):
-        load_yaml_config(tmp_path / "haiku.rag.yaml")
+    with pytest.raises(ValueError, match=r"'notes'.*reference-rag\.yaml.*a\.yaml"):
+        load_yaml_config(tmp_path / "reference-rag.yaml")
 
 
 def test_an_unreadable_fragment_error_names_the_file(tmp_path):
-    (tmp_path / "haiku.rag.yaml").write_text("databases_include: databases.d\n")
+    (tmp_path / "reference-rag.yaml").write_text("databases_include: databases.d\n")
     _fragment(
         tmp_path / "databases.d",
         "a.yaml",
-        "lancedb:\n  databases:\n    notes: ${HAIKU_RAG_UNSET_FOR_TEST}\n",
+        "lancedb:\n  databases:\n    notes: ${REFERENCE_RAG_UNSET_FOR_TEST}\n",
     )
 
-    with pytest.raises(ValueError, match=r"a\.yaml.*HAIKU_RAG_UNSET_FOR_TEST"):
-        load_yaml_config(tmp_path / "haiku.rag.yaml")
+    with pytest.raises(ValueError, match=r"a\.yaml.*REFERENCE_RAG_UNSET_FOR_TEST"):
+        load_yaml_config(tmp_path / "reference-rag.yaml")
 
 
 def test_a_fragment_ingesting_an_unplaced_database_fails_validation(tmp_path):
-    (tmp_path / "haiku.rag.yaml").write_text("databases_include: databases.d\n")
+    (tmp_path / "reference-rag.yaml").write_text("databases_include: databases.d\n")
     _fragment(
         tmp_path / "databases.d",
         "a.yaml",
@@ -1364,7 +1364,7 @@ def test_a_fragment_ingesting_an_unplaced_database_fails_validation(tmp_path):
     )
 
     with pytest.raises(ValidationError, match="notes"):
-        AppConfig.model_validate(load_yaml_config(tmp_path / "haiku.rag.yaml"))
+        AppConfig.model_validate(load_yaml_config(tmp_path / "reference-rag.yaml"))
 
 
 @pytest.mark.parametrize("value", [True, False])

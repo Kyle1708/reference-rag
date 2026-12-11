@@ -10,19 +10,25 @@ from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import QueuePool
 
-from haiku.rag.config import QueueConfig
-from haiku.rag.ingester.exceptions import QueueError
-from haiku.rag.ingester.queue import migrations, repository
-from haiku.rag.ingester.queue.db import SCHEMA_VERSION
-from haiku.rag.ingester.queue.db import jobs as jobs_table
-from haiku.rag.ingester.queue.migrations import (
+from reference_rag.config import QueueConfig
+from reference_rag.ingester.exceptions import QueueError
+from reference_rag.ingester.queue import migrations, repository
+from reference_rag.ingester.queue.db import SCHEMA_VERSION
+from reference_rag.ingester.queue.db import jobs as jobs_table
+from reference_rag.ingester.queue.migrations import (
     apply_migrations,
     make_engine,
     open_queue,
     verify_schema,
 )
-from haiku.rag.ingester.queue.models import FileCounts, Job, JobOp, JobStatus, SyncRow
-from haiku.rag.ingester.queue.repository import JobRepo, SyncStateRepo, _insert
+from reference_rag.ingester.queue.models import (
+    FileCounts,
+    Job,
+    JobOp,
+    JobStatus,
+    SyncRow,
+)
+from reference_rag.ingester.queue.repository import JobRepo, SyncStateRepo, _insert
 from tests.ingester.conftest import finished_job, seed_file_states, status_of
 
 # --- migrations / schema ---
@@ -197,7 +203,7 @@ async def test_verify_schema_names_migrate_when_behind(engine):
 async def test_verify_schema_names_the_upgrade_when_ahead(engine):
     async with engine.begin() as conn:
         await conn.execute(sa.text("UPDATE schema_version SET version = 99"))
-    with pytest.raises(QueueError, match="schema 99.*upgrade haiku.rag"):
+    with pytest.raises(QueueError, match="schema 99.*upgrade reference-rag"):
         await verify_schema(engine)
 
 
@@ -238,7 +244,7 @@ async def test_verify_schema_writes_nothing(engine, conn):
 async def test_apply_migrations_refuses_a_newer_schema(engine, conn):
     async with engine.begin() as sql:
         await sql.execute(sa.text("UPDATE schema_version SET version = 99"))
-    with pytest.raises(QueueError, match="schema 99.*upgrade haiku.rag"):
+    with pytest.raises(QueueError, match="schema 99.*upgrade reference-rag"):
         await apply_migrations(engine)
     cursor = await conn.execute("SELECT version FROM schema_version")
     assert (await cursor.fetchone())["version"] == 99
@@ -1804,7 +1810,7 @@ async def test_migrations_match_a_fresh_schema_and_keep_old_rows(tmp_path):
 async def test_retry_names_the_tombstone_that_blocks_it(jobs):
     """Both rows can exist: one dead on max attempts, the URI re-enqueued, the
     next attempt stalled. Retrying the first names the row in the way."""
-    from haiku.rag.ingester.exceptions import BlockingTombstoneError
+    from reference_rag.ingester.exceptions import BlockingTombstoneError
 
     first = await jobs.enqueue("src", "https://x/y.pdf", JobOp.UPSERT)
     assert first is not None

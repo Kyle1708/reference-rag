@@ -33,7 +33,7 @@ from evaluations.evaluators import CitationMAPEvaluator, MAPEvaluator
 
 logger = logging.getLogger(__name__)
 
-USER_AGENT = "haiku.rag-evaluations (https://github.com/ggozad/haiku.rag)"
+USER_AGENT = "reference-rag-evaluations (https://github.com/Kyle1708/reference-rag)"
 FETCH_ATTEMPTS = 3
 THROTTLE_SECONDS = 1.0
 RATE_LIMIT_BACKOFF_SECONDS = 60.0
@@ -141,7 +141,7 @@ def strip_navigation(html: str) -> str:
 
 
 def get_cache_dir() -> Path:
-    cache_dir = Path.home() / ".cache" / "haiku.rag" / "evaluations" / "frames_articles"
+    cache_dir = Path.home() / ".cache" / "reference-rag" / "evaluations" / "frames_articles"
     cache_dir.mkdir(parents=True, exist_ok=True)
     return cache_dir
 

@@ -5,12 +5,12 @@ from PIL import Image as PILImage
 from pydantic_ai.messages import BinaryContent
 from textual.app import App
 
-from haiku.rag.chat.widgets.image_select import (
+from reference_rag.chat.widgets.image_select import (
     ImageDirectoryTree,
     ImageSelect,
     encode_jpeg,
 )
-from haiku.rag.chat.widgets.prompt import (
+from reference_rag.chat.widgets.prompt import (
     FlexibleInput,
     PostableTextArea,
     build_user_prompt,
@@ -120,12 +120,12 @@ class TestFlexibleInput:
 
 class TestChatAppImageAttach:
     async def test_image_added_inserts_token_and_stores_bytes(self, temp_db_path):
-        from haiku.rag.capabilities.rag import create_capability
-        from haiku.rag.chat.app import ChatApp
-        from haiku.rag.chat.widgets.image_select import ImageAdded
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.capabilities.rag import create_capability
+        from reference_rag.chat.app import ChatApp
+        from reference_rag.chat.widgets.image_select import ImageAdded
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True):
+        async with ReferenceRAG(temp_db_path, create=True):
             pass
 
         app = ChatApp(
@@ -142,12 +142,12 @@ class TestChatAppImageAttach:
 
 class TestChatAppLayout:
     async def test_prompt_stays_compact_and_history_visible(self, temp_db_path):
-        from haiku.rag.capabilities.rag import create_capability
-        from haiku.rag.chat.app import ChatApp
-        from haiku.rag.chat.widgets.chat_history import ChatHistory
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.capabilities.rag import create_capability
+        from reference_rag.chat.app import ChatApp
+        from reference_rag.chat.widgets.chat_history import ChatHistory
+        from reference_rag.client import ReferenceRAG
 
-        async with HaikuRAG(temp_db_path, create=True):
+        async with ReferenceRAG(temp_db_path, create=True):
             pass
 
         app = ChatApp(

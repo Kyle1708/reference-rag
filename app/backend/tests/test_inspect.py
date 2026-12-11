@@ -2,8 +2,8 @@ import pytest
 from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.store.models import Chunk
+from reference_rag.client import ReferenceRAG
+from reference_rag.store.models import Chunk
 
 
 @pytest.fixture
@@ -18,7 +18,7 @@ async def structured(seeded):
     doc.add_heading("Tourniquets", level=2)
     doc.add_text(label=DocItemLabel.TEXT, text="Two inches above the wound.")
     doc.add_text(label=DocItemLabel.TEXT, text="Closing note.")
-    async with HaikuRAG(config=config, create=True, sources=["alpha"]) as rag:
+    async with ReferenceRAG(config=config, create=True, sources=["alpha"]) as rag:
         document = await rag.import_document(
             doc,
             [
@@ -149,7 +149,7 @@ async def test_a_listing_failing_without_a_filter_is_unavailable(client, monkeyp
     async def failing(self, *args, **kwargs):
         raise RuntimeError("table read failed")
 
-    monkeypatch.setattr(HaikuRAG, "list_documents", failing)
+    monkeypatch.setattr(ReferenceRAG, "list_documents", failing)
     response = await client.get("/api/inspect/alpha/documents")
     assert response.status_code == 503
     assert response.json() == {"error": "table read failed"}

@@ -2,8 +2,8 @@ from contextlib import nullcontext
 
 import pytest
 
-from haiku.rag.config.models import AppConfig, LanceDBConfig
-from haiku_rag_app import main
+from reference_rag.config.models import AppConfig, LanceDBConfig
+from reference_rag_app import main
 from tests.support import served
 
 
@@ -15,9 +15,9 @@ async def test_health_names_the_databases_and_the_model(client):
 
 
 async def test_a_read_failing_in_one_database_is_reported_alone(monkeypatch, client):
-    import haiku.rag.store.info
+    import reference_rag.store.info
 
-    stats = haiku.rag.store.info.get_database_stats
+    stats = reference_rag.store.info.get_database_stats
     first = True
 
     async def failing_once(db, tag=None):
@@ -27,7 +27,7 @@ async def test_a_read_failing_in_one_database_is_reported_alone(monkeypatch, cli
             raise RuntimeError("stats read failed")
         return await stats(db, tag=tag)
 
-    monkeypatch.setattr(haiku.rag.store.info, "get_database_stats", failing_once)
+    monkeypatch.setattr(reference_rag.store.info, "get_database_stats", failing_once)
     entries = (await client.get("/api/databases")).json()["databases"]
     assert entries[0] == {
         "name": "alpha",
@@ -106,11 +106,11 @@ async def test_the_lifespan_closes_the_databases(app, client, error):
 
 
 async def test_the_served_app_is_configured_from_the_environment(monkeypatch, tmp_path):
-    import haiku.rag.telemetry
+    import reference_rag.telemetry
 
     configured: list[str] = []
     monkeypatch.setattr(
-        haiku.rag.telemetry,
+        reference_rag.telemetry,
         "configure",
         lambda service_name: configured.append(service_name),
     )
@@ -118,9 +118,9 @@ async def test_the_served_app_is_configured_from_the_environment(monkeypatch, tm
         lancedb=LanceDBConfig(databases={"only": str(tmp_path / "only.lancedb")})
     )
     monkeypatch.setattr(main, "get_config", lambda: config)
-    monkeypatch.setenv("HAIKU_RAG_APP_SESSIONS", str(tmp_path / "sessions.db"))
+    monkeypatch.setenv("REFERENCE_RAG_APP_SESSIONS", str(tmp_path / "sessions.db"))
     served = main.app()
-    assert configured == ["haiku-rag-app"]
+    assert configured == ["reference-rag-app"]
     assert served.state.config is config
     assert served.state.sessions.path == tmp_path / "sessions.db"
 
@@ -128,14 +128,14 @@ async def test_the_served_app_is_configured_from_the_environment(monkeypatch, tm
 async def test_the_served_app_traces_each_request(monkeypatch, tmp_path, exporter):
     import httpx
 
-    import haiku.rag.telemetry
+    import reference_rag.telemetry
 
-    monkeypatch.setattr(haiku.rag.telemetry, "configure", lambda service_name: None)
+    monkeypatch.setattr(reference_rag.telemetry, "configure", lambda service_name: None)
     config = AppConfig(
         lancedb=LanceDBConfig(databases={"only": str(tmp_path / "only.lancedb")})
     )
     monkeypatch.setattr(main, "get_config", lambda: config)
-    monkeypatch.setenv("HAIKU_RAG_APP_SESSIONS", str(tmp_path / "sessions.db"))
+    monkeypatch.setenv("REFERENCE_RAG_APP_SESSIONS", str(tmp_path / "sessions.db"))
     served = main.app()
     try:
         async with httpx.AsyncClient(

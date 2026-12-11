@@ -34,24 +34,24 @@ from docling_core.types.doc.document import (
 )
 from docling_core.types.doc.labels import DocItemLabel
 
-from haiku.rag.client.exceptions import UnsupportedSourceError
-from haiku.rag.config import AppConfig
-from haiku.rag.config.models import ModelConfig
-from haiku.rag.converters import docling_local, get_converter, text_utils
-from haiku.rag.converters.base import (
+from reference_rag.client.exceptions import UnsupportedSourceError
+from reference_rag.config import AppConfig
+from reference_rag.config.models import ModelConfig
+from reference_rag.converters import docling_local, get_converter, text_utils
+from reference_rag.converters.base import (
     flatten_inline_groups,
     vlm_api_headers,
     vlm_api_params,
     vlm_api_url,
 )
-from haiku.rag.converters.docling_local import DoclingLocalConverter
-from haiku.rag.converters.docling_serve import DoclingServeConverter
-from haiku.rag.converters.exceptions import (
+from reference_rag.converters.docling_local import DoclingLocalConverter
+from reference_rag.converters.docling_serve import DoclingServeConverter
+from reference_rag.converters.exceptions import (
     ConversionFailedError,
     ConversionTimeoutError,
     ConverterWedgedError,
 )
-from haiku.rag.converters.text_utils import (
+from reference_rag.converters.text_utils import (
     TextFileHandler,
     docling_safe_name,
     read_text,
@@ -460,7 +460,7 @@ class TestConverterFactory:
         monkeypatch.setitem(sys.modules, "docling", None)
         config = AppConfig()
         config.processing.converter = "docling-local"
-        with pytest.raises(ImportError, match=r"haiku\.rag-slim\[docling\]"):
+        with pytest.raises(ImportError, match=r"reference-rag-slim\[docling\]"):
             get_converter(config)
 
     def test_invalid_converter_raises_error(self):
@@ -762,7 +762,7 @@ class TestDoclingLocalConverter:
     async def test_convert_file_keeps_a_wrapped_os_error_retryable(
         self, converter, tmp_path, monkeypatch
     ):
-        from haiku.rag.converters.docling_local import DoclingLocalConverter
+        from reference_rag.converters.docling_local import DoclingLocalConverter
 
         async def failing(self, path, source_uri, content=None):
             try:
@@ -1073,7 +1073,7 @@ class TestDoclingLocalConverter:
         assert isinstance(md_bo, MarkdownBackendOptions)
         agent = (html_bo.headers or {}).get("User-Agent")
         assert agent, "remote image fetch must identify itself"
-        assert "haiku.rag" in agent
+        assert "reference-rag" in agent
         # docling's Markdown backend has no headers field and drops the keyword
         # silently, so markdown remote images cannot carry an agent yet.
         assert "headers" not in type(md_bo).model_fields
@@ -1276,7 +1276,7 @@ class TestDoclingLocalConverter:
 
         Slow — runs docling-local against a multi-page PDF several times.
         """
-        from haiku.rag.converters.pdf_split import convert_pdf_with_splitting
+        from reference_rag.converters.pdf_split import convert_pdf_with_splitting
 
         pdf_path = Path(__file__).parent.parent / "data" / "doclaynet.pdf"
         config.processing.conversion_options.do_ocr = False
@@ -1479,10 +1479,10 @@ Use `my_func` for snake_case_name and & stuff, *emphasis* first.
 """
 
 PROPERTY_HTML = """<!doctype html><html><body>
-<p>The <b>haiku.rag</b> guide (<a href="https://example.com/v1">version 0.1.0</a>)
+<p>The <b>reference-rag</b> guide (<a href="https://example.com/v1">version 0.1.0</a>)
 opens before its first heading and links to <a href="https://example.com/s">search</a>.</p>
 <h2>A <code>code</code> heading with an <a href="https://example.com/b">anchor</a></h2>
-<p>Use <code>haiku_rag.search</code> for snake_case and an
+<p>Use <code>reference_rag.search</code> for snake_case and an
 <a href="https://example.com">inline link</a> with &amp; entities.</p>
 <figure>
   <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="/>
@@ -1555,7 +1555,7 @@ def _build_docx(path: Path) -> Path:
     heading.add_run(" heading with mixed runs")
     body = document.add_paragraph()
     body.add_run("Use ")
-    body.add_run("haiku_rag.search").bold = True
+    body.add_run("reference_rag.search").bold = True
     body.add_run(" for snake_case and & entities.")
     first = document.add_paragraph(style="List Bullet")
     first.add_run("First ")
@@ -1581,17 +1581,17 @@ class TestInlineGroups:
 
     async def test_inline_markup_flattens_into_one_item(self, converter):
         md = (
-            "By default, `haiku.rag` uses the configured embedder.\n\n"
+            "By default, `reference-rag` uses the configured embedder.\n\n"
             "## [0.68.0] - 2026-07-24\n\n"
             "- A bullet with `code` and a [link](https://example.com) inside.\n\n"
-            "[0.68.0]: https://github.com/ggozad/haiku.rag/releases\n"
+            "[0.68.0]: https://github.com/Kyle1708/reference-rag/releases\n"
         )
 
         doc = await converter.convert_text(md, name="test.md")
 
         texts = [getattr(item, "text", None) for item, _ in doc.iterate_items()]
         assert "" not in texts
-        assert "By default, `haiku.rag` uses the configured embedder." in texts
+        assert "By default, `reference-rag` uses the configured embedder." in texts
         assert "0.68.0 - 2026-07-24" in texts
         assert (
             "A bullet with `code` and a [link](https://example.com/) inside." in texts
@@ -2664,7 +2664,7 @@ class TestConversionTimeout:
         """
         import threading
 
-        from haiku.rag.converters import docling_local
+        from reference_rag.converters import docling_local
 
         docling_local._WEDGED.clear()
         monkeypatch.setattr(docling_local, "_CONVERTER_LOCK", threading.Lock())
@@ -2721,7 +2721,7 @@ class TestConversionTimeout:
 
         from docling_core.types.doc.document import DoclingDocument
 
-        from haiku.rag.converters import docling_local
+        from reference_rag.converters import docling_local
 
         class PolledLock:
             def __init__(self):
@@ -2782,7 +2782,7 @@ class TestConversionTimeout:
     ):
         """A `TimeoutError` from inside docling is not the configured deadline:
         it keeps its cause and leaves later conversions alone."""
-        from haiku.rag.converters import docling_local
+        from reference_rag.converters import docling_local
 
         converter = DoclingLocalConverter(config)
         pdf = tmp_path / "doc.pdf"
@@ -2808,7 +2808,7 @@ class TestConversionTimeout:
         """HTML and Markdown convert on isolated converters that never take
         `_CONVERTER_LOCK`, so abandoning one does not disable PDF conversion."""
 
-        from haiku.rag.converters import docling_local
+        from reference_rag.converters import docling_local
 
         config.processing.conversion_timeout = 0.05
         converter = DoclingLocalConverter(config)
@@ -2827,7 +2827,7 @@ class TestConversionTimeout:
         """`convert_pdf_with_splitting` must not relabel the deadline as a
         parse failure."""
 
-        from haiku.rag.converters.pdf_split import convert_pdf_with_splitting
+        from reference_rag.converters.pdf_split import convert_pdf_with_splitting
 
         config.processing.conversion_timeout = 0.05
         config.processing.conversion_options.do_ocr = False
@@ -2842,7 +2842,7 @@ class TestConversionTimeout:
 
     def test_timeout_has_a_default(self):
         """The bound applies without configuration."""
-        from haiku.rag.config.models import AppConfig
+        from reference_rag.config.models import AppConfig
 
         assert AppConfig().processing.conversion_timeout == 600.0
 
@@ -2856,7 +2856,7 @@ class TestConversionTimeout:
         import asyncio
         import time
 
-        from haiku.rag.converters import docling_local
+        from reference_rag.converters import docling_local
 
         config.processing.conversion_timeout = 0.8
         pdf = tmp_path / "doc.pdf"
@@ -2896,7 +2896,7 @@ class TestConversionTimeout:
         import asyncio
         import threading
 
-        from haiku.rag.converters import docling_local
+        from reference_rag.converters import docling_local
 
         config.processing.conversion_timeout = 5
         pdf = tmp_path / "doc.pdf"
@@ -2991,7 +2991,7 @@ class TestConversionTimeout:
         import logging
         import threading
 
-        from haiku.rag.converters import docling_local
+        from reference_rag.converters import docling_local
 
         config.processing.conversion_timeout = 0.3
         pdf = tmp_path / "doc.pdf"
@@ -3017,7 +3017,7 @@ class TestConversionTimeout:
         # Nothing is left to receive the exception, so the record is the only
         # account of it and the test owns it.
         with caplog.at_level(
-            logging.ERROR, logger="haiku.rag.converters.docling_local"
+            logging.ERROR, logger="reference_rag.converters.docling_local"
         ):
             await asyncio.sleep(0.6)
 
@@ -3025,7 +3025,7 @@ class TestConversionTimeout:
         records = [
             r
             for r in caplog.records
-            if r.name == "haiku.rag.converters.docling_local"
+            if r.name == "reference_rag.converters.docling_local"
             and r.levelno == logging.ERROR
         ]
         assert len(records) == 1
@@ -3119,7 +3119,7 @@ class TestConversionTimeout:
         import asyncio
         import threading
 
-        from haiku.rag.converters import docling_local
+        from reference_rag.converters import docling_local
 
         config.processing.conversion_timeout = 0.2
         pdf = tmp_path / "doc.pdf"
@@ -3165,7 +3165,7 @@ class TestConversionTimeout:
         import asyncio
         import threading
 
-        from haiku.rag.converters import docling_local
+        from reference_rag.converters import docling_local
 
         config.processing.conversion_timeout = 0.2
         pdf = tmp_path / "doc.pdf"
@@ -3213,7 +3213,7 @@ class TestConversionTimeout:
         import asyncio
         import threading
 
-        from haiku.rag.converters import docling_local
+        from reference_rag.converters import docling_local
 
         config.processing.conversion_timeout = 30
         holder_pdf = tmp_path / "holder.pdf"
@@ -3272,8 +3272,8 @@ _SHUTDOWN_PROGRAM = """
 import asyncio, sys, threading
 from pathlib import Path
 
-from haiku.rag.config.models import AppConfig
-from haiku.rag.converters.docling_local import DoclingLocalConverter
+from reference_rag.config.models import AppConfig
+from reference_rag.converters.docling_local import DoclingLocalConverter
 
 
 async def main():

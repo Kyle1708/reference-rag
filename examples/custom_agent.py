@@ -1,4 +1,4 @@
-"""Custom agent using the native haiku.rag RAG capability.
+"""Custom agent using the native reference-rag RAG capability.
 
 Demonstrates composing native Pydantic AI capabilities into an agent, and what a
 multi-turn conversation needs to carry between runs.
@@ -6,7 +6,7 @@ multi-turn conversation needs to carry between runs.
 Requirements:
     - An Ollama instance running locally (default embedder)
     - An Anthropic API key (for the QA model) or adjust the model below
-    - A haiku.rag database with documents already ingested
+    - A reference-rag database with documents already ingested
 
 Usage:
     uv run python examples/custom_agent.py /path/to/db.lancedb
@@ -21,9 +21,9 @@ from typing import Any
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelMessage
 
-from haiku.rag.capabilities.compaction import create_capability as compaction
-from haiku.rag.capabilities.policy import create_capability as citation_policy
-from haiku.rag.capabilities.rag import create_capability as rag
+from reference_rag.capabilities.compaction import create_capability as compaction
+from reference_rag.capabilities.policy import create_capability as citation_policy
+from reference_rag.capabilities.rag import create_capability as rag
 
 
 @dataclass

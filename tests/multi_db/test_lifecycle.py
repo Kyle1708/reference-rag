@@ -6,15 +6,15 @@ import pytest
 from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.session import FederatedSession, SingleDatabaseSession
-from haiku.rag.config import get_config
-from haiku.rag.store.exceptions import (
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.session import FederatedSession, SingleDatabaseSession
+from reference_rag.config import get_config
+from reference_rag.store.exceptions import (
     AmbiguousDatabaseError,
     ReadOnlyError,
     SourceUnavailableError,
 )
-from haiku.rag.store.models import Chunk
+from reference_rag.store.models import Chunk
 from tests.multi_db.helpers import (
     _config,
     _seed,
@@ -30,7 +30,7 @@ class TestOpeningDatabases:
         for name in names:
             await _seed(config, name, [f"{name} document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert isinstance(rag._session, FederatedSession)
             barrier = asyncio.Barrier(len(names))
             open_one = rag._session._open
@@ -52,7 +52,7 @@ class TestOpeningDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         config.lancedb.databases["beta"] = str(tmp_path / "absent.lancedb")
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             with pytest.raises(SourceUnavailableError, match="beta"):
                 await rag.clients_for(["alpha", "beta"])
 
@@ -67,7 +67,7 @@ class TestOpeningDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert isinstance(rag._session, FederatedSession)
             open_one = rag._session._open
             alpha_open = asyncio.Event()
@@ -97,7 +97,7 @@ class TestOpeningDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        rag = HaikuRAG(config=config)
+        rag = ReferenceRAG(config=config)
         async with rag:
             assert rag.source_names == ("alpha", "beta")
 
@@ -131,7 +131,7 @@ class TestOpeningDatabases:
 
         monkeypatch.setattr(SingleDatabaseSession, "list_documents", listing)
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             with pytest.raises(ReadOnlyError, match="beta"):
                 await rag.list_documents()
 
@@ -144,7 +144,7 @@ class TestOpeningDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             clients = await rag.clients_for(["alpha", "alpha", "beta"])
 
         assert [client.source for client in clients] == ["alpha", "beta"]
@@ -154,7 +154,7 @@ class TestOpeningDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             results = await rag.search(
                 "cats", limit=10, search_type="fts", sources=["alpha", "alpha"]
             )
@@ -167,7 +167,7 @@ class TestOpeningDatabases:
         config = _config(tmp_path, ["alpha"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             covering = await rag.clients_covering(["alpha", "alpha"])
 
         assert [client.source for client in covering] == ["alpha"]
@@ -181,10 +181,10 @@ class TestReportingWhereADatabaseIs:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as covering:
+        async with ReferenceRAG(config=config) as covering:
             assert covering.location is None
 
-        async with HaikuRAG(config=config, sources=["alpha"]) as one:
+        async with ReferenceRAG(config=config, sources=["alpha"]) as one:
             assert one.location == tmp_path / "alpha.lancedb"
 
 
@@ -199,7 +199,7 @@ class TestClosingASet:
         released: list[str] = []
         drained: list[str] = []
 
-        async with HaikuRAG(config=config, read_only=True) as rag:
+        async with ReferenceRAG(config=config, read_only=True) as rag:
             assert isinstance(rag._session, FederatedSession)
             await rag.clients_for(["alpha", "beta"])
             for name, session in rag._session._sessions.items():
@@ -229,7 +229,7 @@ class TestBorrowedDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             (alpha,) = await rag.clients_for(["alpha"])
             store = alpha.store
 
@@ -251,7 +251,7 @@ class TestBorrowedDatabases:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             (alpha,) = await rag.clients_for(["alpha"])
             borrowed = alpha.store
 
@@ -275,7 +275,7 @@ class TestBorrowedDatabases:
             async def aclose(self):
                 closed.append("reranker")
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             (alpha,) = await rag.clients_for(["alpha"])
             alpha.__dict__["_own_reranker"] = Reranker()
 
@@ -290,7 +290,7 @@ class TestReleasingAClient:
         config = _config(tmp_path, ["alpha"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        rag = HaikuRAG(config=config)
+        rag = ReferenceRAG(config=config)
         await rag.__aenter__()
         assert rag.store.db.is_open()
 
@@ -303,7 +303,7 @@ class TestReleasingAClient:
         config = _config(tmp_path, ["alpha"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        await HaikuRAG(config=config).aclose()
+        await ReferenceRAG(config=config).aclose()
 
     async def test_aclose_twice_releases_every_database_once(self, tmp_path):
         config = _config(tmp_path, ["alpha", "beta"])
@@ -312,7 +312,7 @@ class TestReleasingAClient:
 
         closed: list[str] = []
 
-        rag = HaikuRAG(config=config)
+        rag = ReferenceRAG(config=config)
         await rag.__aenter__()
         alpha, beta = await rag.clients_for(["alpha", "beta"])
         assert alpha.store.db.is_open()
@@ -337,7 +337,7 @@ class TestReleasingAClient:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             with pytest.raises(AmbiguousDatabaseError, match="aclose"):
                 rag.close()
 
@@ -346,7 +346,7 @@ class TestSharingTheReranker:
     async def test_the_set_builds_and_closes_one_reranker(self, tmp_path, monkeypatch):
         """A local reranker loads model weights; the set builds one and shares
         it."""
-        import haiku.rag.client.client as client_module
+        import reference_rag.client.client as client_module
 
         built: list[object] = []
         closed: list[object] = []
@@ -364,7 +364,7 @@ class TestSharingTheReranker:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             alpha, beta = await rag.clients_for(["alpha", "beta"])
 
             assert alpha.reranker is beta.reranker is rag.reranker
@@ -380,7 +380,7 @@ class TestLazyOpening:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert rag._clients == {}
 
     async def test_only_the_selected_database_opens(self, tmp_path):
@@ -388,7 +388,7 @@ class TestLazyOpening:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             await rag.search("cats", search_type="fts", sources=["alpha"])
             assert list(rag._clients) == ["alpha"]
 
@@ -397,7 +397,7 @@ class TestLazyOpening:
         config = _config(tmp_path, ["alpha", "missing"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             results = await rag.search("cats", search_type="fts", sources=["alpha"])
 
         assert [r.source for r in results] == ["alpha"]
@@ -406,7 +406,7 @@ class TestLazyOpening:
         config = _config(tmp_path, ["alpha", "missing"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             with pytest.raises(SourceUnavailableError, match="missing"):
                 await rag.search("cats", search_type="fts")
 
@@ -418,9 +418,9 @@ class TestReadOnlyMode:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config, read_only=True) as rag:
+        async with ReferenceRAG(config=config, read_only=True) as rag:
             assert rag.is_read_only is True
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert rag.is_read_only is False
 
 
@@ -431,7 +431,7 @@ class TestFailureNaming:
         config = _config(tmp_path, ["alpha"])
 
         with pytest.raises(SourceUnavailableError, match="alpha") as caught:
-            async with HaikuRAG(config=config):
+            async with ReferenceRAG(config=config):
                 pass
 
         assert str(tmp_path) not in str(caught.value)
@@ -440,17 +440,17 @@ class TestFailureNaming:
     async def test_a_missing_default_database_names_the_remedy(self, tmp_path):
         """The location stays out of the message; the way to create the
         database does not."""
-        from haiku.rag.config.models import AppConfig, StorageConfig
+        from reference_rag.config.models import AppConfig, StorageConfig
 
         config = AppConfig(storage=StorageConfig(data_dir=tmp_path / "empty"))
 
         with pytest.raises(SourceUnavailableError) as caught:
-            async with HaikuRAG(config=config):
+            async with ReferenceRAG(config=config):
                 pass
 
         message = str(caught.value)
-        assert "database 'haiku.rag' does not exist" in message
-        assert "haiku-rag init" in message
+        assert "database 'reference-rag' does not exist" in message
+        assert "reference-rag init" in message
         assert "create=True" in message
         assert str(tmp_path) not in message
         assert caught.value.__cause__ is None
@@ -458,7 +458,7 @@ class TestFailureNaming:
     async def test_a_database_given_as_a_path_keeps_its_error(self, tmp_path):
         """The caller gave the path, so the error may name it."""
         with pytest.raises(FileNotFoundError):
-            async with HaikuRAG(tmp_path / "nope.lancedb"):
+            async with ReferenceRAG(tmp_path / "nope.lancedb"):
                 pass
 
     async def test_the_location_is_absent_from_the_whole_chain(self, tmp_path):
@@ -466,7 +466,7 @@ class TestFailureNaming:
         await _seed(config, "alpha", ["alpha document about cats"])
 
         with pytest.raises(SourceUnavailableError) as caught:
-            async with HaikuRAG(config=config) as rag:
+            async with ReferenceRAG(config=config) as rag:
                 await rag.search("cats", search_type="fts")
 
         rendered = str(caught.value)
@@ -484,13 +484,13 @@ class TestCreatingNeedsOneDatabase:
         config = _config(tmp_path, ["alpha", "beta"])
 
         with pytest.raises(AmbiguousDatabaseError, match="alpha, beta"):
-            async with HaikuRAG(config=config, create=True):
+            async with ReferenceRAG(config=config, create=True):
                 pass
 
     async def test_naming_one_of_the_set_creates_it(self, tmp_path):
         config = _config(tmp_path, ["alpha", "beta"])
 
-        async with HaikuRAG(config=config, create=True, sources=["alpha"]) as rag:
+        async with ReferenceRAG(config=config, create=True, sources=["alpha"]) as rag:
             assert await rag.count_documents() == 0
 
         assert (tmp_path / "alpha.lancedb").exists()
@@ -501,7 +501,7 @@ class TestCreatingNeedsOneDatabase:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert await rag.count_documents() == 2
 
 
@@ -513,7 +513,7 @@ class TestOperationsThatNeedOneDatabase:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             with pytest.raises(AmbiguousDatabaseError, match="alpha, beta"):
                 await rag.create_document("orphan")
             with pytest.raises(AmbiguousDatabaseError, match="clients_for"):
@@ -529,7 +529,7 @@ class TestOperationsThatNeedOneDatabase:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha one"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             for name in (
                 "store",
                 "document_repository",
@@ -549,7 +549,7 @@ class TestOperationsThatNeedOneDatabase:
         written = DoclingDocument(name="written")
         written.add_text(label=DocItemLabel.TEXT, text="written")
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             alpha = (await rag.clients_for(["alpha"]))[0]
             assert alpha.is_read_only is False
             document = await alpha.import_document(
@@ -584,7 +584,7 @@ class TestDatabaseIndependentWork:
             label=DocItemLabel.TEXT, text="Boltzmann machines are energy based."
         )
 
-        async with HaikuRAG(config=config, read_only=True) as rag:
+        async with ReferenceRAG(config=config, read_only=True) as rag:
             chunks = await rag.chunk(doc)
 
         assert opened == []
@@ -595,7 +595,7 @@ class TestDatabaseIndependentWork:
     ):
         """The parent owns the embedder it built, so leaving the context closes
         it, once."""
-        from haiku.rag.embeddings import EmbedderWrapper
+        from reference_rag.embeddings import EmbedderWrapper
 
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha one"])
@@ -609,7 +609,7 @@ class TestDatabaseIndependentWork:
 
         monkeypatch.setattr(EmbedderWrapper, "aclose", counting)
 
-        rag = HaikuRAG(config=config, read_only=True)
+        rag = ReferenceRAG(config=config, read_only=True)
         async with rag:
             built = rag.embedder
             assert rag.embedder is built
@@ -621,7 +621,7 @@ class TestDatabaseIndependentWork:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha one"])
 
-        rag = HaikuRAG(config=config, read_only=True)
+        rag = ReferenceRAG(config=config, read_only=True)
         async with rag:
             first = rag.embedder
         async with rag:
@@ -630,7 +630,7 @@ class TestDatabaseIndependentWork:
     async def test_re_entering_one_database_builds_a_fresh_embedder(self, temp_db_path):
         """One database opens a new store on re-entry, and the embedder is that
         store's."""
-        rag = HaikuRAG(temp_db_path, create=True)
+        rag = ReferenceRAG(temp_db_path, create=True)
         async with rag:
             first = rag.embedder
             assert first is rag.store.embedder
@@ -643,5 +643,5 @@ class TestDatabaseIndependentWork:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha one"])
 
-        async with HaikuRAG(config=config, read_only=True) as rag:
+        async with ReferenceRAG(config=config, read_only=True) as rag:
             assert "embedder" not in rag.__dict__

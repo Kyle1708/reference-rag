@@ -8,16 +8,16 @@ import httpx
 import pytest
 from httpx import ASGITransport
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import AppConfig, QueueConfig
-from haiku.rag.ingester.app import IngesterApp
-from haiku.rag.ingester.pollers.manager import PollerManager
-from haiku.rag.ingester.queue.migrations import open_queue
-from haiku.rag.ingester.queue.models import Job, JobOp, JobStatus, SyncRow
-from haiku.rag.ingester.queue.repository import JobRepo, SyncStateRepo
-from haiku.rag.ingester.workers.pool import WorkerPool
-from haiku.rag.store.models.document import Document
-from haiku.rag.uri import uri_to_path
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import AppConfig, QueueConfig
+from reference_rag.ingester.app import IngesterApp
+from reference_rag.ingester.pollers.manager import PollerManager
+from reference_rag.ingester.queue.migrations import open_queue
+from reference_rag.ingester.queue.models import Job, JobOp, JobStatus, SyncRow
+from reference_rag.ingester.queue.repository import JobRepo, SyncStateRepo
+from reference_rag.ingester.workers.pool import WorkerPool
+from reference_rag.store.models.document import Document
+from reference_rag.uri import uri_to_path
 
 
 @pytest.fixture
@@ -50,7 +50,7 @@ def sync(engine):
 
 @pytest.fixture
 def use_client(monkeypatch):
-    """Make IngesterApp's internally-created HaikuRAG resolve to the given
+    """Make IngesterApp's internally-created ReferenceRAG resolve to the given
     mock client. Call again to swap the client for a later run in the same
     test."""
 
@@ -65,7 +65,7 @@ def use_client(monkeypatch):
         # The app opens each database through `_covering`: the double stands
         # in for it.
         monkeypatch.setattr(
-            "haiku.rag.client.HaikuRAG",
+            "reference_rag.client.ReferenceRAG",
             covering_stub(lambda scope, *a, **k: _cm(scope)),
         )
 
@@ -141,15 +141,15 @@ class FakeEntryPoint:
 
 
 def covering_stub(covering) -> MagicMock:
-    """A HaikuRAG double whose `_covering` is `covering`."""
+    """A ReferenceRAG double whose `_covering` is `covering`."""
     stub = MagicMock()
     stub._covering = covering
     return stub
 
 
 def _mock_client() -> AsyncMock:
-    """A HaikuRAG double that keeps ingested documents for lookup and listing."""
-    client = AsyncMock(spec=HaikuRAG)
+    """A ReferenceRAG double that keeps ingested documents for lookup and listing."""
+    client = AsyncMock(spec=ReferenceRAG)
     counter = {"n": 0}
     stored: dict[str, Document] = {}
 
@@ -336,7 +336,7 @@ class _FailsToCloseOnce(_Opened):
 
 
 def _api(app: IngesterApp, auth_token: str | None = None) -> httpx.AsyncClient:
-    from haiku.rag.ingester.api.server import build_app
+    from reference_rag.ingester.api.server import build_app
 
     return httpx.AsyncClient(
         transport=ASGITransport(app=build_app(app._api_state(), auth_token=auth_token)),

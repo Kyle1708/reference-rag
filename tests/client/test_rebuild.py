@@ -5,8 +5,8 @@ from typing import TypedDict
 
 import pytest
 
-from haiku.rag.client import HaikuRAG, RebuildMode
-from haiku.rag.config import get_config
+from reference_rag.client import RebuildMode, ReferenceRAG
+from reference_rag.config import get_config
 from tests.conftest import (
     capture_logs,
     for_path,
@@ -27,7 +27,7 @@ class ChunkData(TypedDict):
 @pytest.mark.vcr()
 async def test_rebuild_full(qa_corpus: list[dict[str, str]], temp_db_path):
     """Test full rebuild: converts, chunks, and embeds all documents."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content=qa_corpus[0]["document_extracted"])
         assert doc.id is not None
         assert doc.docling_document is not None
@@ -59,7 +59,7 @@ async def test_rebuild_full(qa_corpus: list[dict[str, str]], temp_db_path):
 @pytest.mark.vcr()
 async def test_rebuild_embed_only(qa_corpus: list[dict[str, str]], temp_db_path):
     """Test embed-only rebuild: keeps chunks, only regenerates embeddings."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content=qa_corpus[0]["document_extracted"])
         assert doc.id is not None
         original_docling_json = doc.docling_document
@@ -111,7 +111,7 @@ async def test_rebuild_embed_only_multi_doc_streams_via_staging(
     - the rebuild yields every document with chunks, and
     - the recreated chunks table carries an FTS index covering its rows.
     """
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc1 = await client.create_document(content=qa_corpus[0]["document_extracted"])
         doc2 = await client.create_document(content=qa_corpus[1]["document_extracted"])
         assert doc1.id is not None and doc2.id is not None
@@ -171,9 +171,9 @@ async def test_rebuild_drops_leftover_staging_table(
     marker). On the next rebuild ``_resolve_rebuild_recovery`` should drop
     the partial staging — the live chunks table is still authoritative.
     """
-    from haiku.rag.client.rebuild import _StagingChunkRecord
+    from reference_rag.client.rebuild import _StagingChunkRecord
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content=qa_corpus[0]["document_extracted"])
         assert doc.id is not None
 
@@ -209,7 +209,7 @@ async def test_rebuild_resumes_phase2_from_staging_after_crash(
     before any phase-2 batch flushed). The rebuild must reconstruct the
     chunks table from staging without losing data.
     """
-    from haiku.rag.client.rebuild import (
+    from reference_rag.client.rebuild import (
         _StagingChunkRecord,
         _StagingMarkerRecord,
     )
@@ -221,7 +221,7 @@ async def test_rebuild_resumes_phase2_from_staging_after_crash(
     config = get_config().model_copy(deep=True)
     config.storage.auto_vacuum = False
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         doc = await client.create_document(content=qa_corpus[0]["document_extracted"])
         assert doc.id is not None
         original_chunks = await client.chunk_repository.get_by_document_id(doc.id)
@@ -284,8 +284,8 @@ def test_staging_chunk_record_mirrors_chunk_record_schema():
     ``_StagingChunkRecord``, embed-only rebuilds will silently drop that
     column on every crash-recovery cycle. This test fails loudly instead.
     """
-    from haiku.rag.client.rebuild import _StagingChunkRecord
-    from haiku.rag.store.schema import ChunkRecordBase
+    from reference_rag.client.rebuild import _StagingChunkRecord
+    from reference_rag.store.schema import ChunkRecordBase
 
     expected = set(ChunkRecordBase.model_fields) - {"content_fts", "vector"}
     assert set(_StagingChunkRecord.model_fields) == expected
@@ -298,9 +298,9 @@ async def test_rebuild_drops_orphan_marker(temp_db_path):
     tables before any embed call, and the empty database has no documents
     to embed.
     """
-    from haiku.rag.client.rebuild import _StagingMarkerRecord
+    from reference_rag.client.rebuild import _StagingMarkerRecord
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         marker = await client.store.db.create_table(
             "chunks_rebuild_marker", schema=_StagingMarkerRecord
         )
@@ -327,12 +327,12 @@ async def test_rebuild_non_embed_mode_drops_staging_recovery_state(
     different source (e.g. the stored docling blob), so the staging copy is
     not useful.
     """
-    from haiku.rag.client.rebuild import (
+    from reference_rag.client.rebuild import (
         _StagingChunkRecord,
         _StagingMarkerRecord,
     )
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content=qa_corpus[0]["document_extracted"])
         assert doc.id is not None
 
@@ -362,10 +362,10 @@ async def test_rebuild_embed_only_covers_the_index_from_the_first_flush(
     from docling_core.types.doc.document import DoclingDocument
     from docling_core.types.doc.labels import DocItemLabel
 
-    from haiku.rag import embeddings as embeddings_module
-    from haiku.rag.client import rebuild as rebuild_module
-    from haiku.rag.config import get_config
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag import embeddings as embeddings_module
+    from reference_rag.client import rebuild as rebuild_module
+    from reference_rag.config import get_config
+    from reference_rag.store.models.chunk import Chunk
 
     monkeypatch.setattr(rebuild_module, "_REBUILD_BATCH_SIZE", 1)
 
@@ -377,7 +377,7 @@ async def test_rebuild_embed_only_covers_the_index_from_the_first_flush(
 
     monkeypatch.setattr(embeddings_module, "embed_chunks", keep_embeddings)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         dim = get_config().embeddings.model.vector_dim
         for name in ("one", "two"):
             doc = DoclingDocument(name=name)
@@ -408,7 +408,7 @@ async def test_rebuild_embed_only_skips_unchanged(
     qa_corpus: list[dict[str, str]], temp_db_path
 ):
     """Test embed-only rebuild skips chunks with unchanged embeddings."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content=qa_corpus[0]["document_extracted"])
         assert doc.id is not None
 
@@ -461,7 +461,7 @@ async def test_rebuild_embed_only_with_changed_vector_dim(
     from pydantic import Field
 
     # Step 1: Create a database with normal 2560-dim embeddings
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content=qa_corpus[0]["document_extracted"])
         assert doc.id is not None
 
@@ -525,7 +525,7 @@ async def test_rebuild_embed_only_with_changed_vector_dim(
     # Step 3: Open with skip_validation (different config) and run embed-only rebuild
     # This should work: Store should use stored vector_dim for reading,
     # then rebuild should migrate to new dimension
-    async with HaikuRAG(temp_db_path, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, skip_validation=True) as client:
         processed_ids = [
             doc_id
             async for doc_id in client.rebuild_database(mode=RebuildMode.EMBED_ONLY)
@@ -554,7 +554,7 @@ async def test_rebuild_embed_only_with_changed_vector_dim(
 @pytest.mark.vcr()
 async def test_rebuild_rechunk(qa_corpus: list[dict[str, str]], temp_db_path):
     """Test rechunk rebuild: re-chunks from content without accessing source files."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content=qa_corpus[0]["document_extracted"])
         assert doc.id is not None
         assert doc.docling_document is not None
@@ -601,7 +601,7 @@ async def test_rebuild_full_with_accessible_source(temp_db_path):
     revision and MD5 short-circuits instead of returning the document
     untouched.
     """
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             source_path = Path(temp_dir) / "source.txt"
             source_path.write_text("Fresh content from an accessible file source.")
@@ -640,12 +640,12 @@ async def test_rebuild_title_only_reads_structural_title(temp_db_path):
     from docling_core.types.doc.document import DoclingDocument
     from docling_core.types.doc.labels import DocItemLabel
 
-    from haiku.rag.store.models.document import Document
+    from reference_rag.store.models.document import Document
 
     docling_doc = DoclingDocument(name="structured")
     docling_doc.add_text(label=DocItemLabel.TITLE, text="The Stored Title")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = Document(content="body text", metadata={})
         doc.set_docling(docling_doc)
         created = await client.document_repository.create(doc)
@@ -665,21 +665,21 @@ async def test_rebuild_title_only_reads_structural_title(temp_db_path):
 async def test_rebuild_title_only_writes_one_meta_version_per_batch(
     temp_db_path, monkeypatch
 ):
-    from haiku.rag.client import rebuild as rebuild_module
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client import rebuild as rebuild_module
+    from reference_rag.config import AppConfig
+    from reference_rag.store.models.document import Document
 
     monkeypatch.setattr(rebuild_module, "_REBUILD_BATCH_SIZE", 2)
 
     async def fake_generate_title(config, doc):
         return f"Title {doc.content}"
 
-    monkeypatch.setattr("haiku.rag.client.rebuild.generate_title", fake_generate_title)
+    monkeypatch.setattr("reference_rag.client.rebuild.generate_title", fake_generate_title)
 
     config = AppConfig()
     config.storage.auto_vacuum = False
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         docs = [
             await client.document_repository.create(Document(content=f"doc {i}"))
             for i in range(3)
@@ -701,17 +701,17 @@ async def test_rebuild_title_only_writes_one_meta_version_per_batch(
 
 
 async def test_rebuild_title_only_yields_only_saved_titles(temp_db_path, monkeypatch):
-    from haiku.rag.client import rebuild as rebuild_module
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client import rebuild as rebuild_module
+    from reference_rag.store.models.document import Document
 
     monkeypatch.setattr(rebuild_module, "_REBUILD_BATCH_SIZE", 2)
 
     async def fake_generate_title(config, doc):
         return "Saved"
 
-    monkeypatch.setattr("haiku.rag.client.rebuild.generate_title", fake_generate_title)
+    monkeypatch.setattr("reference_rag.client.rebuild.generate_title", fake_generate_title)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         for i in range(3):
             await client.document_repository.create(Document(content=f"doc {i}"))
 
@@ -731,9 +731,9 @@ async def test_rebuild_title_only_handles_llm_failure(temp_db_path, monkeypatch)
     the second succeeds. Rebuild must log-and-skip the failure, yield only
     the successful document, and persist its new title.
     """
-    from haiku.rag.store.models.document import Document
+    from reference_rag.store.models.document import Document
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Skip embedding — TITLE_ONLY only touches documents.
         doc1 = await client.document_repository.create(
             Document(content="doc one body", metadata={})
@@ -749,7 +749,7 @@ async def test_rebuild_title_only_handles_llm_failure(temp_db_path, monkeypatch)
             return "Second Title"
 
         monkeypatch.setattr(
-            "haiku.rag.client.rebuild.generate_title", fake_generate_title
+            "reference_rag.client.rebuild.generate_title", fake_generate_title
         )
 
         processed_ids = [
@@ -774,15 +774,15 @@ async def test_rebuild_title_only_skips_a_blank_generated_title(
     from pydantic_ai.messages import ModelResponse, TextPart
     from pydantic_ai.models.function import FunctionModel
 
-    from haiku.rag.store.models.document import Document
+    from reference_rag.store.models.document import Document
 
     monkeypatch.setattr(
-        "haiku.rag.utils.models.get_model",
+        "reference_rag.utils.models.get_model",
         lambda *a, **kw: FunctionModel(
             lambda messages, info: ModelResponse(parts=[TextPart("   ")])
         ),
     )
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.document_repository.create(Document(content="body"))
         assert doc.id is not None
 
@@ -808,9 +808,9 @@ async def test_rebuild_full_source_failure_falls_back_to_stored_content(
     """
     import logging
 
-    from haiku.rag.client import rebuild as rebuild_module
+    from reference_rag.client import rebuild as rebuild_module
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             source_path = Path(temp_dir) / "source.txt"
             source_path.write_text("Content that will vanish by rebuild time.")
@@ -859,12 +859,12 @@ async def test_rebuild_full_source_failure_falls_back_to_stored_content(
 async def test_rebuild_batch_size_flush(temp_db_path, monkeypatch, mode, content):
     """RECHUNK and FULL flush a full batch and the partial remainder, and yield
     every document."""
-    from haiku.rag.client import rebuild as rebuild_module
+    from reference_rag.client import rebuild as rebuild_module
 
     monkeypatch.setattr(rebuild_module, "_REBUILD_BATCH_SIZE", 2)
     flushes = _count_flushes(monkeypatch, rebuild_module)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         ids: list[str] = []
         for i in range(3):
             doc = await client.create_document(content=f"{content} {i}")
@@ -885,7 +885,7 @@ async def test_rebuild_descriptions_requires_description_mode(temp_db_path):
     """Calling rebuild --descriptions without `processing.pictures='description'`
     is a config error: the user has nothing to gain and the resulting state is
     indistinguishable from a plain --rechunk."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with pytest.raises(ValueError, match="processing.pictures"):
             async for _ in client.rebuild_database(mode=RebuildMode.DESCRIPTIONS):
                 pass
@@ -899,9 +899,9 @@ async def test_rebuild_descriptions_patches_blob_and_chunks(temp_db_path, monkey
     - the docling blob has the description in meta;
     - the chunk text picks it up;
     - the stored original is untouched, which set_docling would clear."""
-    from haiku.rag.client.documents import _store_document_with_chunks
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client.documents import _store_document_with_chunks
+    from reference_rag.config import AppConfig
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     docling_doc = docling_doc_with_picture()
@@ -909,7 +909,7 @@ async def test_rebuild_descriptions_patches_blob_and_chunks(temp_db_path, monkey
     config = AppConfig()
     config.processing.pictures = "description"
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         document = Document(content="x", uri="test://doc")
         document.set_docling(docling_doc)
         created = await _store_document_with_chunks(
@@ -935,12 +935,12 @@ async def test_rebuild_descriptions_patches_blob_and_chunks(temp_db_path, monkey
             return {ref: "A red square (mocked)." for ref in image_bytes_by_ref}
 
         monkeypatch.setattr(
-            "haiku.rag.client.rebuild.describe_pictures", fake_describe, raising=False
+            "reference_rag.client.rebuild.describe_pictures", fake_describe, raising=False
         )
         # The function is imported lazily inside _patch_picture_descriptions, so
         # patch the module-of-origin too.
         monkeypatch.setattr(
-            "haiku.rag.providers.picture_description.describe_pictures",
+            "reference_rag.providers.picture_description.describe_pictures",
             fake_describe,
         )
 
@@ -974,9 +974,9 @@ async def test_rebuild_descriptions_patches_blob_and_chunks(temp_db_path, monkey
 async def test_rebuild_descriptions_skips_already_described(temp_db_path, monkeypatch):
     """Pictures that already carry a description must not be re-sent to the
     VLM, so the operation is safe to re-run after a partial failure."""
-    from haiku.rag.client.documents import _store_document_with_chunks
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client.documents import _store_document_with_chunks
+    from reference_rag.config import AppConfig
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     docling_doc = docling_doc_with_picture()
@@ -991,7 +991,7 @@ async def test_rebuild_descriptions_skips_already_described(temp_db_path, monkey
     config = AppConfig()
     config.processing.pictures = "description"
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         document = Document(content="x", uri="test://doc")
         document.set_docling(docling_doc)
         created = await _store_document_with_chunks(
@@ -1006,7 +1006,7 @@ async def test_rebuild_descriptions_skips_already_described(temp_db_path, monkey
             return {ref: "Should not be used." for ref in image_bytes_by_ref}
 
         monkeypatch.setattr(
-            "haiku.rag.providers.picture_description.describe_pictures",
+            "reference_rag.providers.picture_description.describe_pictures",
             fake_describe,
         )
 
@@ -1032,13 +1032,13 @@ async def test_patch_picture_descriptions_returns_zero_for_doc_without_pictures(
     temp_db_path,
 ):
     """A document with no pictures returns 0 without ever calling the VLM."""
-    from haiku.rag.client.rebuild import _patch_picture_descriptions
-    from haiku.rag.config import AppConfig
+    from reference_rag.client.rebuild import _patch_picture_descriptions
+    from reference_rag.config import AppConfig
 
     config = AppConfig()
     config.processing.pictures = "description"
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         doc = await rag.create_document(content="Just text, no pictures.")
         assert doc.id is not None
         n = await _patch_picture_descriptions(writing(rag), doc)
@@ -1051,17 +1051,17 @@ async def test_patch_picture_descriptions_warns_on_missing_bytes(temp_db_path):
     and returns 0 instead of trying to drive the VLM with no input."""
     import logging
 
-    from haiku.rag.client.documents import _store_document_with_chunks
-    from haiku.rag.client.rebuild import _patch_picture_descriptions
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client.documents import _store_document_with_chunks
+    from reference_rag.client.rebuild import _patch_picture_descriptions
+    from reference_rag.config import AppConfig
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     docling_doc = docling_doc_with_picture()
     config = AppConfig()
     config.processing.pictures = "description"
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         document = Document(content="x", uri="test://doc")
         document.set_docling(docling_doc)
         created = await _store_document_with_chunks(
@@ -1076,7 +1076,7 @@ async def test_patch_picture_descriptions_warns_on_missing_bytes(temp_db_path):
             where=f"document_id = '{created.id}' AND label = 'picture'",
         )
 
-        from haiku.rag.client import rebuild as rebuild_module
+        from reference_rag.client import rebuild as rebuild_module
 
         with capture_logs(rebuild_module.logger, logging.WARNING) as records:
             n = await _patch_picture_descriptions(writing(rag), created)
@@ -1092,10 +1092,10 @@ async def test_patch_picture_descriptions_skips_when_all_already_described(
     not call the VLM and returns 0."""
     from docling_core.types.doc.document import DescriptionMetaField, PictureMeta
 
-    from haiku.rag.client.documents import _store_document_with_chunks
-    from haiku.rag.client.rebuild import _patch_picture_descriptions
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client.documents import _store_document_with_chunks
+    from reference_rag.client.rebuild import _patch_picture_descriptions
+    from reference_rag.config import AppConfig
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     docling_doc = docling_doc_with_picture()
@@ -1106,7 +1106,7 @@ async def test_patch_picture_descriptions_skips_when_all_already_described(
     config = AppConfig()
     config.processing.pictures = "description"
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         document = Document(content="x", uri="test://doc")
         document.set_docling(docling_doc)
         created = await _store_document_with_chunks(
@@ -1122,7 +1122,7 @@ async def test_patch_picture_descriptions_skips_when_all_already_described(
             return {}
 
         monkeypatch.setattr(
-            "haiku.rag.providers.picture_description.describe_pictures",
+            "reference_rag.providers.picture_description.describe_pictures",
             fake_describe,
         )
 
@@ -1136,16 +1136,16 @@ async def test_rebuild_descriptions_raises_when_blob_is_missing(
 ):
     """Documents without a stored docling blob can't be re-described —
     surface a clear error pointing the user at full rebuild instead."""
-    from haiku.rag.client.documents import _store_document_with_chunks
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client.documents import _store_document_with_chunks
+    from reference_rag.config import AppConfig
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     docling_doc = docling_doc_with_picture()
     config = AppConfig()
     config.processing.pictures = "description"
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         document = Document(content="x", uri="test://doc")
         document.set_docling(docling_doc)
         created = await _store_document_with_chunks(
@@ -1163,7 +1163,7 @@ async def test_rebuild_descriptions_raises_when_blob_is_missing(
                 pass
 
 
-async def _add_chunk(client: HaikuRAG, vector: list[float]) -> str:
+async def _add_chunk(client: ReferenceRAG, vector: list[float]) -> str:
     """Insert a chunk row directly, bypassing the embedder."""
     record = client.store.ChunkRecord(
         id="chunk-1",
@@ -1178,8 +1178,8 @@ async def _add_chunk(client: HaikuRAG, vector: list[float]) -> str:
     return record.id
 
 
-async def _stored_embedding_name(client: HaikuRAG) -> str:
-    from haiku.rag.store.repositories.settings import SettingsRepository
+async def _stored_embedding_name(client: ReferenceRAG) -> str:
+    from reference_rag.store.repositories.settings import SettingsRepository
 
     settings = await SettingsRepository(client.store).get_current_settings()
     return settings["embeddings"]["model"]["name"]
@@ -1187,31 +1187,31 @@ async def _stored_embedding_name(client: HaikuRAG) -> str:
 
 async def test_rebuild_set_embedder_works_on_empty_database(temp_db_path):
     """SET_EMBEDDER reconciles even with no documents (preflight must be bypassed)."""
-    from haiku.rag.app import HaikuRAGApp
-    from haiku.rag.config import AppConfig
+    from reference_rag.app import ReferenceRAGApp
+    from reference_rag.config import AppConfig
 
-    async with HaikuRAG(temp_db_path, create=True):
+    async with ReferenceRAG(temp_db_path, create=True):
         pass
 
     drift = AppConfig()
     drift.embeddings.model.name = "different-model"
 
-    app = HaikuRAGApp(scope=for_path(temp_db_path, drift), config=drift)
+    app = ReferenceRAGApp(scope=for_path(temp_db_path, drift), config=drift)
     await app.rebuild(mode=RebuildMode.SET_EMBEDDER)
 
-    async with HaikuRAG(temp_db_path, config=drift, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, config=drift, skip_validation=True) as client:
         assert await _stored_embedding_name(client) == "different-model"
 
 
 async def test_rebuild_set_embedder_records_an_embedder_where_none_was(
     temp_db_path,
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         settings = dict(client.store.stored_settings)
         del settings["embeddings"]
         await client.store.settings_table.update({"settings": json.dumps(settings)})
 
-    async with HaikuRAG(temp_db_path, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, skip_validation=True) as client:
         async for _ in client.rebuild_database(mode=RebuildMode.SET_EMBEDDER):
             pass
 
@@ -1222,16 +1222,16 @@ async def test_rebuild_set_embedder_records_an_embedder_where_none_was(
 
 async def test_rebuild_set_embedder_raises_on_vector_dim_mismatch(temp_db_path):
     """SET_EMBEDDER refuses when the vector dimension changed — a full rebuild is needed."""
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.exceptions import ConfigMismatchError
+    from reference_rag.config import AppConfig
+    from reference_rag.store.exceptions import ConfigMismatchError
 
-    async with HaikuRAG(temp_db_path, create=True):
+    async with ReferenceRAG(temp_db_path, create=True):
         pass
 
     drift = AppConfig()
     drift.embeddings.model.vector_dim = 9999
 
-    async with HaikuRAG(temp_db_path, config=drift, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, config=drift, skip_validation=True) as client:
         with pytest.raises(ConfigMismatchError):
             async for _ in client.rebuild_database(mode=RebuildMode.SET_EMBEDDER):
                 pass
@@ -1245,8 +1245,8 @@ async def test_rebuild_blocks_tag_operations(temp_db_path, monkeypatch):
     from docling_core.types.doc.document import DoclingDocument
     from docling_core.types.doc.labels import DocItemLabel
 
-    from haiku.rag.embeddings import EmbedderWrapper
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.embeddings import EmbedderWrapper
+    from reference_rag.store.models.chunk import Chunk
 
     async def fake_embed_documents(self, texts):
         result = []
@@ -1261,7 +1261,7 @@ async def test_rebuild_blocks_tag_operations(temp_db_path, monkeypatch):
     docling_doc = DoclingDocument(name="d")
     docling_doc.add_text(label=DocItemLabel.TEXT, text="body")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await client.import_document(
             docling_doc,
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -1303,9 +1303,9 @@ def _count_flushes(monkeypatch, rebuild_module) -> list[int]:
 
 @pytest.mark.vcr()
 async def test_flush_rebuild_batch_is_a_noop_without_documents(temp_db_path):
-    from haiku.rag.client.rebuild import _flush_rebuild_batch
+    from reference_rag.client.rebuild import _flush_rebuild_batch
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # A populated table makes "unchanged" distinguishable from "wiped".
         existing = await client.create_document(content="keep me")
         before = await client.store.documents_table.count_rows()
@@ -1332,18 +1332,18 @@ async def test_flush_rebuild_batch_writes_items_in_few_versions(
     """One delete and one picture read for the batch, and one add whenever the
     pictures gathered reach the threshold, picture bytes kept. Each document
     has one picture of the same size."""
-    from haiku.rag.client import rebuild as rebuild_module
-    from haiku.rag.client.documents import _store_document_with_chunks
-    from haiku.rag.client.rebuild import _flush_rebuild_batch, _hydrate
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.models.document import Document
-    from haiku.rag.store.repositories.document_item import DocumentItemRepository
+    from reference_rag.client import rebuild as rebuild_module
+    from reference_rag.client.documents import _store_document_with_chunks
+    from reference_rag.client.rebuild import _flush_rebuild_batch, _hydrate
+    from reference_rag.config import AppConfig
+    from reference_rag.store.models.document import Document
+    from reference_rag.store.repositories.document_item import DocumentItemRepository
     from tests.documents import docling_doc_with_picture
 
     config = AppConfig()
     config.storage.auto_vacuum = False
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         created = []
         for i in range(5):
             docling_doc = docling_doc_with_picture()
@@ -1404,12 +1404,12 @@ async def test_flush_rebuild_batch_writes_items_in_few_versions(
 
 
 async def test_mark_phase1_complete_is_idempotent(temp_db_path):
-    from haiku.rag.client.rebuild import (
+    from reference_rag.client.rebuild import (
         _STAGING_MARKER_TABLE_NAME,
         _mark_phase1_complete,
     )
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await _mark_phase1_complete(client)
         await _mark_phase1_complete(client)
 
@@ -1418,9 +1418,12 @@ async def test_mark_phase1_complete_is_idempotent(temp_db_path):
 
 
 async def test_populate_staging_returns_early_without_chunks_table(temp_db_path):
-    from haiku.rag.client.rebuild import _STAGING_TABLE_NAME, _populate_staging_table
+    from reference_rag.client.rebuild import (
+        _STAGING_TABLE_NAME,
+        _populate_staging_table,
+    )
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await client.store.db.drop_table("chunks")
 
         await _populate_staging_table(client)
@@ -1431,11 +1434,11 @@ async def test_populate_staging_returns_early_without_chunks_table(temp_db_path)
 
 async def test_hydrate_skips_documents_deleted_mid_rebuild(temp_db_path):
     """A document removed between listing and hydration is skipped."""
-    from haiku.rag.client.rebuild import _hydrate
-    from haiku.rag.store.models.document import Document
-    from haiku.rag.store.repositories.document import DocumentRepository
+    from reference_rag.client.rebuild import _hydrate
+    from reference_rag.store.models.document import Document
+    from reference_rag.store.repositories.document import DocumentRepository
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         stored = await DocumentRepository(client.store).create(
             Document(content="body", uri="test://gone")
         )
@@ -1458,8 +1461,8 @@ async def test_apply_descriptions_writes_only_non_empty_text(
 ):
     """An empty generated description leaves the picture untouched; a real one
     is written through to the picture meta."""
-    from haiku.rag.client.rebuild import _apply_descriptions_sync
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client.rebuild import _apply_descriptions_sync
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     docling_doc = docling_doc_with_picture()
@@ -1476,8 +1479,8 @@ async def test_apply_descriptions_writes_only_non_empty_text(
 
 
 def test_apply_descriptions_replaces_an_existing_description():
-    from haiku.rag.client.rebuild import _apply_descriptions_sync
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client.rebuild import _apply_descriptions_sync
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     docling_doc = docling_doc_with_picture()
@@ -1496,10 +1499,10 @@ async def test_patch_picture_descriptions_returns_zero_without_descriptions(
     temp_db_path, monkeypatch
 ):
     """When the VLM returns nothing, no blob rewrite is attempted."""
-    from haiku.rag.client.documents import _store_document_with_chunks
-    from haiku.rag.client.rebuild import _patch_picture_descriptions
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client.documents import _store_document_with_chunks
+    from reference_rag.client.rebuild import _patch_picture_descriptions
+    from reference_rag.config import AppConfig
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     docling_doc = docling_doc_with_picture()
@@ -1510,11 +1513,11 @@ async def test_patch_picture_descriptions_returns_zero_without_descriptions(
         return {}
 
     monkeypatch.setattr(
-        "haiku.rag.providers.picture_description.describe_pictures",
+        "reference_rag.providers.picture_description.describe_pictures",
         no_descriptions,
     )
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         document = Document(content="x", uri="test://doc")
         document.set_docling(docling_doc)
         created = await _store_document_with_chunks(
@@ -1530,9 +1533,9 @@ async def test_rebuild_warns_when_post_rebuild_vacuum_fails(temp_db_path, monkey
     already succeeded."""
     import logging
 
-    from haiku.rag.client import rebuild as rebuild_module
+    from reference_rag.client import rebuild as rebuild_module
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content="vacuum failure doc")
         assert doc.id is not None
         client._config.storage.auto_vacuum = True
@@ -1555,7 +1558,7 @@ async def test_rebuild_warns_when_post_rebuild_vacuum_fails(temp_db_path, monkey
 @pytest.mark.vcr()
 async def test_rebuild_embed_only_yields_documents_without_chunks(temp_db_path):
     """A document whose chunks were all removed is still reported as processed."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content="doc that loses its chunks")
         assert doc.id is not None
         await client.chunk_repository.delete_by_document_id(doc.id)
@@ -1571,11 +1574,11 @@ async def test_rebuild_embed_only_yields_documents_without_chunks(temp_db_path):
 @pytest.mark.vcr()
 async def test_rebuild_embed_only_flushes_in_batches(temp_db_path, monkeypatch):
     """Forces a tiny batch size so the mid-loop flush in phase 2 runs."""
-    from haiku.rag.client import rebuild as rebuild_module
+    from reference_rag.client import rebuild as rebuild_module
 
     monkeypatch.setattr(rebuild_module, "_REBUILD_BATCH_SIZE", 2)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         ids = []
         for i in range(3):
             doc = await client.create_document(content=f"embed only batch doc {i}")
@@ -1615,7 +1618,7 @@ async def test_rebuild_embed_only_flushes_in_batches(temp_db_path, monkeypatch):
 async def test_rechunk_raises_when_docling_blob_is_missing(temp_db_path):
     """RECHUNK needs the stored docling document; without it the user is told
     to run a full rebuild."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content="doc with a cleared blob")
         assert doc.id is not None
 
@@ -1638,12 +1641,12 @@ async def _data_files(table) -> list[tuple[int, list[str]]]:
 
 @pytest.mark.vcr()
 async def test_rebuild_rechunk_rewrites_no_document_rows(temp_db_path):
-    from haiku.rag.config import AppConfig
+    from reference_rag.config import AppConfig
 
     config = AppConfig()
     config.storage.auto_vacuum = False
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         await client.create_document(content="rechunk leaves documents alone")
         before = await _data_files(client.store.documents_table)
 
@@ -1659,10 +1662,10 @@ async def test_rebuild_rechunk_rewrites_no_document_rows(temp_db_path):
 )
 async def test_rebuild_holds_no_original(temp_db_path, monkeypatch, mode):
     """Batched documents carry no original, and the stored one survives."""
-    from haiku.rag.client import rebuild as rebuild_module
-    from haiku.rag.client.documents import _store_document_with_chunks
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client import rebuild as rebuild_module
+    from reference_rag.client.documents import _store_document_with_chunks
+    from reference_rag.config import AppConfig
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     config = AppConfig()
@@ -1672,7 +1675,7 @@ async def test_rebuild_holds_no_original(temp_db_path, monkeypatch, mode):
         return {ref: "A red square (mocked)." for ref in image_bytes_by_ref}
 
     monkeypatch.setattr(
-        "haiku.rag.providers.picture_description.describe_pictures", fake_describe
+        "reference_rag.providers.picture_description.describe_pictures", fake_describe
     )
 
     flushed: list[Document] = []
@@ -1684,7 +1687,7 @@ async def test_rebuild_holds_no_original(temp_db_path, monkeypatch, mode):
 
     monkeypatch.setattr(rebuild_module, "_flush_rebuild_batch", spy)
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         docling_doc = docling_doc_with_picture()
         document = Document(content="picture doc", uri="test://doc")
         document.set_docling(docling_doc)
@@ -1711,9 +1714,9 @@ async def test_rebuild_full_warns_when_source_is_missing(temp_db_path):
     """A document whose file source is gone is re-embedded from stored content."""
     import logging
 
-    from haiku.rag.client import rebuild as rebuild_module
+    from reference_rag.client import rebuild as rebuild_module
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(
             content="content whose source vanished",
             uri="file:///definitely/not/here.txt",
@@ -1734,7 +1737,7 @@ async def test_rebuild_full_warns_when_source_is_missing(temp_db_path):
 async def test_rebuild_full_flushes_pending_before_source_rebuild(temp_db_path):
     """A live source is re-ingested, which creates a new document, so any
     documents pending from the content path must be flushed first."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         content_doc = await client.create_document(content="plain content doc")
         assert content_doc.id is not None
 
@@ -1760,10 +1763,10 @@ async def test_rebuild_full_flushes_pending_before_source_rebuild(temp_db_path):
 async def test_rebuild_descriptions_flushes_in_batches(temp_db_path, monkeypatch):
     """Two picture documents with a batch size of one exercise the mid-loop
     flush in the descriptions path."""
-    from haiku.rag.client import rebuild as rebuild_module
-    from haiku.rag.client.documents import _store_document_with_chunks
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client import rebuild as rebuild_module
+    from reference_rag.client.documents import _store_document_with_chunks
+    from reference_rag.config import AppConfig
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     config = AppConfig()
@@ -1776,10 +1779,10 @@ async def test_rebuild_descriptions_flushes_in_batches(temp_db_path, monkeypatch
         return {ref: "A red square (mocked)." for ref in image_bytes_by_ref}
 
     monkeypatch.setattr(
-        "haiku.rag.providers.picture_description.describe_pictures", fake_describe
+        "reference_rag.providers.picture_description.describe_pictures", fake_describe
     )
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         ids = []
         for i in range(2):
             docling_doc = docling_doc_with_picture()
@@ -1805,7 +1808,7 @@ async def test_rebuild_descriptions_flushes_in_batches(temp_db_path, monkeypatch
 @pytest.mark.vcr()
 async def test_rebuild_full_skips_document_deleted_mid_rebuild(temp_db_path):
     """A document removed between listing and the content-path reload is skipped."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content="doc that disappears")
         assert doc.id is not None
 
@@ -1831,16 +1834,16 @@ async def test_rebuild_embed_only_recovers_picture_bytes(
     failing the rebuild."""
     import logging
 
-    from haiku.rag.client import rebuild as rebuild_module
-    from haiku.rag.client.documents import _store_document_with_chunks
-    from haiku.rag.store.models.chunk import Chunk
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client import rebuild as rebuild_module
+    from reference_rag.client.documents import _store_document_with_chunks
+    from reference_rag.store.models.chunk import Chunk
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     docling_doc = docling_doc_with_picture()
     ref = docling_doc.pictures[0].self_ref
 
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         # The configured ollama embedder is text-only; stand in for a
         # multimodal one so the picture-bytes recovery branch runs.
         embedded_images: list[bytes] = []
@@ -1897,11 +1900,11 @@ async def test_rebuild_embed_only_recovers_picture_bytes(
             assert embedded_images[0].startswith(b"\x89PNG")
 
 
-async def _import_documents(client: HaikuRAG, names: tuple[str, ...]) -> None:
+async def _import_documents(client: ReferenceRAG, names: tuple[str, ...]) -> None:
     from docling_core.types.doc.document import DoclingDocument
     from docling_core.types.doc.labels import DocItemLabel
 
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.store.models.chunk import Chunk
 
     dim = client.store.embedder.vector_dim
     for name in names:
@@ -1923,9 +1926,9 @@ async def test_chunk_writing_rebuild_ends_with_every_row_indexed(
     temp_db_path, monkeypatch, mode
 ):
     """Coverage does not wait for a vacuum."""
-    from haiku.rag import embeddings as embeddings_module
-    from haiku.rag.client import rebuild as rebuild_module
-    from haiku.rag.config import AppConfig
+    from reference_rag import embeddings as embeddings_module
+    from reference_rag.client import rebuild as rebuild_module
+    from reference_rag.config import AppConfig
 
     monkeypatch.setattr(rebuild_module, "_REBUILD_BATCH_SIZE", 1)
 
@@ -1939,7 +1942,7 @@ async def test_chunk_writing_rebuild_ends_with_every_row_indexed(
 
     config = AppConfig()
     config.storage.auto_vacuum = False
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         await _import_documents(client, ("one", "two", "three"))
 
         async for _ in client.rebuild_database(mode=mode):
@@ -1953,16 +1956,16 @@ async def test_chunk_writing_rebuild_ends_with_every_row_indexed(
 async def test_rebuild_title_only_leaves_the_chunk_indexes_alone(
     temp_db_path, monkeypatch
 ):
-    from haiku.rag.config import AppConfig
+    from reference_rag.config import AppConfig
 
     async def fake_generate_title(config, doc):
         return "A title"
 
-    monkeypatch.setattr("haiku.rag.client.rebuild.generate_title", fake_generate_title)
+    monkeypatch.setattr("reference_rag.client.rebuild.generate_title", fake_generate_title)
 
     config = AppConfig()
     config.storage.auto_vacuum = False
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         await _import_documents(client, ("one",))
         before = await client.store.chunks_table.version()
 
@@ -1973,11 +1976,11 @@ async def test_rebuild_title_only_leaves_the_chunk_indexes_alone(
 
 
 async def test_rebuild_reindex_covers_rows_and_writes_nothing_else(temp_db_path):
-    from haiku.rag.config import AppConfig
+    from reference_rag.config import AppConfig
 
     config = AppConfig()
     config.storage.auto_vacuum = False
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         await _import_documents(client, ("one", "two"))
         assert (await _unindexed_rows(client.store.chunks_table))[
             "content_fts_idx"
@@ -2001,14 +2004,14 @@ async def test_rebuild_reindex_covers_rows_and_writes_nothing_else(temp_db_path)
 
 
 async def test_rebuild_reindex_builds_the_configured_fts_language(temp_db_path):
-    from haiku.rag.config import AppConfig
+    from reference_rag.config import AppConfig
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await _import_documents(client, ("one",))
     config = AppConfig()
     config.search.fts_language = "Greek"
 
-    async with HaikuRAG(temp_db_path, config=config) as client:
+    async with ReferenceRAG(temp_db_path, config=config) as client:
         async for _ in client.rebuild_database(mode=RebuildMode.REINDEX):
             pass
 
@@ -2021,7 +2024,7 @@ async def test_rebuild_reindex_builds_the_configured_fts_language(temp_db_path):
 
 
 async def test_rebuild_reindex_works_on_empty_database(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         async for _ in client.rebuild_database(mode=RebuildMode.REINDEX):
             pass
 
@@ -2031,7 +2034,7 @@ async def test_rebuild_reindex_works_on_empty_database(temp_db_path):
         }
 
 
-async def _vector_indexes(client: HaikuRAG) -> list[str]:
+async def _vector_indexes(client: ReferenceRAG) -> list[str]:
     return [
         i.name
         for i in await client.store.chunks_table.list_indices()
@@ -2040,7 +2043,7 @@ async def _vector_indexes(client: HaikuRAG) -> list[str]:
 
 
 async def _import_indexed_document(
-    client: HaikuRAG, monkeypatch, *, chunks: int, vector_index: bool
+    client: ReferenceRAG, monkeypatch, *, chunks: int, vector_index: bool
 ) -> None:
     """One document of `chunks` random-vector chunks, re-embedded randomly."""
     import random
@@ -2048,8 +2051,8 @@ async def _import_indexed_document(
     from docling_core.types.doc.document import DoclingDocument
     from docling_core.types.doc.labels import DocItemLabel
 
-    from haiku.rag import embeddings as embeddings_module
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag import embeddings as embeddings_module
+    from reference_rag.store.models.chunk import Chunk
 
     rng = random.Random(0)
 
@@ -2086,11 +2089,11 @@ async def test_rebuild_keeps_vector_index_opt_in(
 ):
     """A vector index survives the table a rebuild recreates, and a rebuild
     never creates one where there was none."""
-    from haiku.rag.config import AppConfig
+    from reference_rag.config import AppConfig
 
     config = AppConfig()
     config.storage.auto_vacuum = False
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         await _import_indexed_document(
             client, monkeypatch, chunks=300, vector_index=had_vector_index
         )
@@ -2121,11 +2124,11 @@ def _picture_document(name: str, sections: int = 0):
 
 
 async def _import_picture_documents(
-    client: HaikuRAG, names: tuple[str, ...], *, sections: int = 0, chunks: int = 1
+    client: ReferenceRAG, names: tuple[str, ...], *, sections: int = 0, chunks: int = 1
 ) -> list[str]:
     import random
 
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.store.models.chunk import Chunk
 
     rng = random.Random(0)
     dim = client.store.embedder.vector_dim
@@ -2152,7 +2155,7 @@ def _stub_embedder(monkeypatch, *, fail_on_call: int | None = None) -> None:
     """Embed rebuilt chunks randomly; the `fail_on_call`th call raises."""
     import random
 
-    from haiku.rag import embeddings as embeddings_module
+    from reference_rag import embeddings as embeddings_module
 
     rng = random.Random(1)
     calls = 0
@@ -2174,12 +2177,12 @@ def _stub_picture_descriptions(monkeypatch) -> None:
         return {ref: "A red square (mocked)." for ref in image_bytes_by_ref}
 
     monkeypatch.setattr(
-        "haiku.rag.providers.picture_description.describe_pictures", fake_describe
+        "reference_rag.providers.picture_description.describe_pictures", fake_describe
     )
 
 
 def _rebuild_config():
-    from haiku.rag.config import AppConfig
+    from reference_rag.config import AppConfig
 
     config = AppConfig()
     config.storage.auto_vacuum = False
@@ -2187,12 +2190,12 @@ def _rebuild_config():
     return config
 
 
-async def _chunk_ids(client: HaikuRAG, document_id: str) -> set[str]:
+async def _chunk_ids(client: ReferenceRAG, document_id: str) -> set[str]:
     chunks = await client.chunk_repository.get_by_document_id(document_id)
     return {c.id for c in chunks if c.id is not None}
 
 
-async def _document_state(client: HaikuRAG, document_id: str):
+async def _document_state(client: ReferenceRAG, document_id: str):
     """Everything a rebuild writes for a document, in comparable form."""
     items = await client.document_item_repository.get_all_items(document_id)
     structure = await client.document_repository.get_docling_data(document_id)
@@ -2216,13 +2219,13 @@ _CHUNK_REWRITING_MODES = [
 async def test_failed_rebuild_keeps_the_chunks_of_unprocessed_documents(
     temp_db_path, monkeypatch, mode
 ):
-    from haiku.rag.client import rebuild as rebuild_module
+    from reference_rag.client import rebuild as rebuild_module
 
     monkeypatch.setattr(rebuild_module, "_REBUILD_BATCH_SIZE", 1)
     _stub_picture_descriptions(monkeypatch)
     _stub_embedder(monkeypatch, fail_on_call=3)
 
-    async with HaikuRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
         ids = await _import_picture_documents(client, ("one", "two", "three"))
         before = {i: await _chunk_ids(client, i) for i in ids}
 
@@ -2241,13 +2244,13 @@ async def test_failed_rebuild_keeps_the_chunks_of_unprocessed_documents(
 async def test_rebuild_batch_that_fails_to_write_leaves_the_database_as_it_was(
     temp_db_path, monkeypatch, mode
 ):
-    from haiku.rag.client import rebuild as rebuild_module
-    from haiku.rag.store.repositories.document_item import DocumentItemRepository
+    from reference_rag.client import rebuild as rebuild_module
+    from reference_rag.store.repositories.document_item import DocumentItemRepository
 
     _stub_picture_descriptions(monkeypatch)
     _stub_embedder(monkeypatch)
 
-    async with HaikuRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
         ids = await _import_picture_documents(client, ("one", "two", "three"))
         before = {i: await _document_state(client, i) for i in ids}
 
@@ -2278,13 +2281,13 @@ async def test_rebuild_batch_that_fails_to_write_leaves_the_database_as_it_was(
 async def test_closed_rebuild_has_written_the_documents_it_reported(
     temp_db_path, monkeypatch, mode
 ):
-    from haiku.rag.client import rebuild as rebuild_module
+    from reference_rag.client import rebuild as rebuild_module
 
     monkeypatch.setattr(rebuild_module, "_REBUILD_BATCH_SIZE", 1)
     _stub_picture_descriptions(monkeypatch)
     _stub_embedder(monkeypatch)
 
-    async with HaikuRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
         ids = await _import_picture_documents(client, ("one", "two", "three"))
         before = {i: await _chunk_ids(client, i) for i in ids}
 
@@ -2304,13 +2307,13 @@ async def test_interrupted_rebuild_restores_the_vector_index_when_run_again(
 ):
     """A rebuild that stops after its first batch keeps the vector index, and
     the run that finishes it retrains it over every row."""
-    from haiku.rag.client import rebuild as rebuild_module
+    from reference_rag.client import rebuild as rebuild_module
 
     monkeypatch.setattr(rebuild_module, "_REBUILD_BATCH_SIZE", 1)
     _stub_picture_descriptions(monkeypatch)
     _stub_embedder(monkeypatch)
 
-    async with HaikuRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
         # Rechunking has to leave the 256 rows a vector index needs.
         await _import_picture_documents(
             client, ("one", "two"), sections=200, chunks=200
@@ -2338,7 +2341,7 @@ async def test_interrupted_rebuild_restores_the_vector_index_when_run_again(
 async def test_rebuild_to_another_vector_dimension_recreates_the_chunks(
     temp_db_path, monkeypatch, mode
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await _import_documents(client, ("one", "two"))
         assert client.store.embedder.vector_dim == 2560
 
@@ -2347,7 +2350,7 @@ async def test_rebuild_to_another_vector_dimension_recreates_the_chunks(
     _stub_embedder(monkeypatch)
     _stub_picture_descriptions(monkeypatch)
 
-    async with HaikuRAG(temp_db_path, config=config, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, skip_validation=True) as client:
         rebuilt = [doc_id async for doc_id in client.rebuild_database(mode=mode)]
 
         assert len(rebuilt) == 2
@@ -2370,9 +2373,9 @@ def _other_embedder_config(*, vector_dim: int | None = None):
 
 
 async def _recorded_model(temp_db_path) -> dict:
-    from haiku.rag.store.repositories.settings import SettingsRepository
+    from reference_rag.store.repositories.settings import SettingsRepository
 
-    async with HaikuRAG(
+    async with ReferenceRAG(
         temp_db_path, config=_rebuild_config(), skip_validation=True, read_only=True
     ) as client:
         settings = await SettingsRepository(client.store).get_current_settings()
@@ -2380,7 +2383,7 @@ async def _recorded_model(temp_db_path) -> dict:
 
 
 async def _interrupt_after_first_document(temp_db_path, config, mode) -> None:
-    async with HaikuRAG(temp_db_path, config=config, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, skip_validation=True) as client:
         rebuild = client.rebuild_database(mode=mode)
         await anext(rebuild)
         await rebuild.aclose()
@@ -2393,13 +2396,13 @@ async def test_interrupted_rebuild_to_another_embedder_keeps_the_old_one_recorde
     """The documents it did not reach keep the old embedder's vectors, so the
     database still records it: a writable open refuses the new embedder, a
     read-only open warns, and running the rebuild again finishes it."""
-    from haiku.rag.client import rebuild as rebuild_module
-    from haiku.rag.store.exceptions import ConfigMismatchError
+    from reference_rag.client import rebuild as rebuild_module
+    from reference_rag.store.exceptions import ConfigMismatchError
 
     monkeypatch.setattr(rebuild_module, "_REBUILD_BATCH_SIZE", 1)
     _stub_embedder(monkeypatch)
     _stub_picture_descriptions(monkeypatch)
-    async with HaikuRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
         ids = await _import_picture_documents(client, ("one", "two", "three"))
         old_name = _rebuild_config().embeddings.model.name
 
@@ -2408,17 +2411,17 @@ async def test_interrupted_rebuild_to_another_embedder_keeps_the_old_one_recorde
 
     assert (await _recorded_model(temp_db_path))["name"] == old_name
     with pytest.raises(ConfigMismatchError):
-        async with HaikuRAG(temp_db_path, config=config):
+        async with ReferenceRAG(temp_db_path, config=config):
             pass
-    async with HaikuRAG(temp_db_path, config=config, read_only=True):
+    async with ReferenceRAG(temp_db_path, config=config, read_only=True):
         pass
 
-    async with HaikuRAG(temp_db_path, config=config, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, skip_validation=True) as client:
         async for _ in client.rebuild_database(mode=mode):
             pass
 
     assert (await _recorded_model(temp_db_path))["name"] == "another-embedder"
-    async with HaikuRAG(temp_db_path, config=config) as client:
+    async with ReferenceRAG(temp_db_path, config=config) as client:
         for document_id in ids:
             assert await _chunk_ids(client, document_id)
 
@@ -2428,18 +2431,18 @@ async def test_interrupted_embed_only_to_another_embedder_records_the_new_one(
 ):
     """Embed-only empties the table before writing, so no vector of the old
     embedder is left for the settings to describe."""
-    from haiku.rag.client import rebuild as rebuild_module
+    from reference_rag.client import rebuild as rebuild_module
 
     monkeypatch.setattr(rebuild_module, "_REBUILD_BATCH_SIZE", 1)
     _stub_embedder(monkeypatch)
-    async with HaikuRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
         ids = await _import_picture_documents(client, ("one", "two", "three"))
 
     config = _other_embedder_config()
     await _interrupt_after_first_document(temp_db_path, config, RebuildMode.EMBED_ONLY)
 
     assert (await _recorded_model(temp_db_path))["name"] == "another-embedder"
-    async with HaikuRAG(temp_db_path, config=config) as client:
+    async with ReferenceRAG(temp_db_path, config=config) as client:
         async for _ in client.rebuild_database(mode=RebuildMode.EMBED_ONLY):
             pass
         for document_id in ids:
@@ -2453,13 +2456,13 @@ async def test_interrupted_dimension_change_is_finished_by_running_it_again(
     """The recreated table has the new dimension and so do the settings: the
     old configuration is refused, writable or read-only, the new one opens,
     and the rerun writes the documents the first run did not reach."""
-    from haiku.rag.client import rebuild as rebuild_module
-    from haiku.rag.store.exceptions import ConfigMismatchError
+    from reference_rag.client import rebuild as rebuild_module
+    from reference_rag.store.exceptions import ConfigMismatchError
 
     monkeypatch.setattr(rebuild_module, "_REBUILD_BATCH_SIZE", 1)
     _stub_embedder(monkeypatch)
     _stub_picture_descriptions(monkeypatch)
-    async with HaikuRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
         ids = await _import_picture_documents(client, ("one", "two", "three"))
 
     config = _other_embedder_config(vector_dim=8)
@@ -2468,19 +2471,19 @@ async def test_interrupted_dimension_change_is_finished_by_running_it_again(
     assert (await _recorded_model(temp_db_path))["vector_dim"] == 8
     for read_only in (False, True):
         with pytest.raises(ConfigMismatchError):
-            async with HaikuRAG(
+            async with ReferenceRAG(
                 temp_db_path, config=_rebuild_config(), read_only=read_only
             ):
                 pass
-    async with HaikuRAG(temp_db_path, config=config):
+    async with ReferenceRAG(temp_db_path, config=config):
         pass
 
-    async with HaikuRAG(temp_db_path, config=config, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, skip_validation=True) as client:
         async for _ in client.rebuild_database(mode=mode):
             pass
 
     assert (await _recorded_model(temp_db_path))["vector_dim"] == 8
-    async with HaikuRAG(temp_db_path, config=config) as client:
+    async with ReferenceRAG(temp_db_path, config=config) as client:
         for document_id in ids:
             assert await _chunk_ids(client, document_id)
         rows = (await client.store.chunks_table.query().to_arrow()).to_pylist()
@@ -2493,11 +2496,11 @@ async def test_rebuild_stopped_before_recording_the_new_dimension_finishes(
 ):
     """The table already has the new dimension and the settings still the old
     one, so the rerun opens with a chunk model of the old width."""
-    from haiku.rag.client import rebuild as rebuild_module
+    from reference_rag.client import rebuild as rebuild_module
 
     _stub_embedder(monkeypatch)
     _stub_picture_descriptions(monkeypatch)
-    async with HaikuRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
         ids = await _import_picture_documents(client, ("one", "two"))
         old_dim = _rebuild_config().embeddings.model.vector_dim
 
@@ -2510,7 +2513,7 @@ async def test_rebuild_stopped_before_recording_the_new_dimension_finishes(
         patch.setattr(
             rebuild_module, "_recreate_chunks_table", stopped_before_recording
         )
-        async with HaikuRAG(
+        async with ReferenceRAG(
             temp_db_path, config=config, skip_validation=True
         ) as client:
             with pytest.raises(RuntimeError, match="stopped"):
@@ -2518,12 +2521,12 @@ async def test_rebuild_stopped_before_recording_the_new_dimension_finishes(
                     pass
     assert (await _recorded_model(temp_db_path))["vector_dim"] == old_dim
 
-    async with HaikuRAG(temp_db_path, config=config, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, skip_validation=True) as client:
         async for _ in client.rebuild_database(mode=mode):
             pass
 
     assert (await _recorded_model(temp_db_path))["vector_dim"] == 8
-    async with HaikuRAG(temp_db_path, config=config) as client:
+    async with ReferenceRAG(temp_db_path, config=config) as client:
         for document_id in ids:
             assert await _chunk_ids(client, document_id)
 
@@ -2535,12 +2538,12 @@ async def test_title_only_leaves_the_recorded_embedder_alone(temp_db_path, monke
     async def fake_generate_title(config, doc):
         return "A title"
 
-    monkeypatch.setattr("haiku.rag.client.rebuild.generate_title", fake_generate_title)
-    async with HaikuRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
+    monkeypatch.setattr("reference_rag.client.rebuild.generate_title", fake_generate_title)
+    async with ReferenceRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
         await _import_documents(client, ("one",))
         old_model = dict(await _recorded_model_of(client))
 
-    async with HaikuRAG(
+    async with ReferenceRAG(
         temp_db_path, config=_other_embedder_config(), skip_validation=True
     ) as client:
         async for _ in client.rebuild_database(mode=RebuildMode.TITLE_ONLY):
@@ -2549,8 +2552,8 @@ async def test_title_only_leaves_the_recorded_embedder_alone(temp_db_path, monke
     assert await _recorded_model(temp_db_path) == old_model
 
 
-async def _recorded_model_of(client: HaikuRAG) -> dict:
-    from haiku.rag.store.repositories.settings import SettingsRepository
+async def _recorded_model_of(client: ReferenceRAG) -> dict:
+    from reference_rag.store.repositories.settings import SettingsRepository
 
     settings = await SettingsRepository(client.store).get_current_settings()
     return settings["embeddings"]["model"]
@@ -2560,15 +2563,15 @@ async def _recorded_model_of(client: HaikuRAG) -> dict:
     "mode", [*_RECORDING_MODES, RebuildMode.TITLE_ONLY], ids=lambda m: m.name
 )
 async def test_read_only_rebuild_writes_nothing(temp_db_path, monkeypatch, mode):
-    from haiku.rag.store.exceptions import ReadOnlyError
+    from reference_rag.store.exceptions import ReadOnlyError
 
     _stub_embedder(monkeypatch)
     _stub_picture_descriptions(monkeypatch)
-    async with HaikuRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
         await _import_picture_documents(client, ("one", "two"))
 
     async def versions() -> dict[str, int]:
-        async with HaikuRAG(
+        async with ReferenceRAG(
             temp_db_path, config=_rebuild_config(), read_only=True
         ) as client:
             tables = (await client.store.db.list_tables()).tables
@@ -2578,7 +2581,7 @@ async def test_read_only_rebuild_writes_nothing(temp_db_path, monkeypatch, mode)
             }
 
     before = await versions()
-    async with HaikuRAG(
+    async with ReferenceRAG(
         temp_db_path, config=_rebuild_config(), read_only=True
     ) as client:
         with pytest.raises(ReadOnlyError):
@@ -2617,12 +2620,12 @@ async def _indexed_corpus(
 ) -> list[str]:
     """Two documents with enough chunks for a vector index, rebuilt a document
     per batch."""
-    from haiku.rag.client import rebuild as rebuild_module
+    from reference_rag.client import rebuild as rebuild_module
 
     monkeypatch.setattr(rebuild_module, "_REBUILD_BATCH_SIZE", 1)
     _stub_embedder(monkeypatch)
     _stub_picture_descriptions(monkeypatch)
-    async with HaikuRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=_rebuild_config(), create=True) as client:
         ids = await _import_picture_documents(
             client, ("one", "two"), sections=200, chunks=200
         )
@@ -2633,7 +2636,7 @@ async def _indexed_corpus(
 
 
 async def _incomplete_rebuild(temp_db_path) -> list[dict]:
-    async with HaikuRAG(
+    async with ReferenceRAG(
         temp_db_path, config=_rebuild_config(), skip_validation=True, read_only=True
     ) as client:
         db = client.store.db
@@ -2649,22 +2652,22 @@ async def _open_warnings(temp_db_path, config, *, read_only: bool) -> list[str]:
     import logging
 
     with capture_logs(
-        logging.getLogger("haiku.rag.store.engine"), logging.WARNING
+        logging.getLogger("reference_rag.store.engine"), logging.WARNING
     ) as records:
-        async with HaikuRAG(temp_db_path, config=config, read_only=read_only):
+        async with ReferenceRAG(temp_db_path, config=config, read_only=read_only):
             pass
     return [record.getMessage() for record in records]
 
 
 async def _finish(temp_db_path, config, mode) -> None:
-    async with HaikuRAG(temp_db_path, config=config, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, skip_validation=True) as client:
         async for _ in client.rebuild_database(mode=mode):
             pass
 
 
 async def _assert_complete(temp_db_path, config, ids, *, vector_index: bool) -> None:
     assert await _incomplete_rebuild(temp_db_path) == []
-    async with HaikuRAG(temp_db_path, config=config, read_only=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, read_only=True) as client:
         for document_id in ids:
             assert await _chunk_ids(client, document_id)
         assert await _vector_indexes(client) == (["vector_idx"] if vector_index else [])
@@ -2690,7 +2693,7 @@ async def test_interrupted_rebuild_that_recreated_the_chunks_warns_until_finishe
         assert [
             w
             for w in warnings
-            if "incomplete" in w and f"'haiku-rag {_COMMANDS[mode]}'" in w
+            if "incomplete" in w and f"'reference-rag {_COMMANDS[mode]}'" in w
         ]
 
     await _finish(temp_db_path, config, mode)
@@ -2719,7 +2722,7 @@ async def test_rebuild_interrupted_twice_keeps_the_vector_index_recorded(
 async def test_rebuild_stopped_before_dropping_the_chunks_is_recorded(
     temp_db_path, monkeypatch, mode, vector_dim
 ):
-    from haiku.rag.store.engine import Store
+    from reference_rag.store.engine import Store
 
     ids = await _indexed_corpus(temp_db_path, monkeypatch)
     config = _target_config(vector_dim)
@@ -2743,7 +2746,7 @@ async def test_rebuild_stopped_before_dropping_the_chunks_is_recorded(
 async def test_rebuild_stopped_while_rebuilding_indexes_stays_recorded(
     temp_db_path, monkeypatch, mode, vector_dim
 ):
-    from haiku.rag.store.engine import Store
+    from reference_rag.store.engine import Store
 
     ids = await _indexed_corpus(temp_db_path, monkeypatch)
     config = _target_config(vector_dim)
@@ -2816,7 +2819,7 @@ async def test_embed_only_refuses_a_rebuild_that_left_documents_without_chunks(
     config = _target_config(32)
     await _interrupt_after_first_document(temp_db_path, config, mode)
 
-    with pytest.raises(ValueError, match=f"'haiku-rag {_COMMANDS[mode]}'"):
+    with pytest.raises(ValueError, match=f"'reference-rag {_COMMANDS[mode]}'"):
         await _finish(temp_db_path, config, RebuildMode.EMBED_ONLY)
 
     assert await _incomplete_rebuild(temp_db_path) == [
@@ -2835,7 +2838,7 @@ async def test_rebuild_writing_no_chunks_leaves_the_record(
     async def fake_generate_title(config, doc):
         return "A title"
 
-    monkeypatch.setattr("haiku.rag.client.rebuild.generate_title", fake_generate_title)
+    monkeypatch.setattr("reference_rag.client.rebuild.generate_title", fake_generate_title)
     await _indexed_corpus(temp_db_path, monkeypatch)
     config = _target_config(32)
     await _interrupt_after_first_document(temp_db_path, config, RebuildMode.RECHUNK)
@@ -2860,7 +2863,7 @@ async def test_rebuild_taking_over_from_embed_only_records_its_own_mode(
     assert await _incomplete_rebuild(temp_db_path) == [
         {"mode": "rechunk", "vector_index": True}
     ]
-    with pytest.raises(ValueError, match="'haiku-rag rebuild --rechunk'"):
+    with pytest.raises(ValueError, match="'reference-rag rebuild --rechunk'"):
         await _finish(temp_db_path, config, RebuildMode.EMBED_ONLY)
 
 
@@ -2889,7 +2892,7 @@ async def test_title_only_keeps_what_an_interrupted_embed_only_resumes_from(
     async def fake_generate_title(config, doc):
         return "A title"
 
-    monkeypatch.setattr("haiku.rag.client.rebuild.generate_title", fake_generate_title)
+    monkeypatch.setattr("reference_rag.client.rebuild.generate_title", fake_generate_title)
     ids = await _indexed_corpus(temp_db_path, monkeypatch)
     config = _rebuild_config()
     await _interrupt_after_first_document(temp_db_path, config, RebuildMode.EMBED_ONLY)
@@ -2918,17 +2921,17 @@ from pathlib import Path
 from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.rebuild import _DESCRIPTION_COLUMNS, _flush_rebuild_batch
-from haiku.rag.config.models import AppConfig
-from haiku.rag.store.models.document import Document
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.rebuild import _DESCRIPTION_COLUMNS, _flush_rebuild_batch
+from reference_rag.config.models import AppConfig
+from reference_rag.store.models.document import Document
 from tests.conftest import writing
 
 
 async def main():
     config = AppConfig()
     config.storage.auto_vacuum = False
-    async with HaikuRAG(Path(sys.argv[1]), config=config, create=True) as rag:
+    async with ReferenceRAG(Path(sys.argv[1]), config=config, create=True) as rag:
         repo = rag.document_repository
         target = await repo.create(
             Document(content="target", uri="test://target", original=b"pages")
@@ -2980,17 +2983,17 @@ def test_flush_rebuild_batch_writes_a_row_larger_than_the_lance_memory_pool(
 
 
 async def test_rebuild_set_embedder_refuses_a_document_prefix_change(temp_db_path):
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.exceptions import ConfigMismatchError
-    from haiku.rag.store.repositories.settings import SettingsRepository
+    from reference_rag.config import AppConfig
+    from reference_rag.store.exceptions import ConfigMismatchError
+    from reference_rag.store.repositories.settings import SettingsRepository
 
-    async with HaikuRAG(temp_db_path, create=True):
+    async with ReferenceRAG(temp_db_path, create=True):
         pass
 
     drift = AppConfig()
     drift.embeddings.model.document_prefix = "D: "
 
-    async with HaikuRAG(temp_db_path, config=drift, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, config=drift, skip_validation=True) as client:
         with pytest.raises(ConfigMismatchError, match="embed-only"):
             async for _ in client.rebuild_database(mode=RebuildMode.SET_EMBEDDER):
                 pass
@@ -3000,18 +3003,18 @@ async def test_rebuild_set_embedder_refuses_a_document_prefix_change(temp_db_pat
 
 async def test_rebuild_set_embedder_adopts_a_query_prefix_change(temp_db_path):
     """A query prefix shapes no stored vector, so set-embedder records it."""
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.repositories.settings import SettingsRepository
+    from reference_rag.config import AppConfig
+    from reference_rag.store.repositories.settings import SettingsRepository
 
     dim = AppConfig().embeddings.model.vector_dim
     sentinel = [0.5] * dim
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await _add_chunk(client, sentinel)
 
     drift = AppConfig()
     drift.embeddings.model.query_prefix = "Q: "
 
-    async with HaikuRAG(temp_db_path, config=drift, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, config=drift, skip_validation=True) as client:
         async for _ in client.rebuild_database(mode=RebuildMode.SET_EMBEDDER):
             pass
         recorded = await SettingsRepository(client.store).get_current_settings()
@@ -3021,25 +3024,25 @@ async def test_rebuild_set_embedder_adopts_a_query_prefix_change(temp_db_path):
     assert (model["query_prefix"], "document_prefix" in model) == ("Q: ", False)
     assert row["vector"] == pytest.approx(sentinel)
 
-    async with HaikuRAG(temp_db_path, config=drift):
+    async with ReferenceRAG(temp_db_path, config=drift):
         pass
 
 
 async def test_rebuild_set_embedder_adopts_a_name_change_and_keeps_vectors(
     temp_db_path,
 ):
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.repositories.settings import SettingsRepository
+    from reference_rag.config import AppConfig
+    from reference_rag.store.repositories.settings import SettingsRepository
 
     sentinel = [0.5] * AppConfig().embeddings.model.vector_dim
     prefixed = AppConfig()
     prefixed.embeddings.model.document_prefix = "D: "
-    async with HaikuRAG(temp_db_path, config=prefixed, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=prefixed, create=True) as client:
         await _add_chunk(client, sentinel)
 
     drift = prefixed.model_copy(deep=True)
     drift.embeddings.model.name = "different-model"
-    async with HaikuRAG(temp_db_path, config=drift, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, config=drift, skip_validation=True) as client:
         async for _ in client.rebuild_database(mode=RebuildMode.SET_EMBEDDER):
             pass
         recorded = await SettingsRepository(client.store).get_current_settings()
@@ -3057,15 +3060,15 @@ async def test_rebuild_embed_only_adopts_prefixes(temp_db_path):
     from docling_core.types.doc.document import DoclingDocument
     from docling_core.types.doc.labels import DocItemLabel
 
-    from haiku.rag.config import AppConfig
-    from haiku.rag.store.models.chunk import Chunk
-    from haiku.rag.store.repositories.settings import SettingsRepository
+    from reference_rag.config import AppConfig
+    from reference_rag.store.models.chunk import Chunk
+    from reference_rag.store.repositories.settings import SettingsRepository
     from tests.conftest import RecordingEmbeddingModel
 
     dim = AppConfig().embeddings.model.vector_dim
     doc = DoclingDocument(name="d")
     doc.add_text(label=DocItemLabel.TEXT, text="body")
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await client.import_document(
             doc,
             [
@@ -3082,7 +3085,7 @@ async def test_rebuild_embed_only_adopts_prefixes(temp_db_path):
     prefixed = AppConfig()
     prefixed.embeddings.model.query_prefix = "Q: "
     prefixed.embeddings.model.document_prefix = "D: "
-    async with HaikuRAG(temp_db_path, config=prefixed, skip_validation=True) as client:
+    async with ReferenceRAG(temp_db_path, config=prefixed, skip_validation=True) as client:
         model = RecordingEmbeddingModel(dimensions=dim)
         assert client.embedder._embedder is not None
         with client.embedder._embedder.override(model=model):
@@ -3099,5 +3102,5 @@ async def test_rebuild_embed_only_adopts_prefixes(temp_db_path):
         [row] = (await client.store.chunks_table.query().to_arrow()).to_pylist()
         assert (row["content"], row["content_fts"]) == ("body", "Title\nbody")
 
-    async with HaikuRAG(temp_db_path, config=prefixed):
+    async with ReferenceRAG(temp_db_path, config=prefixed):
         pass

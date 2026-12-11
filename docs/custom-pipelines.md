@@ -1,6 +1,6 @@
 # Custom processing pipelines
 
-haiku.rag exposes its conversion, chunking and embedding steps as primitives for custom document pipelines.
+reference-rag exposes its conversion, chunking and embedding steps as primitives for custom document pipelines.
 
 ## When to use custom pipelines
 
@@ -20,7 +20,7 @@ For standard use cases, prefer the convenience methods:
 
 ## Processing primitives
 
-The client exposes `convert()` and `chunk()`. `haiku.rag.embeddings` provides `embed_chunks()` and `contextualize()`. Together they compose into custom workflows:
+The client exposes `convert()` and `chunk()`. `reference_rag.embeddings` provides `embed_chunks()` and `contextualize()`. Together they compose into custom workflows:
 
 | Primitive | Input | Output | Purpose |
 |-----------|-------|--------|---------|
@@ -36,10 +36,10 @@ The standard pipeline mirrors what `create_document()` does internally:
 ```python
 from pathlib import Path
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.embeddings import embed_chunks
+from reference_rag.client import ReferenceRAG
+from reference_rag.embeddings import embed_chunks
 
-async with HaikuRAG("database.lancedb", create=True) as client:
+async with ReferenceRAG("database.lancedb", create=True) as client:
     # 1. Convert source to DoclingDocument
     source = Path("path/to/document.pdf")
     docling_doc = await client.convert(source)
@@ -133,7 +133,7 @@ A custom `DocumentChunker` can provide other keys and values in `metadata`. They
 `embed_chunks()` generates embeddings for chunks using the client's embedder. It contextualizes each chunk (prepends its section headings) before embedding, without modifying the stored content:
 
 ```python
-from haiku.rag.embeddings import embed_chunks
+from reference_rag.embeddings import embed_chunks
 
 # Generate embeddings (returns new Chunk objects)
 embedded_chunks = await embed_chunks(chunks, client.embedder)
@@ -150,7 +150,7 @@ assert embedded_chunks[0].embedding is not None
 `contextualize()` prepares chunk content for embedding by prepending section headings. `embed_chunks()` calls it, so you need it only for a custom embedder.
 
 ```python
-from haiku.rag.embeddings import contextualize
+from reference_rag.embeddings import contextualize
 
 # Get embedding-ready text (only needed for custom embedders)
 texts = contextualize(chunks)
@@ -169,8 +169,8 @@ Transform content before chunking:
 import re
 from pathlib import Path
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.embeddings import embed_chunks
+from reference_rag.client import ReferenceRAG
+from reference_rag.embeddings import embed_chunks
 
 
 def clean_markdown(text: str) -> str:
@@ -179,7 +179,7 @@ def clean_markdown(text: str) -> str:
     text = re.sub(r'\n{3,}', '\n\n', text)
     return text.strip()
 
-async with HaikuRAG("database.lancedb", create=True) as client:
+async with ReferenceRAG("database.lancedb", create=True) as client:
     # Convert to get raw content
     docling_doc = await client.convert(Path("document.md"))
 
@@ -208,10 +208,10 @@ Remove unwanted chunks before embedding:
 ```python
 from pathlib import Path
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.embeddings import embed_chunks
+from reference_rag.client import ReferenceRAG
+from reference_rag.embeddings import embed_chunks
 
-async with HaikuRAG("database.lancedb", create=True) as client:
+async with ReferenceRAG("database.lancedb", create=True) as client:
     docling_doc = await client.convert(Path("document.pdf"))
     chunks = await client.chunk(docling_doc)
 
@@ -241,9 +241,9 @@ Use your own embedding service:
 ```python
 from pathlib import Path
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.embeddings import contextualize
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.client import ReferenceRAG
+from reference_rag.embeddings import contextualize
+from reference_rag.store.models.chunk import Chunk
 
 
 async def my_embedder(texts: list[str]) -> list[list[float]]:
@@ -251,7 +251,7 @@ async def my_embedder(texts: list[str]) -> list[list[float]]:
     # Call your embedding API here
     ...
 
-async with HaikuRAG("database.lancedb", create=True) as client:
+async with ReferenceRAG("database.lancedb", create=True) as client:
     docling_doc = await client.convert(Path("document.pdf"))
     chunks = await client.chunk(docling_doc)
 

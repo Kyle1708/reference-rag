@@ -18,7 +18,7 @@ from evaluations.results import (
     read_results,
     write_results,
 )
-from haiku.rag.config.models import AppConfig
+from reference_rag.config.models import AppConfig
 from tests.specs import stub_spec
 
 

@@ -1,11 +1,11 @@
 import logging
 
-from haiku.rag.logging import configure_cli_logging, get_logger
+from reference_rag.logging import configure_cli_logging, get_logger
 
 
 def test_get_logger():
     logger = get_logger()
-    assert logger.name == "haiku.rag"
+    assert logger.name == "reference_rag"
     assert logger.level == logging.INFO
     assert len(logger.handlers) == 1
     assert logger.propagate is False
@@ -17,7 +17,7 @@ def test_get_logger():
 
 def test_configure_cli_logging():
     logger = configure_cli_logging()
-    assert logger.name == "haiku.rag"
+    assert logger.name == "reference_rag"
     assert logger.propagate is False
 
     root = logging.getLogger()

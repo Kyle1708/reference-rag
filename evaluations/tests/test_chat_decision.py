@@ -22,7 +22,7 @@ from evaluations.evaluators.chat_decision import (
     ChatDecisionEndpoint,
 )
 from evaluations.evaluators.system_one import DecisionError
-from haiku.rag.config.models import AppConfig, SystemOneConfig
+from reference_rag.config.models import AppConfig, SystemOneConfig
 from tests.test_system_one import FixedJudge, _ctx
 
 

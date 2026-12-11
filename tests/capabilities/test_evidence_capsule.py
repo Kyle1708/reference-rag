@@ -8,21 +8,21 @@ from pydantic_ai.exceptions import UserError
 from pydantic_ai.messages import ModelResponse, TextPart
 from pydantic_ai.models.function import FunctionModel
 
-from haiku.rag.capabilities.compaction import (
+from reference_rag.capabilities.compaction import (
     CAPSULE_HEADER,
     EvidenceCompactionCapability,
     build_capsule,
     group_label,
 )
-from haiku.rag.capabilities.compaction import create_capability as create_compaction
-from haiku.rag.capabilities.evidence import DiscoveredEvidence, discover_evidence
-from haiku.rag.capabilities.ledger import (
+from reference_rag.capabilities.compaction import create_capability as create_compaction
+from reference_rag.capabilities.evidence import DiscoveredEvidence, discover_evidence
+from reference_rag.capabilities.ledger import (
     CapabilityEvidenceRecord,
     EvidenceOccurrence,
 )
-from haiku.rag.capabilities.rag import create_capability as create_rag
-from haiku.rag.config.models import AppConfig
-from haiku.rag.store.models.citation import Citation
+from reference_rag.capabilities.rag import create_capability as create_rag
+from reference_rag.config.models import AppConfig
+from reference_rag.store.models.citation import Citation
 from tests.capabilities.helpers import Deps
 
 
@@ -404,7 +404,7 @@ def test_two_compactors_fail_fast(temp_db_path):
     """
     rag = create_rag(db_path=temp_db_path, config=AppConfig())
 
-    with pytest.raises(UserError, match="haiku-rag-evidence-compaction"):
+    with pytest.raises(UserError, match="reference-rag-evidence-compaction"):
         Agent(
             FunctionModel(_answer),
             deps_type=Deps,

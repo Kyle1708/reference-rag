@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.sources.base import FetchResult, SourceEventKind
-from haiku.rag.sources.fs import FSSource
-from haiku.rag.store.models.document import Document
+from reference_rag.client import ReferenceRAG
+from reference_rag.sources.base import FetchResult, SourceEventKind
+from reference_rag.sources.fs import FSSource
+from reference_rag.store.models.document import Document
 
 
 @pytest.fixture(scope="module")
@@ -30,7 +30,7 @@ async def test_fs_revision_round_trips_through_a_sweep(temp_db_path, tmp_path):
     file_path.write_text("hello")
     expected_revision = str(file_path.stat().st_mtime_ns)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document_from_source(file_path)
 
     assert doc.metadata["source_revision"] == expected_revision
@@ -58,7 +58,7 @@ async def test_fs_head_short_circuit_skips_fetch_for_unchanged_revision(
     file_path = tmp_path / "doc.md"
     file_path.write_text("hello")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         first = await client.create_document_from_source(file_path)
 
         fetch_calls: list[str] = []
@@ -95,7 +95,7 @@ async def test_provider_backed_unchanged_revision_keeps_head_short_circuit(
             seen["called"] = True
             raise AssertionError("provider must not run on unchanged HEAD")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         first = await client.create_document_from_source(
             file_path, metadata={"classification": "secret"}
         )
@@ -151,7 +151,7 @@ async def test_metadata_provider_applies_to_fresh_create(temp_db_path, tmp_path)
                 "content_type": "text/spoof",
             }
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document_from_source(
             file_path, metadata_provider=Provider()
         )
@@ -184,7 +184,7 @@ async def test_provider_mutating_fetch_result_cannot_corrupt_source_metadata(
             result.extra_metadata["injected"] = "x"
             return {"classification": "secret"}
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document_from_source(
             file_path, metadata_provider=Provider()
         )
@@ -214,7 +214,7 @@ async def test_directory_ingest_threads_configured_source_to_provider(
 
     source = FSSource(root=docs_dir, source_id="docs")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         docs = await client.create_document_from_source(
             docs_dir,
             sources=[source],

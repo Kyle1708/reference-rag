@@ -1,14 +1,14 @@
 {
-  "name": "haiku-rag",
+  "name": "reference-rag",
   "interface": {
-    "displayName": "haiku.rag"
+    "displayName": "reference-rag"
   },
   "plugins": [
     {
-      "name": "haiku-rag",
+      "name": "reference-rag",
       "source": {
         "source": "local",
-        "path": "./plugins/haiku-rag"
+        "path": "./plugins/reference-rag"
       },
       "policy": {
         "installation": "AVAILABLE",

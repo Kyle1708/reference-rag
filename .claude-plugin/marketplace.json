@@ -1,14 +1,14 @@
 {
-  "name": "haiku-rag",
-  "description": "The haiku.rag knowledge base as Claude Code tools and a skill.",
+  "name": "reference-rag",
+  "description": "The reference-rag knowledge base as Claude Code tools and a skill.",
   "owner": {
     "name": "Yiorgis Gozadinos"
   },
   "plugins": [
     {
-      "name": "haiku-rag",
-      "source": "./plugins/haiku-rag",
-      "description": "Search, read and analyze your haiku.rag knowledge base from Claude Code."
+      "name": "reference-rag",
+      "source": "./plugins/reference-rag",
+      "description": "Search, read and analyze your reference-rag knowledge base from Claude Code."
     }
   ]
 }

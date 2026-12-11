@@ -4,11 +4,11 @@ import pytest
 from docling_core.types.doc.document import DoclingDocument
 from pydantic_ai import ModelRetry
 
-from haiku.rag.capabilities.rag import create_capability
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import get_config
-from haiku.rag.store.exceptions import AmbiguousDatabaseError
-from haiku.rag.store.models import Chunk, Document, DocumentItem, SearchResult
+from reference_rag.capabilities.rag import create_capability
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import get_config
+from reference_rag.store.exceptions import AmbiguousDatabaseError
+from reference_rag.store.models import Chunk, Document, DocumentItem, SearchResult
 from tests.conftest import build_pdf
 from tests.multi_db.helpers import (
     _config,
@@ -25,7 +25,7 @@ class TestExpansionRouting:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             results = await rag.search("cats", search_type="fts", limit=10)
             expanded = await rag.expand_context(results)
 
@@ -42,7 +42,7 @@ class TestExpansionRouting:
             config, "alpha", ["cats sleep often", "cats also hunt", "cats purr"]
         )
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             results = await rag.search("cats", search_type="fts", limit=10)
             expanded = await rag.expand_context(results)
 
@@ -59,7 +59,7 @@ class TestExpansionRouting:
         )
         await _seed_expandable(config, "beta", ["cats also hunt", "beta follows on"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             results = await rag.search("cats", search_type="fts", limit=10)
             expanded = await rag.expand_context(results)
 
@@ -75,7 +75,7 @@ class TestExpansionRouting:
         await _seed(config, "alpha", ["alpha one about cats", "alpha two about cats"])
         await _seed(config, "beta", ["beta one about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             found = await rag.search("cats", search_type="fts", limit=10)
             by_source: dict[str, list[SearchResult]] = {}
             for result in found:
@@ -107,7 +107,7 @@ class TestPictureDeduplication:
         )
 
     def test_the_same_picture_in_two_databases_survives(self):
-        from haiku.rag.client.search import _dedup_picture_chunks
+        from reference_rag.client.search import _dedup_picture_chunks
 
         kept = _dedup_picture_chunks(
             [self._picture("alpha", 0.9), self._picture("clone", 0.5)]
@@ -116,7 +116,7 @@ class TestPictureDeduplication:
         assert [r.source for r in kept] == ["alpha", "clone"]
 
     def test_duplicates_within_one_database_still_collapse(self):
-        from haiku.rag.client.search import _dedup_picture_chunks
+        from reference_rag.client.search import _dedup_picture_chunks
 
         lower = self._picture("alpha", 0.5)
         higher = self._picture("alpha", 0.9)
@@ -134,7 +134,7 @@ class TestPictureRouting:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             beta = (await rag.clients_for(["beta"]))[0]
             [document] = await beta.document_repository.list_all(limit=1)
             assert document.id is not None
@@ -162,7 +162,7 @@ class TestPictureRouting:
 
     async def test_a_single_database_needs_no_source(self, temp_db_path):
         """One database is where the picture is, named or not."""
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             document = await rag.document_repository.create(
                 Document(content="body", uri="test://one")
             )
@@ -191,7 +191,7 @@ class TestPictureRouting:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             with pytest.raises(ValueError, match="source"):
                 await rag.get_picture_bytes("doc-1", "#/pictures/0")
 
@@ -206,7 +206,7 @@ class TestFederatedEdges:
 
         handmade = SearchResult(content="handmade", score=0.4, doc_item_refs=[])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             found = await rag.search("cats", search_type="fts", limit=10)
             expanded = await rag.expand_context([*found, handmade])
 
@@ -219,7 +219,7 @@ class TestFederatedEdges:
         nothing to point at."""
         from unittest.mock import AsyncMock, patch
 
-        from haiku.rag.capabilities.rag import RAGCapability
+        from reference_rag.capabilities.rag import RAGCapability
         from tests.capabilities.helpers import (
             Deps,
             make_context,
@@ -268,7 +268,7 @@ class TestVisualizationRouting:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
         dim = get_config().embeddings.model.vector_dim
-        async with HaikuRAG(config=config, create=True, sources=["beta"]) as beta:
+        async with ReferenceRAG(config=config, create=True, sources=["beta"]) as beta:
             document = await beta.import_document(
                 self._visualizable("beta"),
                 [
@@ -284,7 +284,7 @@ class TestVisualizationRouting:
             )
             [chunk] = await beta.chunk_repository.get_by_document_id(document.id)
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert len(await rag.visualize_chunk(chunk, source="beta")) == 1
             assert await rag.visualize_chunk(chunk, source="alpha") == []
             grounding = await rag.chunk_grounding(chunk, source="beta")
@@ -297,6 +297,6 @@ class TestVisualizationRouting:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             with pytest.raises(AmbiguousDatabaseError, match=f"{method} needs"):
                 await getattr(rag, method)(Chunk(content="x", document_id="doc-1"))

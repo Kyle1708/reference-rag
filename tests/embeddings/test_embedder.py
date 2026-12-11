@@ -5,18 +5,18 @@ import httpx
 import numpy as np
 import pytest
 
-from haiku.rag.config import (
+from reference_rag.config import (
     AppConfig,
     EmbeddingModelConfig,
     EmbeddingsConfig,
 )
-from haiku.rag.embeddings import (
+from reference_rag.embeddings import (
     EmbedderWrapper,
     contextualize,
     embed_chunks,
     get_embedder,
 )
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.store.models.chunk import Chunk
 from tests.conftest import capture_logs
 
 
@@ -117,7 +117,7 @@ class _StubEmbedder(EmbedderWrapper):
 async def test_embed_chunks_uses_provided_embedder(monkeypatch):
     """embed_chunks embeds via the embedder it is given and never builds one,
     returning new chunks that keep every field."""
-    import haiku.rag.embeddings as embeddings_mod
+    import reference_rag.embeddings as embeddings_mod
 
     def fail(*args, **kwargs):
         raise AssertionError("embed_chunks must not build its own embedder")
@@ -155,9 +155,9 @@ async def test_embed_chunks_uses_provided_embedder(monkeypatch):
 
 async def test_client_embedder_is_store_embedder(temp_db_path):
     """The client exposes the Store's cached embedder rather than its own."""
-    from haiku.rag.client import HaikuRAG
+    from reference_rag.client import ReferenceRAG
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         assert client.embedder is client.store.embedder
 
 
@@ -165,20 +165,20 @@ async def test_client_aexit_closes_embedder(temp_db_path, monkeypatch):
     """__aexit__ releases the embedder's HTTP resources. A never-accessed
     reranker is not materialized just to be closed; an accessed-but-None
     reranker (reranking disabled) is handled."""
-    from haiku.rag.client import HaikuRAG
+    from reference_rag.client import ReferenceRAG
 
     closed = []
 
     async def _record():
         closed.append(True)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         monkeypatch.setattr(client.embedder, "aclose", _record)
         assert client.reranker is None  # default config: reranking disabled
 
     assert closed == [True]
 
-    async with HaikuRAG(temp_db_path) as client:
+    async with ReferenceRAG(temp_db_path) as client:
         monkeypatch.setattr(client.embedder, "aclose", _record)
 
     assert "reranker" not in client.__dict__
@@ -216,8 +216,8 @@ async def test_embed_chunks_respects_configured_batch_size(monkeypatch):
     voyage-3-large and friends). Exposing the slice size lets users tune
     it down without dropping `chunk_size` and harming retrieval quality.
     """
-    from haiku.rag.config import AppConfig
-    from haiku.rag.embeddings import EmbedderWrapper
+    from reference_rag.config import AppConfig
+    from reference_rag.embeddings import EmbedderWrapper
 
     call_sizes: list[int] = []
 
@@ -270,7 +270,7 @@ async def test_vllm_embed_text_request_shape(monkeypatch):
     """vLLM text embedding posts a standard OpenAI ``input`` array (real
     server-side batching), not the ``messages`` superset (which is reserved
     for image inputs)."""
-    from haiku.rag.embeddings.vllm import VLLMMultimodalEmbedder
+    from reference_rag.embeddings.vllm import VLLMMultimodalEmbedder
 
     captured: dict = {}
     _capturing_client(monkeypatch, captured, [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]])
@@ -292,7 +292,7 @@ async def test_vllm_embed_text_request_shape(monkeypatch):
 
 async def test_vllm_embed_image_request_shape(monkeypatch):
     """vLLM image embedding posts an `image_url` content part with a data: URI."""
-    from haiku.rag.embeddings.vllm import VLLMMultimodalEmbedder
+    from reference_rag.embeddings.vllm import VLLMMultimodalEmbedder
 
     captured: dict = {}
     _capturing_client(monkeypatch, captured, [[0.4] * 4])
@@ -315,7 +315,7 @@ async def test_vllm_embed_image_request_shape(monkeypatch):
 async def test_vllm_reuses_pooled_client(monkeypatch):
     """The embedder builds one httpx client and reuses it across requests
     instead of opening a fresh connection per call; aclose releases it."""
-    from haiku.rag.embeddings.vllm import VLLMMultimodalEmbedder
+    from reference_rag.embeddings.vllm import VLLMMultimodalEmbedder
 
     stats = {"constructed": 0, "closed": 0}
 
@@ -354,8 +354,8 @@ async def test_vllm_embedder_retries_dropped_connection():
     """A dropped connection is retried once; a second drop raises ValueError."""
     import httpx
 
-    from haiku.rag.embeddings.vllm import VLLMMultimodalEmbedder
-    from haiku.rag.utils import http
+    from reference_rag.embeddings.vllm import VLLMMultimodalEmbedder
+    from reference_rag.utils import http
 
     outcomes = [
         httpx.RemoteProtocolError("Server disconnected"),
@@ -383,7 +383,7 @@ async def test_vllm_embedder_retries_dropped_connection():
 
 
 async def test_vllm_supports_images_flag():
-    from haiku.rag.embeddings.vllm import VLLMMultimodalEmbedder
+    from reference_rag.embeddings.vllm import VLLMMultimodalEmbedder
 
     embedder = VLLMMultimodalEmbedder(
         model_name="x", vector_dim=2, base_url="http://localhost:8000/v1"
@@ -392,7 +392,7 @@ async def test_vllm_supports_images_flag():
 
 
 async def test_vllm_text_only_embed_image_raises():
-    from haiku.rag.embeddings.vllm import VLLMMultimodalEmbedder
+    from reference_rag.embeddings.vllm import VLLMMultimodalEmbedder
 
     embedder = VLLMMultimodalEmbedder(
         model_name="x",
@@ -431,8 +431,8 @@ async def test_http_embedder_failure_raises_value_error(
 ):
     """A failed request or an unusable reply raises a ValueError naming the
     service, the cause and, for a wrong dimension, the config key."""
-    from haiku.rag.embeddings import vllm
-    from haiku.rag.embeddings.vllm import VLLMMultimodalEmbedder
+    from reference_rag.embeddings import vllm
+    from reference_rag.embeddings.vllm import VLLMMultimodalEmbedder
 
     def handler(request):
         if isinstance(outcome, Exception):
@@ -458,7 +458,7 @@ async def test_http_embedder_failure_raises_value_error(
 
 
 async def test_vllm_embed_documents_empty_list_skips_request(monkeypatch):
-    from haiku.rag.embeddings.vllm import VLLMMultimodalEmbedder
+    from reference_rag.embeddings.vllm import VLLMMultimodalEmbedder
 
     captured: dict = {}
     _capturing_client(monkeypatch, captured, [])
@@ -473,7 +473,7 @@ async def test_vllm_embed_documents_empty_list_skips_request(monkeypatch):
 async def test_vllm_pil_image_roundtrips_to_data_uri():
     from PIL import Image
 
-    from haiku.rag.embeddings.vllm import _to_data_uri
+    from reference_rag.embeddings.vllm import _to_data_uri
 
     img = Image.new("RGB", (4, 4), color="red")
     uri = _to_data_uri(img)
@@ -481,7 +481,7 @@ async def test_vllm_pil_image_roundtrips_to_data_uri():
 
 
 async def test_vllm_to_data_uri_rejects_unsupported():
-    from haiku.rag.embeddings.vllm import _to_data_uri
+    from reference_rag.embeddings.vllm import _to_data_uri
 
     with pytest.raises(TypeError):
         _to_data_uri("not bytes")  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
@@ -575,7 +575,7 @@ async def test_vllm_embed_text_and_image_end_to_end():
     and run with ``--record-mode=rewrite``."""
     from PIL import Image
 
-    from haiku.rag.embeddings.vllm import VLLMMultimodalEmbedder
+    from reference_rag.embeddings.vllm import VLLMMultimodalEmbedder
 
     embedder = VLLMMultimodalEmbedder(
         model_name="qwen3-embedding-v-8b",
@@ -615,7 +615,7 @@ def _fake_voyage_client(captured, embeddings):
 
 
 async def test_voyage_embed_documents_request_shape(monkeypatch):
-    from haiku.rag.embeddings.voyageai import VoyageMultimodalEmbedder
+    from reference_rag.embeddings.voyageai import VoyageMultimodalEmbedder
 
     captured: dict = {}
     monkeypatch.setattr(
@@ -634,7 +634,7 @@ async def test_voyage_embed_documents_request_shape(monkeypatch):
 
 
 async def test_voyage_embed_query_request_shape(monkeypatch):
-    from haiku.rag.embeddings.voyageai import VoyageMultimodalEmbedder
+    from reference_rag.embeddings.voyageai import VoyageMultimodalEmbedder
 
     captured: dict = {}
     monkeypatch.setattr(
@@ -653,7 +653,7 @@ async def test_voyage_embed_query_request_shape(monkeypatch):
 async def test_voyage_embed_image_passes_pil(monkeypatch):
     from PIL import Image
 
-    from haiku.rag.embeddings.voyageai import VoyageMultimodalEmbedder
+    from reference_rag.embeddings.voyageai import VoyageMultimodalEmbedder
 
     captured: dict = {}
     monkeypatch.setattr(
@@ -677,7 +677,7 @@ async def test_voyage_embed_image_passes_pil(monkeypatch):
 
 async def test_voyage_get_embedder_routes_to_multimodal(monkeypatch):
     monkeypatch.setattr("voyageai.AsyncClient", _fake_voyage_client({}, []))
-    from haiku.rag.embeddings.voyageai import VoyageMultimodalEmbedder
+    from reference_rag.embeddings.voyageai import VoyageMultimodalEmbedder
 
     config = AppConfig(
         embeddings=EmbeddingsConfig(
@@ -702,7 +702,7 @@ async def test_voyage_embed_text_and_image_end_to_end():
     ``--record-mode=rewrite``."""
     from PIL import Image
 
-    from haiku.rag.embeddings.voyageai import VoyageMultimodalEmbedder
+    from reference_rag.embeddings.voyageai import VoyageMultimodalEmbedder
 
     embedder = VoyageMultimodalEmbedder("voyage-multimodal-3", vector_dim=1024)
 
@@ -742,7 +742,7 @@ def _fake_cohere_client(captured, float_):
 
 
 async def test_cohere_embed_documents_request_shape(monkeypatch):
-    from haiku.rag.embeddings.cohere import CohereMultimodalEmbedder
+    from reference_rag.embeddings.cohere import CohereMultimodalEmbedder
 
     captured: dict = {}
     monkeypatch.setattr(
@@ -761,7 +761,7 @@ async def test_cohere_embed_documents_request_shape(monkeypatch):
 
 
 async def test_cohere_embed_query_request_shape(monkeypatch):
-    from haiku.rag.embeddings.cohere import CohereMultimodalEmbedder
+    from reference_rag.embeddings.cohere import CohereMultimodalEmbedder
 
     captured: dict = {}
     monkeypatch.setattr(
@@ -778,7 +778,7 @@ async def test_cohere_embed_query_request_shape(monkeypatch):
 
 
 async def test_cohere_embed_image_uses_image_input_type(monkeypatch):
-    from haiku.rag.embeddings.cohere import CohereMultimodalEmbedder
+    from reference_rag.embeddings.cohere import CohereMultimodalEmbedder
 
     captured: dict = {}
     monkeypatch.setattr(
@@ -798,7 +798,7 @@ async def test_cohere_embed_image_uses_image_input_type(monkeypatch):
 
 async def test_cohere_get_embedder_routes_to_multimodal(monkeypatch):
     monkeypatch.setattr("cohere.AsyncClientV2", _fake_cohere_client({}, []))
-    from haiku.rag.embeddings.cohere import CohereMultimodalEmbedder
+    from reference_rag.embeddings.cohere import CohereMultimodalEmbedder
 
     config = AppConfig(
         embeddings=EmbeddingsConfig(
@@ -823,7 +823,7 @@ async def test_cohere_embed_text_and_image_end_to_end():
     ``--record-mode=rewrite``."""
     from PIL import Image
 
-    from haiku.rag.embeddings.cohere import CohereMultimodalEmbedder
+    from reference_rag.embeddings.cohere import CohereMultimodalEmbedder
 
     embedder = CohereMultimodalEmbedder("embed-v4.0", vector_dim=1536)
 
@@ -956,15 +956,15 @@ async def test_openrouter_wrong_vector_dim_raises(monkeypatch):
     ],
 )
 def test_image_media_type(data, expected):
-    from haiku.rag.utils.images import image_media_type
+    from reference_rag.utils.images import image_media_type
 
     assert image_media_type(data) == expected
 
 
 def test_to_data_uri_labels_jpeg_bytes():
     """A JPEG is declared as JPEG; the same URI reaches Cohere and vLLM."""
-    from haiku.rag.embeddings import _to_data_uri
-    from haiku.rag.utils.images import image_data_uri
+    from reference_rag.embeddings import _to_data_uri
+    from reference_rag.utils.images import image_data_uri
 
     assert image_data_uri(b"GIF89a") == "data:image/gif;base64,R0lGODlh"
     assert _to_data_uri(b"\xff\xd8\xffpayload").startswith("data:image/jpeg;base64,")
@@ -1059,7 +1059,7 @@ def test_prefixes_default_to_empty():
 async def test_vllm_sends_prefixed_query_and_document_text():
     import httpx
 
-    from haiku.rag.embeddings.vllm import VLLMMultimodalEmbedder
+    from reference_rag.embeddings.vllm import VLLMMultimodalEmbedder
 
     bodies: list[dict] = []
 
@@ -1082,7 +1082,7 @@ async def test_vllm_sends_prefixed_query_and_document_text():
 async def test_vllm_image_gets_no_prefix():
     import httpx
 
-    from haiku.rag.embeddings.vllm import VLLMMultimodalEmbedder
+    from reference_rag.embeddings.vllm import VLLMMultimodalEmbedder
 
     bodies: list[dict] = []
 

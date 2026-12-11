@@ -9,17 +9,17 @@ import lance
 import pyarrow as pa
 import pytest
 
-from haiku.rag.config.models import AppConfig
-from haiku.rag.store.engine import COMPACTION_TARGET_KEY, ConnectionMode, Store
-from haiku.rag.store.exceptions import MigrationRequiredError
-from haiku.rag.store.models.document import Document
-from haiku.rag.store.repositories.document import DocumentRepository
-from haiku.rag.store.schema import (
+from reference_rag.config.models import AppConfig
+from reference_rag.store.engine import COMPACTION_TARGET_KEY, ConnectionMode, Store
+from reference_rag.store.exceptions import MigrationRequiredError
+from reference_rag.store.models.document import Document
+from reference_rag.store.repositories.document import DocumentRepository
+from reference_rag.store.schema import (
     ensure_indexes,
     get_documents_arrow_schema,
     is_blob,
 )
-from haiku.rag.store.upgrades import v0_114_0
+from reference_rag.store.upgrades import v0_114_0
 from tests.conftest import capture_logs
 
 MB = 1024**2

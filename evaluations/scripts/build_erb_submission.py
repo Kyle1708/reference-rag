@@ -11,7 +11,7 @@ id is missing from it: their scorer stops at an interactive prompt for one.
 
 Example:
     uv run python scripts/build_erb_submission.py \
-        ~/.local/share/haiku.rag/evaluations/results/<name>.<trace>.jsonl \
+        ~/.local/share/reference-rag/evaluations/results/<name>.<trace>.jsonl \
         answers.jsonl --uuid-index ../EnterpriseRAG-Bench/generated_data/uuid_index.json
 """
 

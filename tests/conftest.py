@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
-# Prevent tests from loading user's local haiku.rag.yaml by setting env var
-# to a test config file BEFORE any haiku.rag imports.
+# Prevent tests from loading user's local reference-rag.yaml by setting env var
+# to a test config file BEFORE any reference-rag imports.
 # Uses Ollama for embeddings - HTTP calls are recorded/replayed via VCR.
 _test_config_dir = tempfile.mkdtemp()
 _test_config_path = Path(_test_config_dir) / "test-defaults.yaml"
@@ -22,7 +22,7 @@ embeddings:
     name: qwen3-embedding:4b
     vector_dim: 2560
 """)
-os.environ["HAIKU_RAG_CONFIG_PATH"] = str(_test_config_path)
+os.environ["REFERENCE_RAG_CONFIG_PATH"] = str(_test_config_path)
 
 # telemetry.configure() passes send_to_logfire="if-token-present" explicitly,
 # which beats LOGFIRE_SEND_TO_LOGFIRE, so no token must resolve: drop the
@@ -40,10 +40,10 @@ from .services import reachable  # noqa: E402
 if TYPE_CHECKING:
     from vcr import VCR
 
-    from haiku.rag.client import HaikuRAG
-    from haiku.rag.client.scope import DatabaseScope
-    from haiku.rag.client.session import SingleDatabaseSession
-    from haiku.rag.config.models import AppConfig
+    from reference_rag.client import ReferenceRAG
+    from reference_rag.client.scope import DatabaseScope
+    from reference_rag.client.session import SingleDatabaseSession
+    from reference_rag.config.models import AppConfig
 
 setattr(pydantic_ai.models, "ALLOW_MODEL_REQUESTS", False)
 logging.getLogger("vcr.cassette").setLevel(logging.WARNING)
@@ -69,8 +69,8 @@ def capture_logs(
     """Collect records emitted by ``logger`` at or above ``level``.
 
     Attaches directly to the given logger instead of using ``caplog``:
-    ``haiku.rag.logging.get_logger()`` sets ``propagate=False`` on the
-    ``haiku.rag`` logger, so records never reach caplog's root handler once
+    ``reference_rag.logging.get_logger()`` sets ``propagate=False`` on the
+    ``reference-rag`` logger, so records never reach caplog's root handler once
     any test in the session has called it.
     """
     records: list[logging.LogRecord] = []
@@ -134,7 +134,7 @@ def qa_corpus() -> list[dict[str, str]]:
 def temp_db_path(tmp_path):
     """Create a temporary database path for testing.
 
-    Note: Tests that need a database should use HaikuRAG with create=True.
+    Note: Tests that need a database should use ReferenceRAG with create=True.
     """
     return tmp_path / "test.lancedb"
 
@@ -168,7 +168,7 @@ def temp_yaml_config(tmp_path, monkeypatch):
         yaml.dump(config_data, f)
 
     # Set env var so config loader will find it
-    monkeypatch.setenv("HAIKU_RAG_CONFIG_PATH", str(config_file))
+    monkeypatch.setenv("REFERENCE_RAG_CONFIG_PATH", str(config_file))
 
     yield config_file
 
@@ -213,7 +213,7 @@ def skip_docling_serve_delays_during_replay(
     async def no_delay(_seconds: float) -> None:
         pass
 
-    monkeypatch.setattr("haiku.rag.providers.docling_serve.sleep", no_delay)
+    monkeypatch.setattr("reference_rag.providers.docling_serve.sleep", no_delay)
     yield
 
 
@@ -303,8 +303,8 @@ async def docling_local_models(
     """Initialize docling-local model files once across xdist workers."""
     from filelock import FileLock
 
-    from haiku.rag.config import get_config
-    from haiku.rag.converters.docling_local import DoclingLocalConverter
+    from reference_rag.config import get_config
+    from reference_rag.converters.docling_local import DoclingLocalConverter
 
     base_temp = tmp_path_factory.getbasetemp()
     shared_temp = base_temp if worker_id == "master" else base_temp.parent
@@ -334,22 +334,22 @@ _COMPOSE_HINT = (
 
 @pytest.fixture(scope="session")
 def postgres_dburi() -> str:
-    """A reachable Postgres queue URL. Uses HAIKU_RAG_TEST_PG_DBURI when set,
+    """A reachable Postgres queue URL. Uses REFERENCE_RAG_TEST_PG_DBURI when set,
     otherwise the docker-compose `postgres` service. Skips when neither is up."""
-    override = os.environ.get("HAIKU_RAG_TEST_PG_DBURI")
+    override = os.environ.get("REFERENCE_RAG_TEST_PG_DBURI")
     if override:
         return override
     if not reachable("localhost", 55432):
         pytest.skip(f"Postgres not reachable on localhost:55432 — {_COMPOSE_HINT}")
-    return "postgresql+asyncpg://haiku:secret@localhost:55432/haiku_rag_test"
+    return "postgresql+asyncpg://reference_rag:secret@localhost:55432/reference_rag_test"
 
 
 @pytest.fixture(scope="session")
 def docling_serve_url() -> str:
-    """A reachable docling-serve base URL. Uses HAIKU_RAG_TEST_DOCLING_SERVE_URL
+    """A reachable docling-serve base URL. Uses REFERENCE_RAG_TEST_DOCLING_SERVE_URL
     when set, otherwise the docker-compose `docling-serve` service. Skips when
     neither is up."""
-    override = os.environ.get("HAIKU_RAG_TEST_DOCLING_SERVE_URL")
+    override = os.environ.get("REFERENCE_RAG_TEST_DOCLING_SERVE_URL")
     if override:
         return override
     if not reachable("localhost", 5001):
@@ -371,12 +371,12 @@ def run_with_lance_memory_pool(
     )
 
 
-def writing(client: "HaikuRAG") -> "SingleDatabaseSession":
+def writing(client: "ReferenceRAG") -> "SingleDatabaseSession":
     """The database a write implementation works on, from a client holding one.
 
     Write implementations take a session, never a client, so a set can
     never reach them. Tests that call one directly go through here."""
-    from haiku.rag.client.session import SingleDatabaseSession
+    from reference_rag.client.session import SingleDatabaseSession
 
     assert isinstance(client._session, SingleDatabaseSession)
     return client._session
@@ -409,7 +409,7 @@ DOCUMENTED_SECRETS = (
 
 def documented_secret_shapes() -> "AppConfig":
     """Credentials where the docs tell operators to put them."""
-    from haiku.rag.config.models import AppConfig
+    from reference_rag.config.models import AppConfig
 
     return AppConfig.model_validate(
         {
@@ -422,7 +422,7 @@ def documented_secret_shapes() -> "AppConfig":
             "ingester": {
                 "queue": {"dburi": "postgresql+asyncpg://ingest:PGSECRET@db/queue"},
                 "databases": {
-                    "haiku.rag": {
+                    "reference-rag": {
                         "sources": [
                             {
                                 "type": "http",
@@ -464,8 +464,8 @@ async def fake_ingest_fetch_result(
     entirely: it writes the document with content_type/md5/parent_uri set
     correctly, then defers to the real ``_reconcile_pdf_attachments`` so
     recursive logic stays under test. Metadata providers are not simulated."""
-    from haiku.rag.client.documents import _reconcile_pdf_attachments
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client.documents import _reconcile_pdf_attachments
+    from reference_rag.store.models.document import Document
 
     final_metadata = {
         **(user_metadata or {}),
@@ -517,8 +517,8 @@ def for_path(
     The application layer takes the databases it works on, already resolved.
     Tests that hold a path and need a scope go through here.
     """
-    from haiku.rag.client.scope import DatabaseScope
-    from haiku.rag.config import get_config
+    from reference_rag.client.scope import DatabaseScope
+    from reference_rag.config import get_config
 
     return DatabaseScope.resolve(
         config if config is not None else get_config(), database_path=db_path
@@ -538,9 +538,9 @@ def current_trace() -> tuple[str, str]:
 
 @contextmanager
 def _covering_returns(stub, client):
-    """Make a patched `HaikuRAG` hand back `client` however it is constructed.
+    """Make a patched `ReferenceRAG` hand back `client` however it is constructed.
 
-    The TUIs build their client through `HaikuRAG._covering`, so patching the
+    The TUIs build their client through `ReferenceRAG._covering`, so patching the
     constructor alone leaves `_covering` answering with a fresh Mock.
     """
     stub.return_value = client

@@ -2,10 +2,10 @@ from docling_core.types.doc.document import DoclingDocument, ImageRef
 from docling_core.types.doc.labels import DocItemLabel
 from PIL import Image
 
-from haiku.rag.client.documents import DocumentImport
-from haiku.rag.config import get_config
-from haiku.rag.context import expand_with_items, window_for
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.client.documents import DocumentImport
+from reference_rag.config import get_config
+from reference_rag.context import expand_with_items, window_for
+from reference_rag.store.models.chunk import Chunk
 
 
 def docling_doc(name: str, text: str) -> DoclingDocument:

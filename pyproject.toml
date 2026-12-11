@@ -38,24 +38,24 @@ classifiers = [
 ]
 
 dependencies = [
-    "haiku.rag-slim[docling,voyageai,cohere,zeroentropy,tui,cross-encoder,jina]==0.114.1",
+    "reference-rag-slim[docling,voyageai,cohere,zeroentropy,tui,cross-encoder,jina]==0.114.1",
 ]
 
 [project.urls]
 Homepage = "https://github.com/Kyle1708/reference-rag"
-Documentation = "https://ggozad.github.io/haiku.rag/"
+Documentation = "https://github.com/Kyle1708/reference-rag/blob/main/docs/index.md"
 Repository = "https://github.com/Kyle1708/reference-rag"
 Issues = "https://github.com/Kyle1708/reference-rag/issues"
-Changelog = "https://ggozad.github.io/haiku.rag/changelog/"
+Changelog = "https://github.com/Kyle1708/reference-rag/blob/main/docs/changelog.md"
 
 [project.scripts]
-reference-rag = "haiku.rag.cli:cli"
+reference-rag = "reference_rag.cli:cli"
 
 [project.optional-dependencies]
 tui = ["textual>=8.2.4"]
-s3 = ["haiku.rag-slim[s3]==0.114.1"]
-cross-encoder = ["haiku.rag-slim[cross-encoder]==0.114.1"]
-ingester = ["haiku.rag-slim[ingester]==0.114.1"]
+s3 = ["reference-rag-slim[s3]==0.114.1"]
+cross-encoder = ["reference-rag-slim[cross-encoder]==0.114.1"]
+ingester = ["reference-rag-slim[ingester]==0.114.1"]
 
 [build-system]
 requires = ["hatchling"]
@@ -68,7 +68,7 @@ exclude = [
     "/tests",
     "/docker",
     "/.github",
-    "/haiku_rag_slim",
+    "/reference_rag_slim",
     "/evaluations",
 ]
 
@@ -81,18 +81,18 @@ only-include = ["/README.md"]
 exclude-dependencies = ["opencv-python"]
 
 [tool.uv.workspace]
-members = ["haiku_rag_slim", "evaluations", "app/backend"]
+members = ["reference_rag_slim", "evaluations", "app/backend"]
 
 [tool.uv.sources]
-"haiku.rag-slim" = { workspace = true }
-"haiku.rag-evals" = { workspace = true }
-"haiku-rag-app" = { workspace = true }
+"reference-rag-slim" = { workspace = true }
+"reference-rag-evals" = { workspace = true }
+"reference-rag-app" = { workspace = true }
 
 [dependency-groups]
 dev = [
-    "haiku.rag-evals",
-    "haiku-rag-app",
-    "haiku.rag-slim[ingester]",
+    "reference-rag-evals",
+    "reference-rag-app",
+    "reference-rag-slim[ingester]",
     "zensical",
     "pre-commit>=4.5.1",
     "pydantic-ai-slim[anthropic]",
@@ -112,7 +112,7 @@ dev = [
 
 [tool.ruff]
 line-length = 88
-src = ["haiku_rag_slim"]
+src = ["reference_rag_slim"]
 # ruff 0.16 added "*.md" to the default include set. The packaged capability
 # instructions are Markdown whose wording is measured, so ruff stays off it.
 include = ["*.py", "*.pyi", "*.ipynb", "**/pyproject.toml", "**/ruff.toml", "**/.ruff.toml"]
@@ -132,7 +132,7 @@ per-file-ignores = { "__init__.py" = ["F401", "F403"] }
 dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 
 [tool.ruff.lint.isort]
-known-first-party = ["haiku"]
+known-first-party = ["reference_rag"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -170,7 +170,7 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["haiku_rag_slim"]
+source = ["reference_rag_slim"]
 branch = true
 # aiosqlite runs sqlite (and the queue's PRAGMA connect listener) off the main
 # flow via a greenlet + worker thread; track both so that code isn't reported
@@ -179,8 +179,8 @@ concurrency = ["greenlet", "thread"]
 # Textual TUIs only: driving a terminal UI is not what this gate is for.
 # Everything else, the CLI application layer included, is measured.
 omit = [
-    "haiku_rag_slim/haiku/rag/chat/*",
-    "haiku_rag_slim/haiku/rag/inspector/*",
+    "reference_rag_slim/reference_rag/chat/*",
+    "reference_rag_slim/reference_rag/inspector/*",
 ]
 
 [tool.coverage.report]

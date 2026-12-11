@@ -8,14 +8,14 @@ from pydantic_ai import Agent, ToolFailed
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from haiku.rag.capabilities._tools import search_corpus
-from haiku.rag.capabilities.rag import RAGState, create_capability
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.session import FederatedSession
-from haiku.rag.config.models import AppConfig
-from haiku.rag.sandbox import AnalysisContext, Sandbox
-from haiku.rag.store.exceptions import AmbiguousDatabaseError, UnknownDatabaseError
-from haiku.rag.store.models import SearchResult
+from reference_rag.capabilities._tools import search_corpus
+from reference_rag.capabilities.rag import RAGState, create_capability
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.session import FederatedSession
+from reference_rag.config.models import AppConfig
+from reference_rag.sandbox import AnalysisContext, Sandbox
+from reference_rag.store.exceptions import AmbiguousDatabaseError, UnknownDatabaseError
+from reference_rag.store.models import SearchResult
 from tests.multi_db.helpers import (
     _config,
     _seed,
@@ -29,7 +29,7 @@ class TestAskAcrossDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             capability = create_capability(config=config, rag=rag)
             capability.state = RAGState(sources=["alpha"])
 
@@ -45,7 +45,7 @@ class TestAskAcrossDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             capability = create_capability(config=config, rag=rag)
             capability.state = RAGState()
 
@@ -119,7 +119,7 @@ class TestTheSandboxAcrossDatabases:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             capability = create_capability(config=config, rag=rag)
             capability.state = RAGState(sources=["alpha"])
 
@@ -211,7 +211,7 @@ class TestScopingACapabilityToASubset:
         """A lent client's coverage is what the capability reads."""
         config = _config(tmp_path, ["alpha", "beta"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             with pytest.raises(AmbiguousDatabaseError, match="client"):
                 create_capability(config=config, rag=rag, sources=["alpha"])
 
@@ -250,7 +250,7 @@ class TestCollectionIdentityForTheModel:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             sandbox = Sandbox(
                 db_path=None,
                 config=config,
@@ -281,7 +281,7 @@ class TestNamingDatabasesBeforeTheModelRuns:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             with pytest.raises(UnknownDatabaseError, match="typo"):
                 await rag.ask("what about cats?", sources=["typo"])
 
@@ -292,7 +292,7 @@ class TestNamingDatabasesBeforeTheModelRuns:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert isinstance(rag._session, FederatedSession)
 
             rag._require_known_sources(None)
@@ -323,7 +323,7 @@ class TestLendingANamedClient:
         # the lent client is what narrows it.
         capability = create_capability(config=config)
 
-        async with HaikuRAG(config=config, sources=["alpha"]) as client:
+        async with ReferenceRAG(config=config, sources=["alpha"]) as client:
             # What `ChatApp.on_mount` does.
             capability.borrowed_rag = client
             deps = Deps(state={"rag": RAGState().model_dump(mode="json")})
@@ -358,7 +358,7 @@ class TestWhenTheModelIsToldTheCollection:
             SearchResult(content="body", score=0.9, source="alpha", chunk_id="c1")
         ]
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             monkeypatch.setattr(rag, "search", AsyncMock(return_value=only_alpha))
 
             labelled, _, _ = await search_corpus(
@@ -379,7 +379,7 @@ class TestNarrowingASearch:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             capability = create_capability(config=config, rag=rag)
             capability.state = RAGState()
 
@@ -396,7 +396,7 @@ class TestNarrowingASearch:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             capability = create_capability(config=config, rag=rag)
             capability.state = RAGState()
 
@@ -424,7 +424,7 @@ class TestNarrowingASearch:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             capability = create_capability(config=config, rag=rag)
             capability.state = RAGState(sources=["alpha"])
 
@@ -442,7 +442,7 @@ class TestNarrowingASearch:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             capability = create_capability(config=config, rag=rag)
             capability.state = RAGState()
 
@@ -458,7 +458,7 @@ class TestNarrowingASearch:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             capability = create_capability(config=config, rag=rag)
             capability.state = RAGState(sources=["alpha"])
 
@@ -483,7 +483,7 @@ class TestTheRunsCollections:
     def test_a_lent_client_is_the_run(self, tmp_path):
         config = _config(tmp_path, ["alpha", "beta"])
         capability = create_capability(config=config)
-        capability.borrowed_rag = HaikuRAG(config=config, sources=["alpha"])
+        capability.borrowed_rag = ReferenceRAG(config=config, sources=["alpha"])
         capability.state = RAGState()
 
         assert capability.collections == ("alpha",)
@@ -607,33 +607,33 @@ class TestActionableFailures:
     async def test_a_migration_error_survives_being_named(self, tmp_path, temp_db_path):
         """The remedy is the whole value of the message, and it names no location,
         so it is not replaced by the database's name."""
-        from haiku.rag.store.exceptions import MigrationRequiredError
+        from reference_rag.store.exceptions import MigrationRequiredError
 
         config = _config(tmp_path, ["alpha"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config, sources=["alpha"]) as rag:
-            await rag.store.set_haiku_version("0.20.0")
+        async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
+            await rag.store.set_reference_version("0.20.0")
 
         with pytest.raises(MigrationRequiredError) as raised:
-            async with HaikuRAG(config=config, sources=["alpha"]):
+            async with ReferenceRAG(config=config, sources=["alpha"]):
                 pass
 
         # Both halves: which database failed, and what to run about it.
-        assert "haiku-rag migrate" in str(raised.value)
+        assert "reference-rag migrate" in str(raised.value)
         assert "alpha" in str(raised.value)
         assert str(tmp_path) not in str(raised.value)
 
     async def test_an_upgrade_error_is_named(self, tmp_path):
         import json
 
-        from haiku.rag.store.engine import read_settings
-        from haiku.rag.store.exceptions import UpgradeRequiredError
+        from reference_rag.store.engine import read_settings
+        from reference_rag.store.exceptions import UpgradeRequiredError
 
         config = _config(tmp_path, ["alpha"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+        async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
             table = rag.store.settings_table
             settings = await read_settings(table)
             await table.update(
@@ -642,7 +642,7 @@ class TestActionableFailures:
             )
 
         with pytest.raises(UpgradeRequiredError) as raised:
-            async with HaikuRAG(config=config, sources=["alpha"]):
+            async with ReferenceRAG(config=config, sources=["alpha"]):
                 pass
 
         assert str(raised.value).startswith("database 'alpha': ")

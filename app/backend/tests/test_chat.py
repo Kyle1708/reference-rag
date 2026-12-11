@@ -1,13 +1,13 @@
 import pytest
 from docling_core.types.doc.document import DoclingDocument
 
-from haiku.rag.client import HaikuRAG
+from reference_rag.client import ReferenceRAG
 
 
 @pytest.fixture
 async def manual(seeded):
     config, _ = seeded
-    async with HaikuRAG(config=config, create=True, sources=["alpha"]) as rag:
+    async with ReferenceRAG(config=config, create=True, sources=["alpha"]) as rag:
         document = await rag.import_document(
             DoclingDocument(name="manual"),
             [],
@@ -56,16 +56,16 @@ async def test_documents_of_every_database_with_failures_named(client):
 
 
 async def test_a_read_failing_in_one_database_is_reported_alone(monkeypatch, client):
-    from haiku.rag.client import HaikuRAG
+    from reference_rag.client import ReferenceRAG
 
-    listing = HaikuRAG.list_documents
+    listing = ReferenceRAG.list_documents
 
     async def failing_in_alpha(self, *args, **kwargs):
         if self.source == "alpha":
             raise RuntimeError("table read failed")
         return await listing(self, *args, **kwargs)
 
-    monkeypatch.setattr(HaikuRAG, "list_documents", failing_in_alpha)
+    monkeypatch.setattr(ReferenceRAG, "list_documents", failing_in_alpha)
     body = (await client.get("/api/documents")).json()
     assert [doc["source"] for doc in body["documents"]] == ["beta"]
     assert body["errors"]["alpha"] == "table read failed"

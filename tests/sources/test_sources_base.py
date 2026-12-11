@@ -1,4 +1,4 @@
-from haiku.rag.sources.base import SourceEventKind
+from reference_rag.sources.base import SourceEventKind
 
 
 def test_source_event_kind_values():

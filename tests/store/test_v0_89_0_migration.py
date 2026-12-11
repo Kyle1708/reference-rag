@@ -2,11 +2,11 @@ import json
 
 import pytest
 
-from haiku.rag.config import AppConfig, get_config
-from haiku.rag.store import upgrades
-from haiku.rag.store.engine import Store
-from haiku.rag.store.exceptions import MigrationRequiredError
-from haiku.rag.store.repositories.settings import SettingsRepository
+from reference_rag.config import AppConfig, get_config
+from reference_rag.store import upgrades
+from reference_rag.store.engine import Store
+from reference_rag.store.exceptions import MigrationRequiredError
+from reference_rag.store.repositories.settings import SettingsRepository
 
 
 def _full_settings(version: str) -> dict:
@@ -25,7 +25,7 @@ async def _write_row(store: Store, settings: dict) -> None:
 
 
 async def test_purges_everything_but_version_and_embedder(temp_db_path):
-    from haiku.rag.store.upgrades.v0_89_0 import _apply_record_embedder_only
+    from reference_rag.store.upgrades.v0_89_0 import _apply_record_embedder_only
 
     model = AppConfig().embeddings.model
     async with Store(temp_db_path, create=True, skip_migration_check=True) as store:
@@ -70,7 +70,7 @@ def _files_holding(root, marker: bytes) -> int:
 async def test_vacuum_at_zero_retention_removes_the_old_settings_from_disk(
     temp_db_path, retention, left, monkeypatch
 ):
-    from haiku.rag.client import HaikuRAG
+    from reference_rag.client import ReferenceRAG
 
     # The 0.113.0 and 0.114.0 steps vacuum at zero retention themselves.
     monkeypatch.setattr(
@@ -83,7 +83,7 @@ async def test_vacuum_at_zero_retention_removes_the_old_settings_from_disk(
     async with Store(temp_db_path, skip_migration_check=True) as store:
         await store.migrate()
 
-    async with HaikuRAG(temp_db_path) as client:
+    async with ReferenceRAG(temp_db_path) as client:
         await client.vacuum(retention_seconds=retention)
 
     assert _files_holding(temp_db_path, b"LANCE-KEY") == left

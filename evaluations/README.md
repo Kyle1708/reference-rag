@@ -1,10 +1,10 @@
-# haiku.rag evaluations
+# reference-rag evaluations
 
-The benchmark harness for haiku.rag. It builds an evaluation database per dataset, scores retrieval, and runs every question end to end through the RAG capability, scoring answer accuracy and citations. It is a workspace package of this repository and is not published to PyPI. Results and the scoring methodology are on the [Benchmarks](https://ggozad.github.io/haiku.rag/benchmarks/) page.
+The benchmark harness for reference-rag. It builds an evaluation database per dataset, scores retrieval, and runs every question end to end through the RAG capability, scoring answer accuracy and citations. It is a workspace package of this repository and is not published to PyPI. Results and the scoring methodology are on the [Benchmarks](https://github.com/Kyle1708/reference-rag/blob/main/docs/benchmarks.md) page.
 
 ## Installation
 
-Runs use the full haiku.rag install, docling included. From the repository root:
+Runs use the full reference-rag install, docling included. From the repository root:
 
 ```bash
 uv sync --all-packages
@@ -41,10 +41,10 @@ Reference configs are in `evaluations/configs/`. Every QA run also scores citati
 
 ### Registering a dataset
 
-Another package adds a dataset by registering a `DatasetSpec` under the `haiku.rag.evaluations.datasets` entry-point group:
+Another package adds a dataset by registering a `DatasetSpec` under the `reference_rag.evaluations.datasets` entry-point group:
 
 ```toml
-[project.entry-points."haiku.rag.evaluations.datasets"]
+[project.entry-points."reference_rag.evaluations.datasets"]
 my_dataset = "my_package.datasets:MY_DATASET_SPEC"
 ```
 
@@ -63,8 +63,8 @@ Without `--skip-db`, the run first populates the dataset's database. A document 
 
 | Option | Effect |
 |---|---|
-| `--config PATH` | The `haiku.rag.yaml` to use. Without it, `./haiku.rag.yaml`, then the user config directory, then the defaults |
-| `--db PATH` | The database path. Default: `evaluations/dbs/<database>` in the haiku.rag data directory |
+| `--config PATH` | The `reference-rag.yaml` to use. Without it, `./reference-rag.yaml`, then the user config directory, then the defaults |
+| `--db PATH` | The database path. Default: `evaluations/dbs/<database>` in the reference-rag data directory |
 | `--skip-db` | Do not populate the database |
 | `--skip-retrieval`, `--skip-qa` | Skip one benchmark |
 | `--limit N` | Keep the first N questions of each benchmark's dataset. Live MTRAG counts conversations |
@@ -73,7 +73,7 @@ Without `--skip-db`, the run first populates the dataset's database. A document 
 | `--filter-ids PATH` | Run only the QA cases with ids listed in the file, one per line. Retrieval is unaffected |
 | `--multimodal-only` | Retrieval only: keep the queries whose source type includes an image (OpenRAG Bench) |
 | `--vacuum-interval N` | Vacuum every N documents while populating. Default 100 |
-| `--results DIR` | Directory for the per-case result file. Default `evaluations/results/` in the haiku.rag data directory |
+| `--results DIR` | Directory for the per-case result file. Default `evaluations/results/` in the reference-rag data directory |
 | `--no-telemetry` | Run without Logfire |
 
 QA cases run one at a time, so a run's length is the number of cases times the mean case time. A `--limit` prefix checks the wiring and is a poor estimate of the full run's case time.
@@ -82,7 +82,7 @@ QA cases run one at a time, so a run's length is the number of cases times the m
 
 The capability runs on `qa.model` and the judge on `evaluations.judge`, both from the config. Without `evaluations.judge`, the judge is `ollama:qwen3.8`. Every reference config of a judged dataset carries the same judge block, and `evaluations/tests/test_reference_configs.py` keeps it identical across them. The reference configs name vLLM endpoints at `http://vllm:<port>`. Point their `base_url`s at your own OpenAI-compatible servers.
 
-`evaluations.system_one` puts a System One decision model in front of the judge. The [Benchmarks](https://ggozad.github.io/haiku.rag/benchmarks/#faster-judging-with-a-system-one-model) page describes it and its measurements.
+`evaluations.system_one` puts a System One decision model in front of the judge. The [Benchmarks](https://github.com/Kyle1708/reference-rag/blob/main/docs/benchmarks.md#faster-judging-with-a-system-one-model) page describes it and its measurements.
 
 ## Run identity and telemetry
 
@@ -133,7 +133,7 @@ Two runs of identical code and config answer some cases differently: the capabil
 
 ## Restricting the corpus
 
-When a database holds several corpora and a dataset's questions come from one, `--filter` restricts every benchmark search to it. It takes the same SQL `WHERE` clause as `haiku-rag search --filter`, over the document columns `id`, `uri`, `title`, `created_at`, `updated_at` and `metadata`. Each dataset writes its own URIs: `orb_text` uses arXiv ids such as `2407.01528v3`, `hotpotqa` page titles.
+When a database holds several corpora and a dataset's questions come from one, `--filter` restricts every benchmark search to it. It takes the same SQL `WHERE` clause as `reference-rag search --filter`, over the document columns `id`, `uri`, `title`, `created_at`, `updated_at` and `metadata`. Each dataset writes its own URIs: `orb_text` uses arXiv ids such as `2407.01528v3`, `hotpotqa` page titles.
 
 ```bash
 uv run evaluations run orb_text --skip-db --filter "uri LIKE '2407%'"
@@ -149,11 +149,11 @@ The clause applies to the retrieval benchmark and to every search by the capabil
 
 ## Databases
 
-Evaluation databases are stored under `evaluations/dbs/` in the haiku.rag data directory:
+Evaluation databases are stored under `evaluations/dbs/` in the reference-rag data directory:
 
-- Linux: `~/.local/share/haiku.rag/evaluations/dbs/`
-- macOS: `~/Library/Application Support/haiku.rag/evaluations/dbs/`
-- Windows: `C:/Users/<USER>/AppData/Roaming/haiku.rag/evaluations/dbs/`
+- Linux: `~/.local/share/reference-rag/evaluations/dbs/`
+- macOS: `~/Library/Application Support/reference-rag/evaluations/dbs/`
+- Windows: `C:/Users/<USER>/AppData/Roaming/reference-rag/evaluations/dbs/`
 
 Pre-built databases are on HuggingFace, in `ggozad/haiku-rag-eval-dbs`:
 
@@ -173,7 +173,7 @@ uv run evaluations run orb_multimodal_nemotron --skip-db --config evaluations/co
 
 ### Multiple databases
 
-With [`lancedb.databases`](https://ggozad.github.io/haiku.rag/configuration/multiple-databases/) configured, `evaluations run <key> --skip-db` benchmarks the configured set, and results and citations keep each database's name. A configured set of one takes the same path. Population writes one database, so it runs only without `lancedb.databases`, and `--db` beside a configured set is an error.
+With [`lancedb.databases`](https://github.com/Kyle1708/reference-rag/blob/main/docs/configuration/multiple-databases.md) configured, `evaluations run <key> --skip-db` benchmarks the configured set, and results and citations keep each database's name. A configured set of one takes the same path. Population writes one database, so it runs only without `lancedb.databases`, and `--db` beside a configured set is an error.
 
 ## Debugging runs in Logfire
 

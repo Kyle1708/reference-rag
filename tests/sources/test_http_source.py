@@ -3,8 +3,8 @@ import hashlib
 import httpx
 import pytest
 
-from haiku.rag.sources.base import FileTooLargeError, SourceEventKind
-from haiku.rag.sources.http import HTTPSource, is_failure_marker
+from reference_rag.sources.base import FileTooLargeError, SourceEventKind
+from reference_rag.sources.http import HTTPSource, is_failure_marker
 
 
 def _transport(routes: dict[tuple[str, str], httpx.Response]) -> httpx.MockTransport:

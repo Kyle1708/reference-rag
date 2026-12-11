@@ -1,25 +1,25 @@
 # Python API
 
-Use `haiku.rag` directly in your Python applications.
+Use `reference-rag` directly in your Python applications.
 
 ## Basic usage
 
 ```python
 from pathlib import Path
-from haiku.rag.client import HaikuRAG
+from reference_rag.client import ReferenceRAG
 
 # Create a new database
-async with HaikuRAG("path/to/database.lancedb", create=True) as client:
+async with ReferenceRAG("path/to/database.lancedb", create=True) as client:
     # Your code here
     pass
 
 # Open an existing database (will fail if database doesn't exist)
-async with HaikuRAG("path/to/database.lancedb") as client:
+async with ReferenceRAG("path/to/database.lancedb") as client:
     # Your code here
     pass
 
 # Open in read-only mode (blocks writes)
-async with HaikuRAG("path/to/database.lancedb", read_only=True) as client:
+async with ReferenceRAG("path/to/database.lancedb", read_only=True) as client:
     results = await client.search("query")  # Read operations work
     # await client.create_document(...)  # Would raise ReadOnlyError
 ```
@@ -27,13 +27,13 @@ async with HaikuRAG("path/to/database.lancedb", read_only=True) as client:
 `async with` is the lifecycle. A caller that owns the client some other way releases it with `await client.aclose()`, which does the same work for every client shape. `client.close()` closes the connection to one database and nothing else: it does not drain the background vacuum or release the embedder and reranker, which are awaitable. It refuses a client covering several.
 
 !!! note
-    Databases must be explicitly created with `create=True` or via `haiku-rag init` before use. Opening a nonexistent local database given as a path raises `FileNotFoundError`, naming the path. A configured or default database raises `SourceUnavailableError`, which names the database rather than its location. A path beside a configured `lancedb.databases` raises `AmbiguousDatabaseError`.
+    Databases must be explicitly created with `create=True` or via `reference-rag init` before use. Opening a nonexistent local database given as a path raises `FileNotFoundError`, naming the path. A configured or default database raises `SourceUnavailableError`, which names the database rather than its location. A path beside a configured `lancedb.databases` raises `AmbiguousDatabaseError`.
 
 !!! note
     Read-only mode blocks every write, and downgrades an embedding provider or name mismatch to a warning (see [Operational constraints](configuration/storage.md#operational-constraints)).
 
 !!! warning "Database Migrations"
-    When upgrading haiku.rag to a version with schema changes, opening an existing database will raise `MigrationRequiredError`. Run `haiku-rag migrate` to apply pending migrations before using the database. A writable open of a database whose `schema_version` is newer than the release's schema raises `UpgradeRequiredError`, and a read-only open warns. See [migrate](cli.md#migrate) for details.
+    When upgrading reference-rag to a version with schema changes, opening an existing database will raise `MigrationRequiredError`. Run `reference-rag migrate` to apply pending migrations before using the database. A writable open of a database whose `schema_version` is newer than the release's schema raises `UpgradeRequiredError`, and a read-only open warns. See [migrate](cli.md#migrate) for details.
 
 ## Document management
 
@@ -190,7 +190,7 @@ await client.update_document(
 )
 
 # Use custom chunks (embeddings optional - will be generated if missing)
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.store.models.chunk import Chunk
 
 custom_chunks = [
     Chunk(content="Custom chunk 1"),
@@ -222,11 +222,11 @@ await client.delete_document(doc.id)
 
 Deleting a document also removes the PDF attachments linked to it via `metadata.parent_uri`. The cascade is transitive.
 
-A PDF attachment cannot be deleted on its own while its parent is stored: `delete_document` raises `AttachmentDeletionError` (from `haiku.rag.client.exceptions`) naming the parent. Delete the parent, or remove the file from the PDF and re-ingest it. An attachment whose parent is gone can be deleted.
+A PDF attachment cannot be deleted on its own while its parent is stored: `delete_document` raises `AttachmentDeletionError` (from `reference_rag.client.exceptions`) naming the parent. Delete the parent, or remove the file from the PDF and re-ingest it. An attachment whose parent is gone can be deleted.
 
 `delete_document(doc_id, source_id="fs:handbook")` deletes the document only when that source owns it (`metadata.source_id`), checked under the write lock, and returns `False` otherwise.
 
-`delete_document(doc_id, unowned_only=True)` raises `SourceOwnedError` (from `haiku.rag.client.exceptions`) for a source-owned document, checked under the write lock. The source's next sweep would ingest such a document again, so it is removed from the source instead.
+`delete_document(doc_id, unowned_only=True)` raises `SourceOwnedError` (from `reference_rag.client.exceptions`) for a source-owned document, checked under the write lock. The source's next sweep would ingest such a document again, so it is removed from the source instead.
 
 ## Searching documents
 
@@ -390,7 +390,7 @@ for page_number, image in enumerate(images, start=1):
 Ask questions about your documents:
 
 ```python
-answer, citations = await client.ask("Who is the author of haiku.rag?")
+answer, citations = await client.ask("Who is the author of reference-rag?")
 print(answer)
 for cite in citations:
     print(f"  [{cite.chunk_id}] {cite.document_title or cite.document_uri}")
@@ -416,7 +416,7 @@ answer, citations = await client.ask(
 
 Images are passed to the model alongside the question. Retrieval stays text-based. The QA model must have `vision: true` in its configuration.
 
-`client.ask` runs the [RAG capability](capabilities/rag.md) and returns `(answer_text, list[Citation])`. The capability searches, and writes and runs Python over the documents when a question needs counting or aggregation. Citations carry page numbers, section headings, document references, the document's metadata (`document_meta`) and the cited chunk's stored metadata (`chunk_meta`), so a UI can render keys such as a public source URL beside the citation. The QA model is configured in `haiku.rag.yaml` or passed in the client's `config`.
+`client.ask` runs the [RAG capability](capabilities/rag.md) and returns `(answer_text, list[Citation])`. The capability searches, and writes and runs Python over the documents when a question needs counting or aggregation. Citations carry page numbers, section headings, document references, the document's metadata (`document_meta`) and the cited chunk's stored metadata (`chunk_meta`), so a UI can render keys such as a public source URL beside the citation. The QA model is configured in `reference-rag.yaml` or passed in the client's `config`.
 
 To build your own Pydantic AI agent, attach the RAG capability directly, see [Capabilities](capabilities/index.md).
 
@@ -427,7 +427,7 @@ If you process documents externally or need custom processing, use `import_docum
 ```python
 from pathlib import Path
 
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.store.models.chunk import Chunk
 
 # Convert your source to a DoclingDocument (a str that is not a URL is converted as text)
 docling_doc = await client.convert(Path("path/to/document.pdf"))
@@ -458,14 +458,14 @@ doc = await client.import_document(
 )
 ```
 
-The `docling_document` provides metadata for visual grounding, page numbers, and section headings. Content is automatically extracted from the DoclingDocument. `original` is the PDF or image file the document was converted from, which visual grounding renders. Bytes that open neither as an image nor as a PDF raise `ValueError`. haiku.rag does not check that the file matches the document. `DocumentImport` and `update_document(docling_document=...)` take it too. Without it the document has no stored original. A new `docling_document`, or new `content` without `chunks`, replaces the structure and clears a stored one.
+The `docling_document` provides metadata for visual grounding, page numbers, and section headings. Content is automatically extracted from the DoclingDocument. `original` is the PDF or image file the document was converted from, which visual grounding renders. Bytes that open neither as an image nor as a PDF raise `ValueError`. reference-rag does not check that the file matches the document. `DocumentImport` and `update_document(docling_document=...)` take it too. Without it the document has no stored original. A new `docling_document`, or new `content` without `chunks`, replaces the structure and clears a stored one.
 
 ### Batch import
 
 Each `create_document*` / `import_document` call writes new versions of the `documents`, `document_meta`, `chunks`, and `document_items` tables. Ingesting many documents in a loop therefore creates a table version per document. Use `import_documents()` to write the whole batch in a single version per table:
 
 ```python
-from haiku.rag.client import DocumentImport
+from reference_rag.client import DocumentImport
 
 imports = []
 for path in paths:  # paths: list[Path]
@@ -499,7 +499,7 @@ await client.vacuum()
 
 This compacts tables and removes historical versions to reduce disk usage. Run it after bulk imports or periodically in long‑running apps. Keep `storage.vacuum_retention_seconds` above the time a document takes to process and write. See [Vacuum retention](configuration/storage.md#local-storage).
 
-Build or retrain the IVF_PQ vector index, as `haiku-rag create-index` does:
+Build or retrain the IVF_PQ vector index, as `reference-rag create-index` does:
 
 ```python
 built = await client.create_vector_index()
@@ -530,11 +530,11 @@ Restore is a maintenance operation: stop all other writers first. A tag present 
 Read the database as it was at a tag, without changing it:
 
 ```python
-async with HaikuRAG(db_path, tag="release-1") as client:
+async with ReferenceRAG(db_path, tag="release-1") as client:
     results = await client.search("query")
 ```
 
-The client is read-only and covers one database. With several configured, name it with `sources=[name]`. A tag missing from any table raises `TagError`, and a tag that needs a migration raises `MigrationRequiredError`. A [configured tag](configuration/multiple-databases.md#reading-at-a-tag) is read the same way, `HaikuRAG(config=config, sources=["sp800-2026-06-30"])`, and `tag=` beside it raises `AmbiguousDatabaseError`.
+The client is read-only and covers one database. With several configured, name it with `sources=[name]`. A tag missing from any table raises `TagError`, and a tag that needs a migration raises `MigrationRequiredError`. A [configured tag](configuration/multiple-databases.md#reading-at-a-tag) is read the same way, `ReferenceRAG(config=config, sources=["sp800-2026-06-30"])`, and `tag=` beside it raises `AmbiguousDatabaseError`.
 
 Delete tags you no longer need. Vacuum keeps every tagged version and the files it references:
 
@@ -545,7 +545,7 @@ await client.store.delete_tag("release-1")
 ### Rebuilding the database
 
 ```python
-from haiku.rag.client import RebuildMode
+from reference_rag.client import RebuildMode
 
 # Full rebuild (default) - re-converts from source files, re-chunks, re-embeds
 async for doc_id in client.rebuild_database():

@@ -4,20 +4,20 @@ import lancedb
 import pytest
 from rich.console import Console
 
-from haiku.rag.app import HaikuRAGApp
-from haiku.rag.config.models import AppConfig
-from haiku.rag.store import ReadOnlyError
-from haiku.rag.store.engine import Store
-from haiku.rag.store.exceptions import MigrationRequiredError
-from haiku.rag.store.models import Document
-from haiku.rag.store.repositories.document import DocumentRepository
+from reference_rag.app import ReferenceRAGApp
+from reference_rag.config.models import AppConfig
+from reference_rag.store import ReadOnlyError
+from reference_rag.store.engine import Store
+from reference_rag.store.exceptions import MigrationRequiredError
+from reference_rag.store.models import Document
+from reference_rag.store.repositories.document import DocumentRepository
 from tests.conftest import for_path
 
 OLD_VERSION = "0.64.0"
 
 
-def _app(path, read_only: bool = False) -> HaikuRAGApp:
-    application = HaikuRAGApp(
+def _app(path, read_only: bool = False) -> ReferenceRAGApp:
+    application = ReferenceRAGApp(
         scope=for_path(path), config=AppConfig(), read_only=read_only
     )
     application.console = Console(record=True, width=200)
@@ -50,7 +50,7 @@ async def _versions(path) -> dict[str, int]:
 async def _state(path) -> tuple[str, set[str]]:
     async with _open(path) as store:
         docs = await DocumentRepository(store).list_all(include_content=True)
-        return await store.get_haiku_version(), {d.content for d in docs}
+        return await store.get_reference_version(), {d.content for d in docs}
 
 
 async def _db_tagged_at_head(path) -> str:
@@ -60,17 +60,17 @@ async def _db_tagged_at_head(path) -> str:
         await repo.create(Document(content="First"))
         await store.create_tag("head")
         await repo.create(Document(content="Second"))
-        return await store.get_haiku_version()
+        return await store.get_reference_version()
 
 
 async def test_restore_moves_a_current_database_to_an_older_tag(temp_db_path):
     async with Store(temp_db_path, config=AppConfig(), create=True) as store:
         repo = DocumentRepository(store)
         await repo.create(Document(content="First"))
-        current_version = await store.get_haiku_version()
-        await store.set_haiku_version(OLD_VERSION)
+        current_version = await store.get_reference_version()
+        await store.set_reference_version(OLD_VERSION)
         await store.create_tag("old")
-        await store.set_haiku_version(current_version)
+        await store.set_reference_version(current_version)
         await repo.create(Document(content="Second"))
     app = _app(temp_db_path)
 
@@ -127,7 +127,7 @@ async def test_restore_of_an_old_tag_over_a_state_needing_migration_is_refused(
     temp_db_path,
 ):
     async with Store(temp_db_path, config=AppConfig(), create=True) as store:
-        await store.set_haiku_version(OLD_VERSION)
+        await store.set_reference_version(OLD_VERSION)
         await store.create_tag("old")
     before = await _versions(temp_db_path)
 
@@ -150,13 +150,13 @@ async def test_restore_names_the_tables_a_database_is_missing(temp_db_path):
 
 async def test_restore_of_a_tag_below_the_floor_is_refused(temp_db_path):
     async with Store(temp_db_path, config=AppConfig(), create=True) as store:
-        current_version = await store.get_haiku_version()
-        await store.set_haiku_version("0.63.0")
+        current_version = await store.get_reference_version()
+        await store.set_reference_version("0.63.0")
         await store.create_tag("ancient")
-        await store.set_haiku_version(current_version)
+        await store.set_reference_version(current_version)
     before = await _versions(temp_db_path)
 
-    with pytest.raises(MigrationRequiredError, match="haiku.rag==0.111.1"):
+    with pytest.raises(MigrationRequiredError, match="reference-rag==0.111.1"):
         await _app(temp_db_path).restore_tag("ancient")
 
     assert await _versions(temp_db_path) == before
@@ -164,13 +164,13 @@ async def test_restore_of_a_tag_below_the_floor_is_refused(temp_db_path):
 
 async def test_migrate_below_the_floor_writes_nothing(temp_db_path):
     async with Store(temp_db_path, config=AppConfig(), create=True) as store:
-        await store.set_haiku_version("0.57.0")
+        await store.set_reference_version("0.57.0")
         await store.db.drop_table("document_meta")
     db = await lancedb.connect_async(str(temp_db_path))
     tables = set((await db.list_tables()).tables)
     before = {name: await (await db.open_table(name)).version() for name in tables}
 
-    with pytest.raises(MigrationRequiredError, match="haiku.rag==0.111.1"):
+    with pytest.raises(MigrationRequiredError, match="reference-rag==0.111.1"):
         await _app(temp_db_path).migrate()
 
     assert set((await db.list_tables()).tables) == tables
@@ -181,8 +181,8 @@ async def test_migrate_below_the_floor_writes_nothing(temp_db_path):
 
 async def test_migrate_at_the_floor_applies_the_kept_steps(temp_db_path):
     async with Store(temp_db_path, config=AppConfig(), create=True) as store:
-        current_version = await store.get_haiku_version()
-        await store.set_haiku_version("0.64.0")
+        current_version = await store.get_reference_version()
+        await store.set_reference_version("0.64.0")
 
     assert await _app(temp_db_path).migrate()
 

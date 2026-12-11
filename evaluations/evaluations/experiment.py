@@ -6,8 +6,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from haiku.rag.config import AppConfig
-from haiku.rag.config.models import ModelConfig
+from reference_rag.config import AppConfig
+from reference_rag.config.models import ModelConfig
 
 # Pinned judge model. Decoupled from `config.qa.model` so a user changing
 # their QA model does not inadvertently change the judge — keeps cross-run
@@ -79,7 +79,7 @@ async def corpus_fingerprint(db_path: Path | None, config: AppConfig) -> dict[st
     if db_path is None or not Path(db_path).exists():
         return fingerprint
 
-    from haiku.rag.store.info import gather_database_info
+    from reference_rag.store.info import gather_database_info
 
     info = await gather_database_info(db_path, config)
     if not info.exists:

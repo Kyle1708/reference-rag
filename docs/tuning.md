@@ -1,6 +1,6 @@
 # Tuning
 
-How to adjust haiku.rag's pipeline for better retrieval and answer quality. For individual setting definitions and defaults, see [Configuration](configuration/index.md).
+How to adjust reference-rag's pipeline for better retrieval and answer quality. For individual setting definitions and defaults, see [Configuration](configuration/index.md).
 
 For ingester-side tuning (worker count, lease TTL and heartbeat, retry policy, backpressure, circuit breakers), see [Ingester → Workers and retry](ingester/running.md#workers-and-retry).
 
@@ -40,18 +40,18 @@ Model and temperature selection affect answer quality directly. See [Providers](
 
 | Change | What to run |
 |--------|-------------|
-| `chunk_size`, `chunker_type`, `chunking_tokenizer`, `chunking_merge_peers`, `chunking_use_markdown_tables` | `haiku-rag rebuild --rechunk` |
-| Converter, `conversion_options` | `haiku-rag rebuild` |
+| `chunk_size`, `chunker_type`, `chunking_tokenizer`, `chunking_merge_peers`, `chunking_use_markdown_tables` | `reference-rag rebuild --rechunk` |
+| Converter, `conversion_options` | `reference-rag rebuild` |
 | `processing.pictures` | See [switching modes](configuration/processing.md#picture-handling) |
-| Embedding model or `vector_dim` | `haiku-rag rebuild --embed-only` |
-| `search.vector_index_metric` | `haiku-rag create-index`, when an index exists |
-| `search.fts_language` | `haiku-rag rebuild --reindex` |
-| `prompts.picture_description` | `haiku-rag rebuild`. `--descriptions` skips pictures that already have one |
+| Embedding model or `vector_dim` | `reference-rag rebuild --embed-only` |
+| `search.vector_index_metric` | `reference-rag create-index`, when an index exists |
+| `search.fts_language` | `reference-rag rebuild --reindex` |
+| `prompts.picture_description` | `reference-rag rebuild`. `--descriptions` skips pictures that already have one |
 | Other search settings, reranking, `prompts.domain_preamble` | Nothing |
 
 ## Inspector
 
-`haiku-rag inspect` runs the same search and context expansion the RAG capability uses. Its context-expansion view (`c` on a chunk) shows whether `chunk_size`, `chunker_type` and `max_context_chars` deliver the surrounding content a model needs. See [Inspector](chat.md#inspector).
+`reference-rag inspect` runs the same search and context expansion the RAG capability uses. Its context-expansion view (`c` on a chunk) shows whether `chunk_size`, `chunker_type` and `max_context_chars` deliver the surrounding content a model needs. See [Inspector](chat.md#inspector).
 
 ## Measuring changes
 

@@ -1,6 +1,6 @@
 # Web app
 
-The web app is a browser interface to a haiku.rag knowledge base. In it you ask questions and check each answer against its cited passages, follow the ingester as it adds the documents you copy into a folder, inspect documents and their chunks, and run health checks.
+The web app is a browser interface to a reference-rag knowledge base. In it you ask questions and check each answer against its cited passages, follow the ingester as it adds the documents you copy into a folder, inspect documents and their chunks, and run health checks.
 
 ![Chat: an answer, its folded steps and its sources](img/app-chat.png)
 
@@ -9,27 +9,27 @@ The web app is a browser interface to a haiku.rag knowledge base. In it you ask 
 
 ## Set it up
 
-The app runs with Docker Compose from the `app/` directory of the repository, on published images: `ghcr.io/ggozad/haiku.rag-app-backend`, `ghcr.io/ggozad/haiku.rag-app-frontend` and `ghcr.io/ggozad/haiku.rag-slim` for the ingester. Releases from 0.105.0 publish them. Copy the two example files:
+The app builds its backend, frontend and ingester from this checkout. In the `app/` directory, copy the two example files:
 
 ```bash
 cd app
 cp .env.example .env
-cp config/haiku.rag.yaml.example config/haiku.rag.yaml
+cp config/reference-rag.yaml.example config/reference-rag.yaml
 ```
 
 `.env` contains the API keys and three directories on your machine: `CONFIG_DIR` for the configuration (default `./config`), `DATA_DIR` for the databases (default `./data`) and `DOCS_VOLUME` for the documents to ingest (default `./docs`). It also contains `INGESTER_TOKEN`, a secret that the frontend sends to the ingester. Both the backend and the ingester require it.
 
-`config/haiku.rag.yaml` is a haiku.rag [configuration](configuration/index.md): the models, the databases and the ingester's source. The example expects Ollama with `gpt-oss` and `qwen3-embedding:4b`, and converts documents on the `docling-serve` service. It places the database `haiku.rag` at `/data/haiku.rag.lancedb`, inside `DATA_DIR`.
+`config/reference-rag.yaml` is a reference-rag [configuration](configuration/index.md): the models, the databases and the ingester's source. The example expects Ollama with `gpt-oss` and `qwen3-embedding:4b`, and converts documents on the `docling-serve` service. It places the database `reference-rag` at `/data/reference-rag.lancedb`, inside `DATA_DIR`.
 
 Edit both files for your paths, token and models. Then start the app and open `http://localhost:3000`:
 
 ```bash
-docker compose up -d
+docker compose up --build -d
 ```
 
 Four services run: a backend that reads the databases, the [ingester](ingester/index.md), which writes them, docling-serve, which converts documents for the ingester, and the frontend.
 
-The compose file names the images of its own release. `HAIKU_RAG_VERSION` in `.env` selects another release for all three. The backend opens a database only when its haiku.rag version supports the database's schema, so keep the backend and the ingester on one release.
+The compose file names the images of its own release. `REFERENCE_RAG_VERSION` in `.env` selects another release for all three. The backend opens a database only when its reference-rag version supports the database's schema, so keep the backend and the ingester on one release.
 
 To build the images from the checkout instead, use the development compose file, which also reloads the backend's code on change:
 
@@ -73,7 +73,7 @@ The backend's reload applies `lancedb.databases` only. It answers 409 and names 
 
 ### Telemetry
 
-With `LOGFIRE_TOKEN` set, the backend sends spans to Logfire with `service.name` `haiku-rag-app`, or the value of `OTEL_SERVICE_NAME`. Every HTTP request is a span, and a chat run's agent and model spans nest under its request. Each doctor run and similarity job is an `app.job` span with `kind` (`doctor` or `similarity`) and `database`, nested under the request that started it. A job that fails records its exception on that span. A similarity job whose result cannot be built records an `app.job result failed` exception under the request instead.
+With `LOGFIRE_TOKEN` set, the backend sends spans to Logfire with `service.name` `reference-rag-app`, or the value of `OTEL_SERVICE_NAME`. Every HTTP request is a span, and a chat run's agent and model spans nest under its request. Each doctor run and similarity job is an `app.job` span with `kind` (`doctor` or `similarity`) and `database`, nested under the request that started it. A job that fails records its exception on that span. A similarity job whose result cannot be built records an `app.job result failed` exception under the request instead.
 
 ### Serve under a URL prefix
 
@@ -82,7 +82,7 @@ The frontend serves at the root of its origin unless it is built with `BASE_PATH
 From `app/`:
 
 ```bash
-docker build --build-arg BASE_PATH=/rag -t haiku-rag-app-frontend:rag frontend
+docker build --build-arg BASE_PATH=/rag -t reference-rag-app-frontend:rag frontend
 ```
 
 Point the frontend service at that image in `docker-compose.override.yml`, which `docker compose` reads beside `docker-compose.yml`:
@@ -90,7 +90,7 @@ Point the frontend service at that image in `docker-compose.override.yml`, which
 ```yaml
 services:
   frontend:
-    image: haiku-rag-app-frontend:rag
+    image: reference-rag-app-frontend:rag
 ```
 
 The proxy passes the prefix through, since the frontend expects it in every path. The chat streams its answers, so turn off response buffering, or each answer arrives all at once. The stream also stays silent while the model thinks or a tool runs, so raise the read timeout above the longest pause: nginx closes the stream after 60 s by default. With nginx:
@@ -121,15 +121,15 @@ With the development compose file, the prefix needs no build: set `BASE_PATH` in
 
 ### Upgrade from an earlier layout
 
-Before 0.105.0, the compose files built the images, mounted `app/haiku.rag.yaml` as one file, and mounted the database itself at `/data` from `DB_VOLUME`. To move to this layout:
+Before 0.105.0, the compose files built the images, mounted `app/reference-rag.yaml` as one file, and mounted the database itself at `/data` from `DB_VOLUME`. To move to this layout:
 
-1. Move `app/haiku.rag.yaml` to `app/config/haiku.rag.yaml`.
-2. If you set `DB_VOLUME`, set `DATA_DIR` to its parent directory. The default `./data/haiku.rag.lancedb` needs nothing.
-3. In `haiku.rag.yaml`, place `haiku.rag` at `/data/` followed by the name of the `DB_VOLUME` directory, instead of `/data`. With the default, that is `/data/haiku.rag.lancedb`.
-4. For the published images, set `processing.converter` and `processing.chunker` to `docling-serve` and `providers.docling_serve.base_url` to `http://docling-serve:5001`, as the example does. The published ingester image has no local docling.
-5. To add databases as fragments in `config/databases/`, add `databases_include: databases` to `haiku.rag.yaml`. Without it, the services ignore the fragments.
+1. Move `app/reference-rag.yaml` to `app/config/reference-rag.yaml`.
+2. If you set `DB_VOLUME`, set `DATA_DIR` to its parent directory. The default `./data/reference-rag.lancedb` needs nothing.
+3. In `reference-rag.yaml`, place `reference-rag` at `/data/` followed by the name of the `DB_VOLUME` directory, instead of `/data`. With the default, that is `/data/reference-rag.lancedb`.
+4. For the locally built images, set `processing.converter` and `processing.chunker` to `docling-serve` and `providers.docling_serve.base_url` to `http://docling-serve:5001`, as the example does. The slim ingester image has no local docling.
+5. To add databases as fragments in `config/databases/`, add `databases_include: databases` to `reference-rag.yaml`. Without it, the services ignore the fragments.
 
-Check step 3 before the first start. With `haiku.rag` left at `/data`, the ingester creates an empty database directly in `DATA_DIR` and ingests every document into it again. The app then shows only that copy, and table directories such as `documents.lance` and `chunks.lance` appear directly in `DATA_DIR`. The original database stays in `haiku.rag.lancedb`. To return to it, stop the app, fix the location, remove the `*.lance` directories at the top of `DATA_DIR` and nothing inside `haiku.rag.lancedb`, and start the app again.
+Check step 3 before the first start. With `reference-rag` left at `/data`, the ingester creates an empty database directly in `DATA_DIR` and ingests every document into it again. The app then shows only that copy, and table directories such as `documents.lance` and `chunks.lance` appear directly in `DATA_DIR`. The original database stays in `reference-rag.lancedb`. To return to it, stop the app, fix the location, remove the `*.lance` directories at the top of `DATA_DIR` and nothing inside `reference-rag.lancedb`, and start the app again.
 
 The backend runs as uid 1001. A `sessions` volume created by a backend that ran as root holds a root-owned session file, and saving a session fails until you change its owner once:
 
@@ -139,14 +139,14 @@ docker compose run --rm --user root backend chown -R 1001:1001 /sessions
 
 ### Database maintenance
 
-`haiku-rag` maintenance commands, such as `migrate`, `rebuild --originals`, `vacuum` and `create-index`, run in the ingester container. It is the one service that mounts `DATA_DIR` writable, and it mounts the sources at `/docs`, where the stored URIs point, so `rebuild --originals` can fetch them again. Stop the backend and the ingester first: `migrate` needs every other process using the database stopped. With the database `haiku.rag` of the example configuration:
+`reference-rag` maintenance commands, such as `migrate`, `rebuild --originals`, `vacuum` and `create-index`, run in the ingester container. It is the one service that mounts `DATA_DIR` writable, and it mounts the sources at `/docs`, where the stored URIs point, so `rebuild --originals` can fetch them again. Stop the backend and the ingester first: `migrate` needs every other process using the database stopped. With the database `reference-rag` of the example configuration:
 
 ```bash
 docker compose stop backend ingester
 docker compose run --rm --no-deps ingester \
-  haiku-rag --config /app/config/haiku.rag.yaml --db-name haiku.rag migrate
+  reference-rag --config /app/config/reference-rag.yaml --db-name reference-rag migrate
 docker compose run --rm --no-deps ingester \
-  haiku-rag --config /app/config/haiku.rag.yaml --db-name haiku.rag rebuild --originals
+  reference-rag --config /app/config/reference-rag.yaml --db-name reference-rag rebuild --originals
 docker compose start ingester backend
 ```
 
@@ -192,4 +192,4 @@ The Doctor checks one database: its tables and indexes, its embeddings against t
 
 ## For developers
 
-The app's architecture, its API and its tests are described in [`app/README.md`](https://github.com/ggozad/haiku.rag/tree/main/app).
+The app's architecture, its API and its tests are described in [`app/README.md`](https://github.com/Kyle1708/reference-rag/tree/main/app).

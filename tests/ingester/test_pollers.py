@@ -5,30 +5,30 @@ from pathlib import Path
 
 import pytest
 
-from haiku.rag.circuit_breaker import CircuitBreaker
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import (
+from reference_rag.circuit_breaker import CircuitBreaker
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import (
     CircuitBreakerConfig,
     FSSourceConfig,
     HTTPSourceConfig,
     S3SourceConfig,
     WebDAVSourceConfig,
 )
-from haiku.rag.ingester.exceptions import EmptyListingError
-from haiku.rag.ingester.pollers import base
-from haiku.rag.ingester.pollers.manager import PollerManager
-from haiku.rag.ingester.pollers.periodic import PeriodicPoller
-from haiku.rag.ingester.queue.models import JobOp, JobStatus
-from haiku.rag.sources.base import (
+from reference_rag.ingester.exceptions import EmptyListingError
+from reference_rag.ingester.pollers import base
+from reference_rag.ingester.pollers.manager import PollerManager
+from reference_rag.ingester.pollers.periodic import PeriodicPoller
+from reference_rag.ingester.queue.models import JobOp, JobStatus
+from reference_rag.sources.base import (
     FetchResult,
     SourceEvent,
     SourceEventKind,
 )
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.store.models.chunk import Chunk
 from tests.conftest import capture_logs
 from tests.documents import docling_doc
 
-_POLLER_LOGGER = logging.getLogger("haiku.rag.ingester.pollers.base")
+_POLLER_LOGGER = logging.getLogger("reference_rag.ingester.pollers.base")
 
 
 class _StubSource:
@@ -247,11 +247,11 @@ async def test_empty_listing_succeeds_when_delete_orphans_false(fs_config, jobs,
 
 @pytest.fixture
 async def documents(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         yield rag
 
 
-async def _stored(documents: HaikuRAG, uri: str, source_id: str | None = "src"):
+async def _stored(documents: ReferenceRAG, uri: str, source_id: str | None = "src"):
     """A stored document at `uri`, owned by `source_id`, without an embedder call."""
     vector_dim = documents.store.embedder.vector_dim
     doc = await documents.import_document(
@@ -668,7 +668,7 @@ async def test_dry_run_records_last_polled_at_as_its_start(fs_config, jobs, sync
 
 
 async def test_per_source_retry_policy_overrides_default(jobs, sync, tmp_path):
-    from haiku.rag.config import RetryPolicyConfig
+    from reference_rag.config import RetryPolicyConfig
 
     cfg = FSSourceConfig(
         type="fs",
@@ -835,8 +835,8 @@ async def test_manager_builds_pollers_per_source(tmp_path, jobs, sync):
 async def test_manager_sources_available_at_construction(tmp_path, jobs, sync):
     """PollerManager builds Sources eagerly so callers (WorkerPool) can
     receive them by plain construction order."""
-    from haiku.rag.config import SourceConfig
-    from haiku.rag.sources.http import HTTPSource
+    from reference_rag.config import SourceConfig
+    from reference_rag.sources.http import HTTPSource
 
     configs: list[SourceConfig] = [
         FSSourceConfig(type="fs", id="docs", root=tmp_path),
@@ -917,8 +917,8 @@ async def test_manager_restart_resumes_polling(tmp_path, jobs, sync):
 def _fs_poller(tmp_path, jobs, sync, *, root: Path | None = None):
     """Construct an FSPoller for unit-testing the watch-change handler.
     Doesn't start the watch loop — tests call `_handle_watch_change` directly."""
-    from haiku.rag.ingester.pollers.fs import FSPoller
-    from haiku.rag.sources.fs import FSSource
+    from reference_rag.ingester.pollers.fs import FSPoller
+    from reference_rag.sources.fs import FSSource
 
     root = root or tmp_path
     cfg = FSSourceConfig(
@@ -1076,8 +1076,8 @@ async def test_dry_run_skipped_when_circuit_open(fs_config, jobs, sync):
 async def test_watch_deleted_skipped_when_delete_orphans_false(tmp_path, jobs, sync):
     from watchfiles import Change
 
-    from haiku.rag.ingester.pollers.fs import FSPoller
-    from haiku.rag.sources.fs import FSSource
+    from reference_rag.ingester.pollers.fs import FSPoller
+    from reference_rag.sources.fs import FSSource
 
     cfg = FSSourceConfig(
         type="fs",

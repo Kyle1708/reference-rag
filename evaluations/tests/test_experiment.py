@@ -9,9 +9,9 @@ from evaluations.experiment import (
     config_hash,
     corpus_fingerprint,
 )
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config.models import AppConfig, ModelConfig
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.client import ReferenceRAG
+from reference_rag.config.models import AppConfig, ModelConfig
+from reference_rag.store.models.chunk import Chunk
 from tests.specs import stub_spec
 
 
@@ -195,7 +195,7 @@ class TestCorpusFingerprint:
             Chunk(content="alpha", embedding=[0.1] * dim),
             Chunk(content="beta", embedding=[0.2] * dim),
         ]
-        async with HaikuRAG(path, config=config, create=True) as rag:
+        async with ReferenceRAG(path, config=config, create=True) as rag:
             await rag.import_document(document, chunks, uri="test://doc")
 
         fingerprint = await corpus_fingerprint(path, config)
@@ -218,7 +218,7 @@ class TestCorpusFingerprint:
         path = tmp_path / "corpus.lancedb"
         document = DoclingDocument(name="doc")
         document.add_text(label=DocItemLabel.TEXT, text="alpha")
-        async with HaikuRAG(path, config=config, create=True) as rag:
+        async with ReferenceRAG(path, config=config, create=True) as rag:
             doc = await rag.import_document(
                 document, [Chunk(content="alpha", embedding=[0.1] * dim)], uri="d://1"
             )

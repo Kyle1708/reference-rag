@@ -2,10 +2,10 @@
 and the set of external functions exposed to the interpreter.
 """
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config.models import AppConfig
-from haiku.rag.sandbox import AnalysisContext, Sandbox
-from haiku.rag.store.models.chunk import SearchResult
+from reference_rag.client import ReferenceRAG
+from reference_rag.config.models import AppConfig
+from reference_rag.sandbox import AnalysisContext, Sandbox
+from reference_rag.store.models.chunk import SearchResult
 
 
 class TestSearchPictureRefs:
@@ -51,10 +51,10 @@ class TestSearchPictureRefs:
         async def fake_expand_context(self, results):
             return results
 
-        monkeypatch.setattr(HaikuRAG, "search", fake_search)
-        monkeypatch.setattr(HaikuRAG, "expand_context", fake_expand_context)
+        monkeypatch.setattr(ReferenceRAG, "search", fake_search)
+        monkeypatch.setattr(ReferenceRAG, "expand_context", fake_expand_context)
 
-        async with HaikuRAG(temp_db_path, create=True):
+        async with ReferenceRAG(temp_db_path, create=True):
             pass  # ensure the DB exists so the sandbox can open it read-only
 
         sandbox = Sandbox(temp_db_path, AppConfig(), AnalysisContext())

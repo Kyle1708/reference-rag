@@ -8,13 +8,13 @@ import pytest
 from typer import BadParameter
 from typer.testing import CliRunner
 
-from haiku.rag.cli import _cli as cli
-from haiku.rag.cli import _parse_meta_options, resolve_scope
-from haiku.rag.cli import cli as cli_wrapper
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import get_config, set_config
-from haiku.rag.config.models import AppConfig, LanceDBConfig
-from haiku.rag.store.exceptions import (
+from reference_rag.cli import _cli as cli
+from reference_rag.cli import _parse_meta_options, resolve_scope
+from reference_rag.cli import cli as cli_wrapper
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import get_config, set_config
+from reference_rag.config.models import AppConfig, LanceDBConfig
+from reference_rag.store.exceptions import (
     AmbiguousDatabaseError,
     ConfigMismatchError,
     MigrationRequiredError,
@@ -35,7 +35,7 @@ def test_importing_cli_does_not_load_heavy_dependencies():
         [
             sys.executable,
             "-c",
-            "import haiku.rag.cli, sys; "
+            "import reference_rag.cli, sys; "
             "loaded = {'lancedb', 'pyarrow', 'pydantic_ai'} & sys.modules.keys(); "
             "assert not loaded, loaded",
         ],
@@ -101,10 +101,10 @@ class TestOneDatabaseCommands:
 
     @staticmethod
     def _install(monkeypatch, **databases):
-        import haiku.rag.config as config_module
+        import reference_rag.config as config_module
 
         monkeypatch.setattr(config_module, "_config", None)
-        monkeypatch.setattr("haiku.rag.cli._db_name", None)
+        monkeypatch.setattr("reference_rag.cli._db_name", None)
         set_config(AppConfig(lancedb=LanceDBConfig(databases=databases)))
 
     def test_a_configured_set_refuses_a_one_database_command(self, monkeypatch):
@@ -160,14 +160,14 @@ class TestSelectingADatabaseByName:
 
     @staticmethod
     def _install(monkeypatch, **databases):
-        import haiku.rag.config as config_module
+        import reference_rag.config as config_module
 
         monkeypatch.setattr(config_module, "_config", None)
         set_config(AppConfig(lancedb=LanceDBConfig(databases=databases)))
 
     def test_an_unknown_name_does_not_leak_locations(self, monkeypatch):
         self._install(monkeypatch, papers="s3://bucket/prefix/papers.lancedb")
-        monkeypatch.setattr("haiku.rag.cli._db_name", "gamma")
+        monkeypatch.setattr("reference_rag.cli._db_name", "gamma")
 
         with pytest.raises(UnknownDatabaseError) as raised:
             resolve_scope(None)
@@ -177,10 +177,10 @@ class TestSelectingADatabaseByName:
     def test_the_callback_selects_before_a_command_runs(self, tmp_path, monkeypatch):
         """`--db-name` is resolved once the config is loaded, so every command
         and both TUIs see the selected database."""
-        import haiku.rag.config as config_module
+        import reference_rag.config as config_module
 
         monkeypatch.setattr(config_module, "_config", None)
-        config_file = tmp_path / "haiku.rag.yaml"
+        config_file = tmp_path / "reference-rag.yaml"
         config_file.write_text("lancedb:\n  databases:\n    alpha: /data/a.lancedb\n")
 
         result = runner.invoke(
@@ -194,12 +194,12 @@ class TestSelectingADatabaseByName:
     def test_a_selection_does_not_outlive_its_invocation(self, tmp_path, monkeypatch):
         """The selector is module state, and a second invocation without
         `--db-name` starts from a freshly loaded configuration."""
-        import haiku.rag.cli as cli_module
-        import haiku.rag.config as config_module
+        import reference_rag.cli as cli_module
+        import reference_rag.config as config_module
 
         monkeypatch.setattr(config_module, "_config", None)
         monkeypatch.setattr(cli_module, "_db_name", None)
-        config_file = tmp_path / "haiku.rag.yaml"
+        config_file = tmp_path / "reference-rag.yaml"
         config_file.write_text(
             f"lancedb:\n  databases:\n    alpha: {tmp_path / 'alpha.lancedb'}\n"
             f"    beta: {tmp_path / 'beta.lancedb'}\n"
@@ -220,12 +220,12 @@ class TestSelectingADatabaseByName:
     ):
         """No config file is still a load: the previous invocation's database
         must not be what the next one talks to."""
-        import haiku.rag.cli as cli_module
-        import haiku.rag.config as config_module
+        import reference_rag.cli as cli_module
+        import reference_rag.config as config_module
 
         monkeypatch.setattr(config_module, "_config", None)
         monkeypatch.setattr(cli_module, "_db_name", None)
-        monkeypatch.delenv("HAIKU_RAG_CONFIG_PATH", raising=False)
+        monkeypatch.delenv("REFERENCE_RAG_CONFIG_PATH", raising=False)
         monkeypatch.chdir(tmp_path)
         config_file = tmp_path / "selected.yaml"
         config_file.write_text(
@@ -250,10 +250,10 @@ class TestCommandsThatWorkOnNoDatabase:
     selects a database is nothing to them, including a wrong one."""
 
     def test_settings_ignores_an_unknown_name(self, tmp_path, monkeypatch):
-        import haiku.rag.config as config_module
+        import reference_rag.config as config_module
 
         monkeypatch.setattr(config_module, "_config", None)
-        config_file = tmp_path / "haiku.rag.yaml"
+        config_file = tmp_path / "reference-rag.yaml"
         config_file.write_text("lancedb:\n  databases:\n    alpha: /data/a.lancedb\n")
 
         result = runner.invoke(
@@ -261,13 +261,13 @@ class TestCommandsThatWorkOnNoDatabase:
         )
 
         assert result.exit_code == 0, result.output
-        assert "haiku.rag configuration" in result.output
+        assert "reference-rag configuration" in result.output
 
     def test_download_models_ignores_an_unknown_name(self, tmp_path, monkeypatch):
-        import haiku.rag.config as config_module
+        import reference_rag.config as config_module
 
         monkeypatch.setattr(config_module, "_config", None)
-        config_file = tmp_path / "haiku.rag.yaml"
+        config_file = tmp_path / "reference-rag.yaml"
         config_file.write_text("lancedb:\n  databases:\n    alpha: /data/a.lancedb\n")
         downloaded: list[object] = []
 
@@ -277,7 +277,7 @@ class TestCommandsThatWorkOnNoDatabase:
             yield  # pragma: no cover - an empty async generator needs one
 
         monkeypatch.setattr(
-            "haiku.rag.client.downloads.download_models", nothing_to_download
+            "reference_rag.client.downloads.download_models", nothing_to_download
         )
 
         result = runner.invoke(
@@ -291,7 +291,7 @@ class TestCommandsThatWorkOnNoDatabase:
 
 class TestResolvingTheDatabasePath:
     def test_naming_a_database_twice_is_refused(self, monkeypatch):
-        monkeypatch.setattr("haiku.rag.cli._db_name", "notes")
+        monkeypatch.setattr("reference_rag.cli._db_name", "notes")
 
         with pytest.raises(AmbiguousDatabaseError, match="not both"):
             resolve_scope(Path("/data/other.lancedb"))
@@ -301,13 +301,13 @@ class TestConfiguredLocalDatabase:
     """One entry in `lancedb.databases` with a local path."""
 
     def _config_file(self, tmp_path, located: Path) -> Path:
-        config_file = tmp_path / "haiku.rag.yaml"
+        config_file = tmp_path / "reference-rag.yaml"
         config_file.write_text(f"lancedb:\n  databases:\n    notes: {located}\n")
         return config_file
 
     def _fresh(self, monkeypatch) -> None:
-        import haiku.rag.cli as cli_module
-        import haiku.rag.config as config_module
+        import reference_rag.cli as cli_module
+        import reference_rag.config as config_module
 
         monkeypatch.setattr(config_module, "_config", None)
         monkeypatch.setattr(cli_module, "_db_name", None)
@@ -370,14 +370,14 @@ class TestConfiguredLocalDatabase:
         AmbiguousDatabaseError("names alpha, beta"),
         ConfigMismatchError("database 'nemotron': vector dimension 2048 -> 2560"),
         MigrationRequiredError(
-            "Database requires migration. Run 'haiku-rag migrate' to upgrade."
+            "Database requires migration. Run 'reference-rag migrate' to upgrade."
         ),
-        UpgradeRequiredError("Upgrade haiku.rag."),
+        UpgradeRequiredError("Upgrade reference-rag."),
         TagError("Tag 'nope' does not exist"),
     ],
 )
 def test_a_domain_error_exits_with_its_message(capsys, error):
-    with patch("haiku.rag.cli._cli", side_effect=error):
+    with patch("reference_rag.cli._cli", side_effect=error):
         with pytest.raises(SystemExit) as exc_info:
             cli_wrapper()
 
@@ -392,9 +392,9 @@ class TestCliMissingDatabase:
         async def current():
             return True, "9.9.9", "9.9.9"
 
-        monkeypatch.setattr("haiku.rag.cli.is_up_to_date", current)
+        monkeypatch.setattr("reference_rag.cli.is_up_to_date", current)
         missing = tmp_path / "missing.lancedb"
-        monkeypatch.setattr(sys, "argv", ["haiku-rag", "list", "--db", str(missing)])
+        monkeypatch.setattr(sys, "argv", ["reference-rag", "list", "--db", str(missing)])
 
         with pytest.raises(SystemExit) as exc_info:
             cli_wrapper()
@@ -410,12 +410,12 @@ class TestCliAttachmentDeletion:
     def test_deleting_an_attachment_is_an_error_not_a_traceback(
         self, temp_db_path, monkeypatch, capsys
     ):
-        from haiku.rag.store.models.document import Document
+        from reference_rag.store.models.document import Document
 
         parent_uri = "file:///path/to/parent.pdf"
 
         async def seed() -> str:
-            async with HaikuRAG(temp_db_path, create=True) as client:
+            async with ReferenceRAG(temp_db_path, create=True) as client:
                 await client.document_repository.create(
                     Document(content="parent", uri=parent_uri, metadata={})
                 )
@@ -434,9 +434,9 @@ class TestCliAttachmentDeletion:
         async def current():
             return True, "9.9.9", "9.9.9"
 
-        monkeypatch.setattr("haiku.rag.cli.is_up_to_date", current)
+        monkeypatch.setattr("reference_rag.cli.is_up_to_date", current)
         monkeypatch.setattr(
-            sys, "argv", ["haiku-rag", "delete", child_id, "--db", str(temp_db_path)]
+            sys, "argv", ["reference-rag", "delete", child_id, "--db", str(temp_db_path)]
         )
 
         with pytest.raises(SystemExit) as exc_info:
@@ -490,11 +490,11 @@ class TestTagCommands:
 
         import lancedb
 
-        from haiku.rag.store.engine import Store
+        from reference_rag.store.engine import Store
 
         async def _prepare_legacy_db():
             async with Store(temp_db_path, create=True) as store:
-                await store.set_haiku_version("0.19.0")
+                await store.set_reference_version("0.19.0")
             db = await lancedb.connect_async(temp_db_path.absolute())
             await db.drop_table("document_meta")
             db.close()
@@ -558,9 +558,9 @@ class TestTagRestore:
         assert "before-restore" not in result.output
 
     def test_restore_confirmed_restores_the_tagged_state(self, temp_db_path):
-        from haiku.rag.store.engine import Store
-        from haiku.rag.store.models import Document
-        from haiku.rag.store.repositories.document import DocumentRepository
+        from reference_rag.store.engine import Store
+        from reference_rag.store.models import Document
+        from reference_rag.store.repositories.document import DocumentRepository
 
         async def _tagged_then_written():
             async with Store(temp_db_path, create=True) as store:
@@ -623,7 +623,7 @@ class TestTagRestore:
     def test_restore_partial_tag_errors(self, temp_db_path):
         import asyncio
 
-        from haiku.rag.store.engine import Store
+        from reference_rag.store.engine import Store
 
         async def _partial_tag():
             async with Store(temp_db_path, create=True) as store:
@@ -670,7 +670,7 @@ class TestChatCoversTheSet:
 
     @staticmethod
     def _config_file(tmp_path):
-        config_file = tmp_path / "haiku.rag.yaml"
+        config_file = tmp_path / "reference-rag.yaml"
         config_file.write_text(
             f"lancedb:\n  databases:\n    arxiv: {tmp_path / 'a.lancedb'}\n"
             f"    wiki: {tmp_path / 'w.lancedb'}\n"
@@ -680,13 +680,13 @@ class TestChatCoversTheSet:
     def test_a_configured_set_is_covered_rather_than_refused(
         self, tmp_path, monkeypatch
     ):
-        import haiku.rag.cli as cli_module
-        import haiku.rag.config as config_module
+        import reference_rag.cli as cli_module
+        import reference_rag.config as config_module
 
         monkeypatch.setattr(config_module, "_config", None)
         monkeypatch.setattr(cli_module, "_db_name", None)
 
-        with patch("haiku.rag.chat.run_chat") as run_chat:
+        with patch("reference_rag.chat.run_chat") as run_chat:
             result = runner.invoke(
                 cli, ["--config", str(self._config_file(tmp_path)), "chat"]
             )
@@ -696,13 +696,13 @@ class TestChatCoversTheSet:
         assert run_chat.call_args.kwargs["scope"].names == ("arxiv", "wiki")
 
     def test_naming_one_database_opens_that_one(self, tmp_path, monkeypatch):
-        import haiku.rag.cli as cli_module
-        import haiku.rag.config as config_module
+        import reference_rag.cli as cli_module
+        import reference_rag.config as config_module
 
         monkeypatch.setattr(config_module, "_config", None)
         monkeypatch.setattr(cli_module, "_db_name", None)
 
-        with patch("haiku.rag.chat.run_chat") as run_chat:
+        with patch("reference_rag.chat.run_chat") as run_chat:
             result = runner.invoke(
                 cli,
                 [
@@ -720,13 +720,13 @@ class TestChatCoversTheSet:
 
     def test_a_single_database_setup_is_unchanged(self, tmp_path, monkeypatch):
         """Without a configured set, chat opens the path it always did."""
-        import haiku.rag.cli as cli_module
-        import haiku.rag.config as config_module
+        import reference_rag.cli as cli_module
+        import reference_rag.config as config_module
 
         monkeypatch.setattr(config_module, "_config", None)
         monkeypatch.setattr(cli_module, "_db_name", None)
 
-        with patch("haiku.rag.chat.run_chat") as run_chat:
+        with patch("reference_rag.chat.run_chat") as run_chat:
             result = runner.invoke(cli, ["chat", "--db", str(tmp_path / "one.lancedb")])
 
         assert result.exit_code == 0, result.output
@@ -737,13 +737,13 @@ class TestChatCoversTheSet:
 
 @pytest.fixture
 def app_stub(monkeypatch, tmp_path):
-    """Stand in for HaikuRAGApp so a command's wiring can be checked without a
+    """Stand in for ReferenceRAGApp so a command's wiring can be checked without a
     database or a model. These tests pin argument parsing and dispatch, not what
     the application layer renders."""
     # AsyncMock so every command's `asyncio.run(app.x(...))` gets a coroutine.
     stub = AsyncMock()
     monkeypatch.setattr(
-        "haiku.rag.cli.create_app",
+        "reference_rag.cli.create_app",
         lambda db=None, *, covers_set=False, at=None, reads_tags=False: stub,
     )
     return stub
@@ -897,12 +897,12 @@ def test_rebuild_flag_selects_the_mode(app_stub, flag, mode_name):
 
 
 def test_rebuild_refusal_fails_cleanly(app_stub):
-    app_stub.rebuild.side_effect = ValueError("Run 'haiku-rag rebuild --rechunk'.")
+    app_stub.rebuild.side_effect = ValueError("Run 'reference-rag rebuild --rechunk'.")
 
     result = runner.invoke(cli, ["rebuild", "--embed-only"] + DB_ARGS)
 
     assert result.exit_code == 1
-    assert "Error: Run 'haiku-rag rebuild --rechunk'." in result.output
+    assert "Error: Run 'reference-rag rebuild --rechunk'." in result.output
 
 
 def test_migrate_reports_applied_migrations(app_stub):
@@ -940,7 +940,7 @@ def test_mcp_covers_the_configured_set(monkeypatch):
         seen["covers_set"] = covers_set
         return AsyncMock()
 
-    monkeypatch.setattr("haiku.rag.cli.create_app", create_app)
+    monkeypatch.setattr("reference_rag.cli.create_app", create_app)
 
     result = runner.invoke(cli, ["mcp", "--stdio"])
 
@@ -952,7 +952,7 @@ def test_version_flag_prints_the_version():
     result = runner.invoke(cli, ["--version"])
 
     assert result.exit_code == 0, result.output
-    assert "haiku.rag version" in result.output
+    assert "reference-rag version" in result.output
 
 
 def test_outdated_install_warns(app_stub, monkeypatch):
@@ -961,12 +961,12 @@ def test_outdated_install_warns(app_stub, monkeypatch):
     async def outdated():
         return False, "0.1.0", "9.9.9"
 
-    monkeypatch.setattr("haiku.rag.cli.is_up_to_date", outdated)
+    monkeypatch.setattr("reference_rag.cli.is_up_to_date", outdated)
 
     result = runner.invoke(cli, ["list"] + DB_ARGS)
 
     assert result.exit_code == 0, result.output
-    assert "haiku.rag is outdated" in result.stderr
+    assert "reference-rag is outdated" in result.stderr
     assert "Current: 0.1.0, Latest: 9.9.9" in result.stderr
     assert "outdated" not in result.stdout
     app_stub.list_documents.assert_called_once()
@@ -978,7 +978,7 @@ def test_a_failing_version_check_does_not_block_the_cli(app_stub, monkeypatch):
     async def boom():
         raise RuntimeError("no network")
 
-    monkeypatch.setattr("haiku.rag.cli.is_up_to_date", boom)
+    monkeypatch.setattr("reference_rag.cli.is_up_to_date", boom)
 
     result = runner.invoke(cli, ["list"] + DB_ARGS)
 
@@ -996,7 +996,7 @@ def test_settings_command_shows_the_configuration(monkeypatch):
         def show_settings(self):
             shown.append("shown")
 
-    monkeypatch.setattr("haiku.rag.app.HaikuRAGApp", StubApp)
+    monkeypatch.setattr("reference_rag.app.ReferenceRAGApp", StubApp)
 
     result = runner.invoke(cli, ["settings"])
 
@@ -1013,7 +1013,7 @@ def test_download_models_reports_failure(monkeypatch):
         async def download_models(self):
             raise RuntimeError("hub unreachable")
 
-    monkeypatch.setattr("haiku.rag.app.HaikuRAGApp", StubApp)
+    monkeypatch.setattr("reference_rag.app.ReferenceRAGApp", StubApp)
 
     result = runner.invoke(cli, ["download-models"])
 
@@ -1023,31 +1023,31 @@ def test_download_models_reports_failure(monkeypatch):
 
 def test_chat_reports_a_missing_tui_extra(monkeypatch):
     """run_chat imports the Textual app itself, so a missing tui extra surfaces
-    from the call, not from importing haiku.rag.chat. The CLI must report it and
+    from the call, not from importing reference_rag.chat. The CLI must report it and
     exit nonzero rather than traceback."""
     import sys
 
-    monkeypatch.setitem(sys.modules, "haiku.rag.chat.app", None)
+    monkeypatch.setitem(sys.modules, "reference_rag.chat.app", None)
 
     result = runner.invoke(cli, ["chat"])
 
     assert result.exit_code == 1
     assert "textual is not installed" in result.output
-    assert "haiku.rag-slim[tui]" in result.output
+    assert "reference-rag-slim[tui]" in result.output
 
 
 def test_inspect_reports_a_missing_tui_extra(monkeypatch):
     """run_inspector raises at import instead, so the guard sits on the import."""
     import sys
 
-    monkeypatch.delitem(sys.modules, "haiku.rag.inspector", raising=False)
-    monkeypatch.setitem(sys.modules, "haiku.rag.inspector.app", None)
+    monkeypatch.delitem(sys.modules, "reference_rag.inspector", raising=False)
+    monkeypatch.setitem(sys.modules, "reference_rag.inspector.app", None)
 
     result = runner.invoke(cli, ["inspect"])
 
     assert result.exit_code == 1
     assert "textual is not installed" in result.output
-    assert "haiku.rag-slim[tui]" in result.output
+    assert "reference-rag-slim[tui]" in result.output
 
 
 def test_add_src_reports_a_missing_docling_extra(
@@ -1059,7 +1059,7 @@ def test_add_src_reports_a_missing_docling_extra(
     source.write_text("# Title\n\nBody.\n")
 
     async def init():
-        async with HaikuRAG(temp_db_path, create=True):
+        async with ReferenceRAG(temp_db_path, create=True):
             pass
 
     asyncio.run(init())
@@ -1067,10 +1067,10 @@ def test_add_src_reports_a_missing_docling_extra(
     async def current():
         return True, "9.9.9", "9.9.9"
 
-    monkeypatch.setattr("haiku.rag.cli.is_up_to_date", current)
+    monkeypatch.setattr("reference_rag.cli.is_up_to_date", current)
     monkeypatch.setitem(sys.modules, "docling", None)
     monkeypatch.setattr(
-        sys, "argv", ["haiku-rag", "add-src", str(source), "--db", str(temp_db_path)]
+        sys, "argv", ["reference-rag", "add-src", str(source), "--db", str(temp_db_path)]
     )
 
     with pytest.raises(SystemExit) as exc_info:
@@ -1079,7 +1079,7 @@ def test_add_src_reports_a_missing_docling_extra(
     assert exc_info.value.code == 1
     err = capsys.readouterr().err
     assert err.startswith("Error: docling is not installed")
-    assert "haiku.rag-slim[docling]" in err
+    assert "reference-rag-slim[docling]" in err
 
 
 @pytest.mark.parametrize("command, joins", [("vacuum", True), ("mcp", False)])
@@ -1112,10 +1112,10 @@ class TestReadingAtATag:
 
     @staticmethod
     def _install(monkeypatch, **databases):
-        import haiku.rag.config as config_module
+        import reference_rag.config as config_module
 
         monkeypatch.setattr(config_module, "_config", None)
-        monkeypatch.setattr("haiku.rag.cli._db_name", None)
+        monkeypatch.setattr("reference_rag.cli._db_name", None)
         set_config(AppConfig(lancedb=LanceDBConfig(databases=databases)))
 
     def test_the_tag_travels_on_the_one_database(self, monkeypatch, tmp_path):
@@ -1138,7 +1138,7 @@ class TestReadingAtATag:
 
     def test_a_named_database_takes_the_tag(self, monkeypatch):
         self._install(monkeypatch, alpha="/db/a.lancedb", beta="/db/b.lancedb")
-        monkeypatch.setattr("haiku.rag.cli._db_name", "alpha")
+        monkeypatch.setattr("reference_rag.cli._db_name", "alpha")
 
         [ref] = resolve_scope(
             None, covers_set=True, at="release-1", reads_tags=True
@@ -1148,7 +1148,7 @@ class TestReadingAtATag:
 
     def test_a_configured_tag_is_the_one_read(self, monkeypatch):
         self._install(monkeypatch, old={"location": "/db/a.lancedb", "tag": "v1"})
-        monkeypatch.setattr("haiku.rag.cli._db_name", "old")
+        monkeypatch.setattr("reference_rag.cli._db_name", "old")
 
         [ref] = resolve_scope(None, covers_set=True, reads_tags=True).databases
 
@@ -1156,14 +1156,14 @@ class TestReadingAtATag:
 
     def test_at_on_a_configured_tag_is_refused(self, monkeypatch):
         self._install(monkeypatch, old={"location": "/db/a.lancedb", "tag": "v1"})
-        monkeypatch.setattr("haiku.rag.cli._db_name", "old")
+        monkeypatch.setattr("reference_rag.cli._db_name", "old")
 
         with pytest.raises(AmbiguousDatabaseError, match="'v1'.*'release-1'"):
             resolve_scope(None, covers_set=True, at="release-1", reads_tags=True)
 
     def test_a_command_without_at_refuses_a_configured_tag(self, monkeypatch):
         self._install(monkeypatch, old={"location": "/db/a.lancedb", "tag": "v1"})
-        monkeypatch.setattr("haiku.rag.cli._db_name", "old")
+        monkeypatch.setattr("reference_rag.cli._db_name", "old")
 
         with pytest.raises(TagError, match="'old' is configured at tag 'v1'"):
             resolve_scope(None)
@@ -1189,14 +1189,14 @@ class TestReadingAtATag:
 
         async def tag_between():
             await _seed(config, "papers", ["before"])
-            async with HaikuRAG(config=config, sources=["papers"]) as rag:
+            async with ReferenceRAG(config=config, sources=["papers"]) as rag:
                 await rag.store.create_tag("tagged")
             await _seed(config, "papers", ["after"])
 
         asyncio.run(tag_between())
         self._install(monkeypatch)
         location = tmp_path / "papers.lancedb"
-        config_file = tmp_path / "haiku.rag.yaml"
+        config_file = tmp_path / "reference-rag.yaml"
         config_file.write_text(
             f"lancedb:\n  databases:\n    papers: {location}\n"
             f"    old:\n      location: {location}\n      tag: tagged\n",
@@ -1210,7 +1210,7 @@ class TestReadingAtATag:
         assert isinstance(result.exception, TagError), result.output
 
         async def live_state():
-            async with HaikuRAG(config=config, sources=["papers"]) as rag:
+            async with ReferenceRAG(config=config, sources=["papers"]) as rag:
                 return (
                     sorted(d.uri for d in await rag.list_documents()),
                     sorted(await rag.store.list_tags()),
@@ -1228,7 +1228,7 @@ class TestReadingAtATag:
 
         async def tag_between():
             await _seed(config, "papers", ["before"])
-            async with HaikuRAG(config=config, sources=["papers"]) as rag:
+            async with ReferenceRAG(config=config, sources=["papers"]) as rag:
                 await rag.store.create_tag("tagged")
             await _seed(config, "papers", ["after"])
 
@@ -1274,7 +1274,7 @@ class TestReadingAtATag:
             seen.update(at=at, reads_tags=reads_tags)
             return AsyncMock()
 
-        monkeypatch.setattr("haiku.rag.cli.create_app", create_app)
+        monkeypatch.setattr("reference_rag.cli.create_app", create_app)
         result = runner.invoke(cli, [*argv, "--at", "release-1"])
 
         assert result.exit_code == 0, result.output
@@ -1283,8 +1283,8 @@ class TestReadingAtATag:
     @pytest.mark.parametrize(
         "argv, runner_path",
         [
-            (["chat"], "haiku.rag.chat.run_chat"),
-            (["inspect"], "haiku.rag.inspector.run_inspector"),
+            (["chat"], "reference_rag.chat.run_chat"),
+            (["inspect"], "reference_rag.inspector.run_inspector"),
         ],
     )
     def test_a_tui_passes_the_tag_on(self, monkeypatch, argv, runner_path):
@@ -1295,7 +1295,7 @@ class TestReadingAtATag:
             return "scope"
 
         launched: list[dict] = []
-        monkeypatch.setattr("haiku.rag.cli.resolve_scope", resolve)
+        monkeypatch.setattr("reference_rag.cli.resolve_scope", resolve)
         monkeypatch.setattr(runner_path, lambda **kwargs: launched.append(kwargs))
         result = runner.invoke(cli, [*argv, "--at", "release-1"])
 

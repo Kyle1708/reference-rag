@@ -6,18 +6,18 @@ from pathlib import Path
 
 import pytest
 
-from haiku.rag.client import HaikuRAG, documents
-from haiku.rag.client.documents import DocumentImport
-from haiku.rag.embeddings import EmbedderWrapper
-from haiku.rag.sources.fs import FSSource
-from haiku.rag.store.models.chunk import Chunk
-from haiku.rag.store.models.document import Document
-from haiku.rag.store.repositories.chunk import ChunkRepository
-from haiku.rag.store.repositories.document import DocumentRepository
+from reference_rag.client import ReferenceRAG, documents
+from reference_rag.client.documents import DocumentImport
+from reference_rag.embeddings import EmbedderWrapper
+from reference_rag.sources.fs import FSSource
+from reference_rag.store.models.chunk import Chunk
+from reference_rag.store.models.document import Document
+from reference_rag.store.repositories.chunk import ChunkRepository
+from reference_rag.store.repositories.document import DocumentRepository
 from tests.conftest import capture_logs
 from tests.documents import docling_doc
 
-DOCUMENTS_LOGGER = logging.getLogger("haiku.rag.client.documents")
+DOCUMENTS_LOGGER = logging.getLogger("reference_rag.client.documents")
 
 
 def fs_source(root: Path, source_id: str = "fs:test") -> FSSource:
@@ -26,7 +26,7 @@ def fs_source(root: Path, source_id: str = "fs:test") -> FSSource:
 
 @pytest.mark.vcr()
 async def test_full_ingest_records_source_id(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "attributed.txt"
@@ -43,7 +43,7 @@ async def test_full_ingest_records_source_id(temp_db_path):
 
 @pytest.mark.vcr()
 async def test_adhoc_ingest_records_no_source_id(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "unattributed.txt"
             path.write_text("Content added by hand.")
@@ -57,7 +57,7 @@ async def test_adhoc_ingest_records_no_source_id(temp_db_path):
 @pytest.mark.vcr()
 async def test_revision_short_circuit_records_source_id(temp_db_path):
     """An unchanged file is attributed on a HEAD alone."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "adopted.txt"
@@ -80,7 +80,7 @@ async def test_revision_short_circuit_records_source_id(temp_db_path):
 @pytest.mark.vcr()
 async def test_md5_short_circuit_records_source_id(temp_db_path):
     """Revision rolled, bytes unchanged: attribution is written anyway."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "touched.txt"
@@ -109,7 +109,7 @@ async def test_provider_cannot_overwrite_source_id(temp_db_path):
         del source_id, uri, result  # interface-required, unused by this stub
         return {"source_id": "forged", "team": "docs"}
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "provided.txt"
@@ -131,7 +131,7 @@ async def test_provider_cannot_overwrite_source_id(temp_db_path):
 @pytest.mark.vcr()
 async def test_adhoc_reingest_preserves_source_id(temp_db_path):
     """Rewriting an owned document by hand does not detach it from its source."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "owned.txt"
@@ -153,7 +153,7 @@ async def test_adhoc_reingest_preserves_source_id(temp_db_path):
 @pytest.mark.vcr()
 async def test_concurrent_adhoc_ingest_keeps_source_id(temp_db_path):
     """The locked re-check keeps the source of the row it replaces."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "raced.txt"
@@ -179,7 +179,7 @@ async def test_failed_ingestion_reports_no_ownership_change(temp_db_path, monkey
     async def failing_fetch(uri: str):
         raise OSError(f"unreadable: {uri}")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "unreadable.txt"
@@ -210,7 +210,7 @@ async def test_failed_ingestion_reports_no_ownership_change(temp_db_path, monkey
 @pytest.mark.vcr()
 async def test_concurrent_first_ingest_by_two_sources_warns(temp_db_path):
     """A transfer resolved only under the lock is still reported."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "raced-first.txt"
@@ -250,7 +250,7 @@ async def test_rolled_back_transfer_reports_no_ownership_change(
         del self, document_id, chunks  # interface-required, unused by this stub
         raise RuntimeError("chunk write failed")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "rolled-back.txt"
@@ -281,7 +281,7 @@ async def test_rolled_back_transfer_reports_no_ownership_change(
 
 @pytest.mark.vcr()
 async def test_second_source_takes_ownership_and_warns(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "contested.txt"
@@ -306,7 +306,7 @@ async def test_second_source_takes_ownership_and_warns(temp_db_path):
 
 
 async def test_set_document_source_attributes_an_unattributed_document(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         vector_dim = client.store.embedder.vector_dim
         doc = await client.import_document(
             docling_doc("attribution", "Content the queue knows a source for."),
@@ -327,7 +327,7 @@ async def test_set_document_source_attributes_an_unattributed_document(temp_db_p
 async def test_set_document_source_batches_id_lookups(temp_db_path, monkeypatch):
     """A whole-corpus migration resolves ids in bounded queries, not one each."""
     monkeypatch.setattr(documents, "ID_LOOKUP_BATCH", 2)
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         vector_dim = client.store.embedder.vector_dim
         ids = []
         for n in range(5):
@@ -355,7 +355,7 @@ async def test_set_document_source_batches_id_lookups(temp_db_path, monkeypatch)
 
 
 async def test_set_document_source_rejects_unknown_id(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with pytest.raises(ValueError, match="not found"):
             await client.set_document_source(["no-such-document"], "fs:handbook")
 
@@ -380,7 +380,7 @@ def _counting_head(calls: list[str]):
     return head
 
 
-async def _ingested(client: HaikuRAG, path: Path, source: FSSource) -> Document:
+async def _ingested(client: ReferenceRAG, path: Path, source: FSSource) -> Document:
     client.store.embedder = _FixedEmbedder(client.store.embedder.vector_dim)
     doc = await client._ingest_observed(
         path, sources=[source], source_id=source.source_id
@@ -391,7 +391,7 @@ async def _ingested(client: HaikuRAG, path: Path, source: FSSource) -> Document:
 
 async def test_observed_revision_skips_the_head_probe(temp_db_path, monkeypatch):
     """A matching observed revision short-circuits without asking the source."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "unchanged.txt"
@@ -415,7 +415,7 @@ async def test_observed_revision_skips_the_head_probe(temp_db_path, monkeypatch)
 
 
 async def test_head_probe_runs_without_an_observed_revision(temp_db_path, monkeypatch):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "unchanged.txt"
@@ -435,7 +435,7 @@ async def test_head_probe_runs_without_an_observed_revision(temp_db_path, monkey
 async def test_mismatched_observed_revision_still_ingests(temp_db_path):
     """The revision decides only whether to skip. One that differs from the
     stored revision falls through to the ordinary fetch."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "changed.txt"
@@ -459,7 +459,7 @@ async def test_mismatched_observed_revision_still_ingests(temp_db_path):
 async def test_force_ignores_a_matching_observed_revision(temp_db_path, monkeypatch):
     """`force` re-ingests whatever the revision says, so the short-circuit the
     revision would take is never reached."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             path = root / "forced.txt"
@@ -486,7 +486,7 @@ async def test_force_ignores_a_matching_observed_revision(temp_db_path, monkeypa
             assert calls == []
 
 
-async def _attachment(client: HaikuRAG, parent_uri: str, name: str) -> Document:
+async def _attachment(client: ReferenceRAG, parent_uri: str, name: str) -> Document:
     """A stored attachment of `parent_uri`, without an embedder call."""
     vector_dim = client.store.embedder.vector_dim
     doc = await client.import_document(
@@ -499,7 +499,7 @@ async def _attachment(client: HaikuRAG, parent_uri: str, name: str) -> Document:
 
 
 async def test_caller_metadata_cannot_set_ingestion_owned_keys(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         vector_dim = client.store.embedder.vector_dim
         client.store.embedder = _FixedEmbedder(vector_dim)
         forged = {
@@ -548,7 +548,7 @@ async def test_caller_metadata_cannot_set_ingestion_owned_keys(temp_db_path):
 
 
 async def test_update_document_cannot_drop_or_set_lineage_keys(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         child = await _attachment(client, "file:///parent.pdf", "a.txt")
         child.metadata = {**child.metadata, "source_id": "fs:owner"}
         child = await client.document_repository.update_meta(child)
@@ -572,7 +572,7 @@ async def test_update_document_cannot_drop_or_set_lineage_keys(temp_db_path):
 
 
 async def test_reingest_onto_an_attachment_keeps_parent_uri(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         child = await _attachment(client, "file:///parent.pdf", "a.txt")
         client.store.embedder = _FixedEmbedder(client.store.embedder.vector_dim)
         with tempfile.TemporaryDirectory() as temp_dir:

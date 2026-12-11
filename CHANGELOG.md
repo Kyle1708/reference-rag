@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- The project now uses the `reference_rag` Python namespace, the `ReferenceRAG` client and the `reference-rag` family of packages and commands.
+
+Earlier entries below describe upstream releases under their original names.
+
 ## [0.114.1] - 2026-12-02
 
 ### Added
@@ -3425,7 +3429,7 @@ Existing documents without DoclingDocument data will work but won't have provena
 
 - Initial version tracking
 
-[Unreleased]: https://github.com/ggozad/haiku.rag/compare/0.114.1...HEAD
+[Unreleased]: https://github.com/Kyle1708/reference-rag/compare/b616a03...main
 [0.114.1]: https://github.com/ggozad/haiku.rag/compare/0.114.0...0.114.1
 [0.114.0]: https://github.com/ggozad/haiku.rag/compare/0.113.2...0.114.0
 [0.113.2]: https://github.com/ggozad/haiku.rag/compare/0.113.1...0.113.2

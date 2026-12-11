@@ -3,8 +3,8 @@ import logging
 
 import pytest
 
-from haiku.rag.config import AppConfig, get_config
-from haiku.rag.store.exceptions import ConfigMismatchError
+from reference_rag.config import AppConfig, get_config
+from reference_rag.store.exceptions import ConfigMismatchError
 from tests.conftest import capture_logs
 
 SECRETS = {
@@ -37,8 +37,8 @@ def _recorded(model) -> dict:
 
 
 async def test_a_new_database_records_its_versions_and_embedder_only(temp_db_path):
-    from haiku.rag.store.engine import Store
-    from haiku.rag.store.repositories.settings import SettingsRepository
+    from reference_rag.store.engine import Store
+    from reference_rag.store.repositories.settings import SettingsRepository
 
     config = _config_with_secrets()
     async with Store(temp_db_path, config=config, create=True) as store:
@@ -51,8 +51,8 @@ async def test_a_new_database_records_its_versions_and_embedder_only(temp_db_pat
 
 
 async def test_saving_settings_records_the_embedder_only(temp_db_path):
-    from haiku.rag.store.engine import Store
-    from haiku.rag.store.repositories.settings import SettingsRepository
+    from reference_rag.store.engine import Store
+    from reference_rag.store.repositories.settings import SettingsRepository
 
     config = _config_with_secrets()
     async with Store(temp_db_path, config=config, create=True) as store:
@@ -74,11 +74,11 @@ async def test_saving_settings_records_the_embedder_only(temp_db_path):
         }
 
 
-async def test_set_haiku_version_recreates_row_from_store_config(temp_db_path):
+async def test_set_reference_version_recreates_row_from_store_config(temp_db_path):
     """Recreating a missing settings row records the store's own embedder, not the
     process-global one's."""
-    from haiku.rag.store.engine import Store
-    from haiku.rag.store.repositories.settings import SettingsRepository
+    from reference_rag.store.engine import Store
+    from reference_rag.store.repositories.settings import SettingsRepository
 
     config = _config_with_secrets()
     config.embeddings.model.name = "store-own-embedder"
@@ -88,9 +88,9 @@ async def test_set_haiku_version_recreates_row_from_store_config(temp_db_path):
 
         await store.settings_table.delete("id = 'settings'")
         assert await settings_repo.get_current_settings() == {}
-        assert await store.get_haiku_version() == "0.0.0"
+        assert await store.get_reference_version() == "0.0.0"
 
-        await store.set_haiku_version("1.2.3")
+        await store.set_reference_version("1.2.3")
 
         assert await settings_repo.get_current_settings() == {
             "version": "1.2.3",
@@ -98,11 +98,11 @@ async def test_set_haiku_version_recreates_row_from_store_config(temp_db_path):
         }
 
 
-async def test_set_haiku_version_drops_everything_but_version_and_embedder(
+async def test_set_reference_version_drops_everything_but_version_and_embedder(
     temp_db_path,
 ):
-    from haiku.rag.store.engine import Store
-    from haiku.rag.store.repositories.settings import SettingsRepository
+    from reference_rag.store.engine import Store
+    from reference_rag.store.repositories.settings import SettingsRepository
 
     config = _config_with_secrets()
     async with Store(temp_db_path, config=config, create=True) as store:
@@ -115,7 +115,7 @@ async def test_set_haiku_version_drops_everything_but_version_and_embedder(
             where="id = 'settings'",
         )
 
-        await store.set_haiku_version("1.2.3")
+        await store.set_reference_version("1.2.3")
 
         assert await SettingsRepository(store).get_current_settings() == {
             "version": "1.2.3",
@@ -128,8 +128,8 @@ class TestValidateConfigCompatibility:
 
     async def test_empty_settings_does_not_write(self, temp_db_path):
         """Validation never writes on open, even when the settings row is missing."""
-        from haiku.rag.store.engine import Store
-        from haiku.rag.store.repositories.settings import SettingsRepository
+        from reference_rag.store.engine import Store
+        from reference_rag.store.repositories.settings import SettingsRepository
 
         async with Store(temp_db_path, create=True, skip_validation=True) as store:
             settings_repo = SettingsRepository(store)
@@ -151,9 +151,9 @@ class TestValidateConfigCompatibility:
         self, temp_db_path, field, value
     ):
         """Drift at the same vector_dim warns read-only and writes nothing."""
-        from haiku.rag.store.engine import Store
-        from haiku.rag.store.repositories import settings as settings_module
-        from haiku.rag.store.repositories.settings import SettingsRepository
+        from reference_rag.store.engine import Store
+        from reference_rag.store.repositories import settings as settings_module
+        from reference_rag.store.repositories.settings import SettingsRepository
 
         async with Store(temp_db_path, create=True) as store:
             before = await SettingsRepository(store).get_current_settings()
@@ -191,9 +191,9 @@ class TestValidateConfigCompatibility:
         self, temp_db_path, field, value
     ):
         """Drift at the same vector_dim raises writable and writes nothing."""
-        from haiku.rag.store.engine import Store
-        from haiku.rag.store.repositories import settings as settings_module
-        from haiku.rag.store.repositories.settings import SettingsRepository
+        from reference_rag.store.engine import Store
+        from reference_rag.store.repositories import settings as settings_module
+        from reference_rag.store.repositories.settings import SettingsRepository
 
         async with Store(temp_db_path, create=True) as store:
             before = await SettingsRepository(store).get_current_settings()
@@ -221,8 +221,8 @@ class TestValidateConfigCompatibility:
     @pytest.mark.parametrize("read_only", [False, True])
     async def test_vector_dim_mismatch_raises_error(self, temp_db_path, read_only):
         """A different vector dimension raises ConfigMismatchError, read-only included."""
-        from haiku.rag.store.engine import Store
-        from haiku.rag.store.repositories.settings import SettingsRepository
+        from reference_rag.store.engine import Store
+        from reference_rag.store.repositories.settings import SettingsRepository
 
         async with Store(temp_db_path, create=True):
             pass
@@ -243,8 +243,8 @@ class TestValidateConfigCompatibility:
 
 
 async def test_save_current_settings_recreates_a_deleted_row(temp_db_path):
-    from haiku.rag.store.engine import Store
-    from haiku.rag.store.repositories.settings import SettingsRepository
+    from reference_rag.store.engine import Store
+    from reference_rag.store.repositories.settings import SettingsRepository
 
     async with Store(temp_db_path, create=True, skip_validation=True) as store:
         settings_repo = SettingsRepository(store)
@@ -262,13 +262,13 @@ async def test_save_current_settings_recreates_a_deleted_row(temp_db_path):
 
 def _assert_drift_advice(text: str) -> None:
     """The advice fits an interrupted rebuild and a config naming another model."""
-    assert "'haiku-rag rebuild --embed-only'" in text
+    assert "'reference-rag rebuild --embed-only'" in text
     assert "interrupted rebuild again" in text
     assert (
-        "'haiku-rag rebuild --set-embedder' only for an embedder that produces "
+        "'reference-rag rebuild --set-embedder' only for an embedder that produces "
         "the same vectors" in text
     )
-    assert "'haiku-rag rebuild'" not in text
+    assert "'reference-rag rebuild'" not in text
 
 
 def _settings_with(provider: str, name: str, vector_dim: int, **prefixes: str) -> dict:
@@ -285,7 +285,7 @@ def _settings_with(provider: str, name: str, vector_dim: int, **prefixes: str) -
 
 
 def test_embedder_drift_lists_provider_and_name_but_not_dimension():
-    from haiku.rag.store.engine import embedder_drift
+    from reference_rag.store.engine import embedder_drift
 
     stored = _settings_with("ollama", "a", 8)
     assert embedder_drift(stored, _settings_with("openai", "a", 8)) == [
@@ -299,7 +299,7 @@ def test_embedder_drift_lists_provider_and_name_but_not_dimension():
 
 
 def test_embedder_drift_skips_what_the_record_lacks():
-    from haiku.rag.store.engine import embedder_drift
+    from reference_rag.store.engine import embedder_drift
 
     partial = {"embeddings": {"model": {"vector_dim": 8}}}
     assert embedder_drift(partial, _settings_with("openai", "b", 8)) == []
@@ -307,7 +307,7 @@ def test_embedder_drift_skips_what_the_record_lacks():
 
 
 def test_embedder_drift_compares_an_empty_recorded_value():
-    from haiku.rag.store.engine import embedder_drift
+    from reference_rag.store.engine import embedder_drift
 
     stored = _settings_with("ollama", "", 8)
     assert embedder_drift(stored, _settings_with("ollama", "b", 8)) == [
@@ -316,7 +316,7 @@ def test_embedder_drift_compares_an_empty_recorded_value():
 
 
 def test_embedder_drift_compares_prefixes_and_reads_a_missing_one_as_empty():
-    from haiku.rag.store.engine import embedder_drift
+    from reference_rag.store.engine import embedder_drift
 
     stored = _settings_with("ollama", "a", 8)
     prefixed = _settings_with(
@@ -335,7 +335,7 @@ def test_embedder_drift_compares_prefixes_and_reads_a_missing_one_as_empty():
 
 
 def test_recorded_settings_drops_only_an_empty_prefix():
-    from haiku.rag.store.engine import embedder_drift, recorded_settings
+    from reference_rag.store.engine import embedder_drift, recorded_settings
 
     recorded = recorded_settings(
         _settings_with("ollama", "", 8, query_prefix="", document_prefix="D: ")
@@ -352,14 +352,14 @@ def test_recorded_settings_drops_only_an_empty_prefix():
 
 
 def test_recorded_settings_without_an_embedder_records_the_version():
-    from haiku.rag.store.engine import recorded_settings
+    from reference_rag.store.engine import recorded_settings
 
     assert recorded_settings({"version": "1.0", "embeddings": {}}) == {"version": "1.0"}
 
 
 async def test_a_new_database_records_its_prefixes(temp_db_path):
-    from haiku.rag.store.engine import Store
-    from haiku.rag.store.repositories.settings import SettingsRepository
+    from reference_rag.store.engine import Store
+    from reference_rag.store.repositories.settings import SettingsRepository
 
     config = AppConfig()
     config.embeddings.model.query_prefix = "Q: "

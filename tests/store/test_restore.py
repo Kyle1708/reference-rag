@@ -4,12 +4,12 @@ import re
 import pytest
 from lancedb.table import AsyncTable, AsyncTags
 
-from haiku.rag.store import ReadOnlyError
-from haiku.rag.store.engine import RESTORE_TABLE_ORDER, Store, read_settings
-from haiku.rag.store.exceptions import UpgradeRequiredError
-from haiku.rag.store.models import Document
-from haiku.rag.store.repositories.document import DocumentRepository
-from haiku.rag.store.upgrades import latest_schema_version
+from reference_rag.store import ReadOnlyError
+from reference_rag.store.engine import RESTORE_TABLE_ORDER, Store, read_settings
+from reference_rag.store.exceptions import UpgradeRequiredError
+from reference_rag.store.models import Document
+from reference_rag.store.repositories.document import DocumentRepository
+from reference_rag.store.upgrades import latest_schema_version
 
 SAFETY_TAG_PATTERN = r"before-restore-\d{8}T\d{6}Z"
 
@@ -94,7 +94,7 @@ async def test_restore_partial_tag_makes_no_changes(temp_db_path):
 
 async def test_restore_safety_tag_name_collision(temp_db_path, monkeypatch):
     """A colliding safety-tag name gets a numeric suffix."""
-    import haiku.rag.store.engine as engine_mod
+    import reference_rag.store.engine as engine_mod
 
     class FixedDatetime:
         @staticmethod
@@ -303,20 +303,20 @@ async def test_restore_old_version_marker_requires_explicit_migration(temp_db_pa
     """Restore never migrates: restoring a tag whose settings carry an old
     version marker completes, the next normal open hits the migration gate,
     explicit migration works, and the safety tag remains usable after it."""
-    from haiku.rag.store.exceptions import MigrationRequiredError
+    from reference_rag.store.exceptions import MigrationRequiredError
 
     async with Store(temp_db_path, create=True) as store:
         repo = DocumentRepository(store)
         await repo.create(Document(content="First document"))
-        current_version = await store.get_haiku_version()
-        await store.set_haiku_version("0.64.0")
+        current_version = await store.get_reference_version()
+        await store.set_reference_version("0.64.0")
         await store.create_tag("old-marker")
-        await store.set_haiku_version(current_version)
+        await store.set_reference_version(current_version)
         await repo.create(Document(content="Second document"))
 
     async with Store(temp_db_path) as store:
         safety_tag = await store.restore_tag("old-marker")
-        assert await store.get_haiku_version() == "0.64.0"
+        assert await store.get_reference_version() == "0.64.0"
         assert await _doc_contents(store) == {"First document"}
 
     with pytest.raises(MigrationRequiredError):
@@ -332,35 +332,35 @@ async def test_restore_old_version_marker_requires_explicit_migration(temp_db_pa
         assert await _doc_contents(store) == {"First document", "Second document"}
 
 
-async def test_tag_haiku_version_reads_the_tag_not_the_live_state(temp_db_path):
+async def test_tag_reference_version_reads_the_tag_not_the_live_state(temp_db_path):
     async with Store(temp_db_path, create=True) as store:
-        current_version = await store.get_haiku_version()
-        await store.set_haiku_version("0.64.0")
+        current_version = await store.get_reference_version()
+        await store.set_reference_version("0.64.0")
         await store.create_tag("old-marker")
-        await store.set_haiku_version(current_version)
+        await store.set_reference_version(current_version)
 
-        assert await store.tag_haiku_version("old-marker") == "0.64.0"
-        assert await store.get_haiku_version() == current_version
+        assert await store.tag_reference_version("old-marker") == "0.64.0"
+        assert await store.get_reference_version() == current_version
 
 
-async def test_tag_haiku_version_without_a_recorded_version(temp_db_path):
+async def test_tag_reference_version_without_a_recorded_version(temp_db_path):
     async with Store(temp_db_path, create=True) as store:
         await store.settings_table.update({"settings": "{}"})
         await store.create_tag("no-version")
 
-        assert await store.tag_haiku_version("no-version") == "0.0.0"
+        assert await store.tag_reference_version("no-version") == "0.0.0"
 
 
-async def test_tag_haiku_version_refuses_a_missing_or_partial_tag(temp_db_path):
+async def test_tag_reference_version_refuses_a_missing_or_partial_tag(temp_db_path):
     async with Store(temp_db_path, create=True) as store:
         await store.chunks_table.tags.create(
             "stale", await store.chunks_table.version()
         )
 
         with pytest.raises(ValueError, match="does not exist"):
-            await store.tag_haiku_version("missing")
+            await store.tag_reference_version("missing")
         with pytest.raises(ValueError, match="is partial"):
-            await store.tag_haiku_version("stale")
+            await store.tag_reference_version("stale")
 
 
 async def test_restore_failure_rollback_survives_cancellation(
@@ -412,7 +412,7 @@ async def test_wait_protected_returns_result_on_same_tick_cancellation():
     the waiter resumed must not discard the recovery result."""
     import asyncio
 
-    from haiku.rag.store.engine import _wait_protected
+    from reference_rag.store.engine import _wait_protected
 
     async def recovery() -> str:
         return "done"
@@ -436,7 +436,7 @@ async def test_wait_protected_reraises_when_recovery_itself_is_cancelled():
     so the cancellation propagates instead of looping forever."""
     import asyncio
 
-    from haiku.rag.store.engine import _wait_protected
+    from reference_rag.store.engine import _wait_protected
 
     async def self_cancelling_recovery() -> str:
         current = asyncio.current_task()
@@ -492,13 +492,13 @@ async def test_restore_of_a_supported_tag_over_a_newer_schema(temp_db_path):
 
 
 async def test_restore_of_a_tag_below_the_floor_is_refused(temp_db_path):
-    from haiku.rag.store.exceptions import MigrationRequiredError
+    from reference_rag.store.exceptions import MigrationRequiredError
 
     async with Store(temp_db_path, create=True) as store:
-        current_version = await store.get_haiku_version()
-        await store.set_haiku_version("0.63.0")
+        current_version = await store.get_reference_version()
+        await store.set_reference_version("0.63.0")
         await store.create_tag("ancient")
-        await store.set_haiku_version(current_version)
+        await store.set_reference_version(current_version)
 
     async with Store(temp_db_path) as store:
         before = await store.current_table_versions()
@@ -511,13 +511,13 @@ async def test_restore_of_a_tag_below_the_floor_is_refused(temp_db_path):
 
 
 async def test_reading_at_a_tag_below_the_floor_is_refused(temp_db_path):
-    from haiku.rag.store.exceptions import MigrationRequiredError
+    from reference_rag.store.exceptions import MigrationRequiredError
 
     async with Store(temp_db_path, create=True) as store:
-        current_version = await store.get_haiku_version()
-        await store.set_haiku_version("0.63.0")
+        current_version = await store.get_reference_version()
+        await store.set_reference_version("0.63.0")
         await store.create_tag("ancient")
-        await store.set_haiku_version(current_version)
+        await store.set_reference_version(current_version)
 
     with pytest.raises(MigrationRequiredError) as raised:
         async with Store(temp_db_path, read_only=True, tag="ancient"):

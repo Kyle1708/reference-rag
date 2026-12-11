@@ -17,9 +17,9 @@ from evaluations.capability_runner import (
     _count_tool_traffic,
     run_capability_question,
 )
-from haiku.rag.capabilities.rag import TOOL_NAMES
-from haiku.rag.capabilities.rag import create_capability as create_rag
-from haiku.rag.config.models import AppConfig
+from reference_rag.capabilities.rag import TOOL_NAMES
+from reference_rag.capabilities.rag import create_capability as create_rag
+from reference_rag.config.models import AppConfig
 
 
 def test_count_tool_traffic_sees_a_rejected_cite_call():
@@ -163,13 +163,13 @@ class TestCitationStatusDerivation:
 
     def _result(self, record) -> CapabilityRunResult:
         from evaluations.capability_runner import ToolTraffic, _result_from_run
-        from haiku.rag.capabilities.rag import RAGState
+        from reference_rag.capabilities.rag import RAGState
 
         state = RAGState(evidence=record)
         return _result_from_run("answer", state, ToolTraffic(0, 0, 0, 1))
 
     def test_grounded(self) -> None:
-        from haiku.rag.capabilities.ledger import (
+        from reference_rag.capabilities.ledger import (
             CapabilityEvidenceRecord,
             CitationDeclaration,
             EvidenceRef,
@@ -187,7 +187,7 @@ class TestCitationStatusDerivation:
         assert self._result(record).citation_status == "grounded"
 
     def test_ungrounded(self) -> None:
-        from haiku.rag.capabilities.ledger import (
+        from reference_rag.capabilities.ledger import (
             CapabilityEvidenceRecord,
             CitationDeclaration,
         )
@@ -201,7 +201,7 @@ class TestCitationStatusDerivation:
 
     def test_none_without_a_question(self) -> None:
         """A record no run ever stamped (mocked runs) derives no status."""
-        from haiku.rag.capabilities.ledger import CapabilityEvidenceRecord
+        from reference_rag.capabilities.ledger import CapabilityEvidenceRecord
 
         assert self._result(CapabilityEvidenceRecord()).citation_status is None
 
@@ -304,7 +304,7 @@ async def test_conversation_threads_own_messages_across_turns(tmp_path):
 @pytest.mark.parametrize(("compaction", "expected"), [(False, 0), (True, 1)])
 async def test_conversation_compaction_registration(tmp_path, compaction, expected):
     from evaluations.capability_runner import run_capability_conversation
-    from haiku.rag.capabilities.compaction import EvidenceCompactionCapability
+    from reference_rag.capabilities.compaction import EvidenceCompactionCapability
 
     with patch("evaluations.capability_runner.Agent") as agent_cls:
         agent_cls.return_value.run = AsyncMock(
@@ -350,9 +350,9 @@ async def test_conversation_end_to_end_with_test_model(tmp_path, compaction):
 def test_records_the_database_each_citation_came_from():
     """Each citation records its database, and a sourceless one an empty string."""
     from evaluations.capability_runner import ToolTraffic, _result_from_run
-    from haiku.rag.capabilities.ledger import CapabilityEvidenceRecord
-    from haiku.rag.capabilities.rag import RAGState
-    from haiku.rag.store.models.citation import Citation
+    from reference_rag.capabilities.ledger import CapabilityEvidenceRecord
+    from reference_rag.capabilities.rag import RAGState
+    from reference_rag.store.models.citation import Citation
 
     def cited(chunk_id: str, source: str | None) -> Citation:
         return Citation(
@@ -381,8 +381,8 @@ def test_records_the_database_each_citation_came_from():
 
 def test_in_code_search_calls_are_summed_across_executions():
     from evaluations.capability_runner import ToolTraffic, _result_from_run
-    from haiku.rag.capabilities.ledger import CapabilityEvidenceRecord
-    from haiku.rag.capabilities.rag import CodeExecutionEntry, RAGState
+    from reference_rag.capabilities.ledger import CapabilityEvidenceRecord
+    from reference_rag.capabilities.rag import CodeExecutionEntry, RAGState
 
     state = RAGState(
         executions=[
@@ -403,10 +403,10 @@ async def test_counts_a_cite_the_capability_rejected(tmp_path):
     """`_cite` rejects an unresolvable id with ModelRetry."""
     from pydantic_ai.models.function import FunctionModel
 
-    from haiku.rag.client import HaikuRAG
+    from reference_rag.client import ReferenceRAG
 
     db = tmp_path / "rag.lancedb"
-    async with HaikuRAG(db, create=True):
+    async with ReferenceRAG(db, create=True):
         pass
 
     async def cites_unknown(messages, _info):

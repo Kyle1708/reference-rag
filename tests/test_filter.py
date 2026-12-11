@@ -1,12 +1,12 @@
 import pytest
 
-from haiku.rag.client import HaikuRAG
+from reference_rag.client import ReferenceRAG
 
 
 @pytest.mark.vcr()
 async def test_search_with_uri_filter(temp_db_path):
     """Test filtering by document URI."""
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         # Add multiple test documents
         await client.create_document(
             content="Python tutorial content",
@@ -41,7 +41,7 @@ async def test_search_with_uri_filter(temp_db_path):
 async def test_filter_by_document_id(temp_db_path):
     """A document's identity is `id` everywhere user-facing, so filtering by
     `id` must resolve against the document_meta table (list/count/search)."""
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         doc = await client.create_document(
             content="Filterable content about pelicans",
             uri="https://example.com/pelican.html",
@@ -66,7 +66,7 @@ async def test_filter_by_document_id(temp_db_path):
 @pytest.mark.vcr()
 async def test_search_with_title_filter(temp_db_path):
     """Test filtering by document title."""
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         # Add test documents
         await client.create_document(
             content="Programming content",
@@ -92,7 +92,7 @@ async def test_search_with_title_filter(temp_db_path):
 @pytest.mark.vcr()
 async def test_search_with_combined_filters(temp_db_path):
     """Test filtering with AND/OR conditions."""
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         # Add test documents
         await client.create_document(
             content="Content about AI",
@@ -131,7 +131,7 @@ async def test_search_with_combined_filters(temp_db_path):
 @pytest.mark.vcr()
 async def test_search_with_no_matching_filter(temp_db_path):
     """Test that search returns empty results when filter matches no documents."""
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         # Add a test document
         await client.create_document(
             content="Test content",
@@ -149,7 +149,7 @@ async def test_search_with_no_matching_filter(temp_db_path):
 @pytest.mark.vcr()
 async def test_search_with_invalid_filter(temp_db_path):
     """Test that invalid filter syntax raises an appropriate error."""
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         # Add a test document
         await client.create_document(
             content="Test content",
@@ -164,7 +164,7 @@ async def test_search_with_invalid_filter(temp_db_path):
 @pytest.mark.vcr()
 async def test_search_filter_with_all_search_types(temp_db_path):
     """Test that filtering works with all search types (vector, fts, hybrid)."""
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         await client.create_document(
             content="Machine learning is a subset of artificial intelligence",
             uri="https://ai.example.com/ml.html",
@@ -219,7 +219,7 @@ async def test_search_with_filter_returns_full_limit(temp_db_path):
     document behind many distractor documents and asserts we still get the
     requested count back.
     """
-    async with HaikuRAG(db_path=temp_db_path, create=True) as client:
+    async with ReferenceRAG(db_path=temp_db_path, create=True) as client:
         for i in range(12):
             await client.create_document(
                 content=(

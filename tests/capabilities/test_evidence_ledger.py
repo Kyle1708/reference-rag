@@ -1,6 +1,6 @@
 import pytest
 
-from haiku.rag.capabilities.ledger import (
+from reference_rag.capabilities.ledger import (
     CapabilityEvidenceRecord,
     CitationDeclaration,
     EvidenceRef,

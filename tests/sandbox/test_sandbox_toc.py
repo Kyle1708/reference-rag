@@ -13,12 +13,12 @@ from pathlib import PurePosixPath
 
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config.models import AppConfig
-from haiku.rag.sandbox import AnalysisContext, Sandbox
-from haiku.rag.store.models.chunk import Chunk
-from haiku.rag.store.models.document import Document
-from haiku.rag.store.models.document_item import DocumentItem
+from reference_rag.client import ReferenceRAG
+from reference_rag.config.models import AppConfig
+from reference_rag.sandbox import AnalysisContext, Sandbox
+from reference_rag.store.models.chunk import Chunk
+from reference_rag.store.models.document import Document
+from reference_rag.store.models.document_item import DocumentItem
 
 
 async def _empty_doc(client, *, uri: str, title: str) -> str:
@@ -88,7 +88,7 @@ class TestMetadataJson:
     """metadata.json is served by a reader callback, like the other VFS files."""
 
     async def test_metadata_reader_returns_document_fields(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await client.document_repository.create(
                 Document(
                     content="x",
@@ -110,8 +110,8 @@ class TestMetadataJson:
 
 
 async def test_toc_json_is_not_mounted_when_disabled(temp_db_path, monkeypatch):
-    monkeypatch.setenv("HAIKU_RAG_DISABLE_TOC", "1")
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    monkeypatch.setenv("REFERENCE_RAG_DISABLE_TOC", "1")
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc_id = await _empty_doc(client, uri="test://no-toc", title="No TOC")
 
     sandbox = Sandbox(temp_db_path, AppConfig(), AnalysisContext())
@@ -124,7 +124,7 @@ class TestTocShape:
     """toc.json builds a section tree from heading_level + position."""
 
     async def test_multilevel_tree(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc_id = await _empty_doc(client, uri="test://multi", title="TOC Test Doc")
             items = [
                 _header(doc_id, 0, 1, "Intro"),
@@ -176,7 +176,7 @@ class TestTocShape:
     async def test_flat_pdf_style(self, temp_db_path):
         """All section_headers at level 1 (PDF reality) -> flat sibling list,
         whose nodes carry chunk_ids and no position."""
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc_id = await _empty_doc(client, uri="test://pdf-style", title="Flat PDF")
             items = [
                 _header(doc_id, 0, 1, "Chapter 1"),
@@ -213,7 +213,7 @@ class TestTocShape:
         assert node["chunk_ids"] == []
 
     async def test_no_headers(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc_id = await _empty_doc(
                 client, uri="test://no-headers", title="No Headers"
             )
@@ -227,7 +227,7 @@ class TestTocShape:
 
     async def test_skip_header_with_zero_level(self, temp_db_path):
         """A section_header with ``heading_level == 0`` is skipped."""
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc_id = await _empty_doc(client, uri="test://zero", title="Zero Level")
             items = [
                 _header(doc_id, 0, 1, "Real H1"),
@@ -248,7 +248,7 @@ class TestTocChunkIdsAggregation:
     """toc.json nodes carry the union of chunk_ids covered by their item_range."""
 
     async def test_chunk_ids_union_over_item_range(self, temp_db_path, monkeypatch):
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc_id = await _empty_doc(client, uri="test://chunks", title="Chunks")
             await client.document_item_repository.create_items(
                 doc_id,
@@ -263,7 +263,7 @@ class TestTocChunkIdsAggregation:
                 ],
             )
 
-        from haiku.rag.store.repositories.chunk import ChunkRepository
+        from reference_rag.store.repositories.chunk import ChunkRepository
 
         # self_ref → list[chunk_id]. Intro covers #/texts/0..2, Background
         # covers #/texts/3..4, Methods covers #/texts/5..6. Item at #/texts/2
@@ -313,7 +313,7 @@ class TestTocCaching:
     async def test_items_and_chunk_index_fetched_once_per_doc(
         self, temp_db_path, monkeypatch
     ):
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc_id = await _empty_doc(client, uri="test://cache", title="Cache")
             await client.document_item_repository.create_items(
                 doc_id,
@@ -322,8 +322,10 @@ class TestTocCaching:
 
         sandbox = Sandbox(temp_db_path, AppConfig(), AnalysisContext())
 
-        from haiku.rag.store.repositories.chunk import ChunkRepository
-        from haiku.rag.store.repositories.document_item import DocumentItemRepository
+        from reference_rag.store.repositories.chunk import ChunkRepository
+        from reference_rag.store.repositories.document_item import (
+            DocumentItemRepository,
+        )
 
         items_calls = {"n": 0}
         chunk_calls = {"n": 0}
@@ -360,7 +362,7 @@ class TestItemsJsonlSurfacesNewFields:
     are not exposed."""
 
     async def test_jsonl_row_shape(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc_id = await _empty_doc(client, uri="test://jsonl-fields", title="Fields")
             items = [
                 _header(doc_id, 0, 1, "H1", depth=2),
@@ -395,7 +397,7 @@ class TestVfsReadPaths:
     through a worker thread the way execute() does."""
 
     async def test_content_txt_is_read_lazily_per_document(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await client.document_repository.create(
                 Document(content="the stored body", uri="test://body", title="Body")
             )
@@ -412,7 +414,7 @@ class TestVfsReadPaths:
         # Rewrite via the repository rather than client.update_document: the
         # latter re-chunks and re-embeds, which this file deliberately avoids
         # so these tests need no embedding endpoint.
-        async with HaikuRAG(temp_db_path, create=False) as client:
+        async with ReferenceRAG(temp_db_path, create=False) as client:
             doc.content = "the rewritten body"
             await client.document_repository.update(doc)
 
@@ -423,7 +425,7 @@ class TestVfsReadPaths:
         assert content == "the rewritten body"
 
     async def test_document_files_are_read_only(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await client.document_repository.create(
                 Document(content="x", uri="test://ro", title="RO")
             )
@@ -447,7 +449,7 @@ class TestVfsReadPaths:
         is; the second read of a document is served from the sandbox's cache."""
         config = AppConfig()
         dim = config.embeddings.model.vector_dim
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc_id = await _empty_doc(client, uri="test://paras", title="Paras")
             for order, para_no in enumerate(["13", "14"]):
                 await client.chunk_repository.create(
@@ -476,7 +478,7 @@ class TestVfsReadPaths:
         """`item_range` indexes lines of items.jsonl, as documented, not item
         positions: a gap in positions must not pull the next heading into a
         section."""
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc_id = await _empty_doc(client, uri="test://slice", title="Slice")
             items = [
                 _header(doc_id, 0, 1, "Intro"),

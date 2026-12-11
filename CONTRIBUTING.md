@@ -1,10 +1,10 @@
-# Contributing to haiku.rag
+# Contributing to reference-rag
 
 Thanks for your interest. Bug reports, fixes, documentation and features are all welcome.
 
 ## Reporting issues
 
-Open an issue at https://github.com/ggozad/haiku.rag/issues. Describe what you did, what happened and what you expected. Include the `haiku-rag` version and the relevant configuration.
+Open an issue at https://github.com/Kyle1708/reference-rag/issues. Describe what you did, what happened and what you expected. Include the `reference-rag` version and the relevant configuration.
 
 ## Before you start
 
@@ -13,8 +13,8 @@ For anything beyond a small fix, open an issue first so we can agree on the appr
 ## Development setup
 
 ```bash
-git clone https://github.com/ggozad/haiku.rag.git
-cd haiku.rag
+git clone https://github.com/Kyle1708/reference-rag.git
+cd reference-rag
 uv sync
 uv run pre-commit install
 ```
@@ -37,13 +37,13 @@ uv run pre-commit install
 5. Update `docs/` and `README.md` if you changed user-facing behaviour.
 6. Open a pull request against `main`. Describe what changed and why.
 
-The [Development guide](https://ggozad.github.io/haiku.rag/development/) covers the
+The [Development guide](https://github.com/Kyle1708/reference-rag/blob/main/docs/development.md) covers the
 test suites, the services integration tests need, fixtures, markers and recording
 HTTP cassettes.
 
 ## AI-assisted contributions
 
-When haiku.rag started, I was not using AI assistance for it. Since the beginning of 2026, I use AI tools myself and most of the code is now written with them. I never vibe-code, maintain the general design and aim to review and monitor everything they produce.
+When reference-rag started, I was not using AI assistance for it. Since the beginning of 2026, I use AI tools myself and most of the code is now written with them. I never vibe-code, maintain the general design and aim to review and monitor everything they produce.
 
 Using AI tools to write code, issues or pull requests is fine. What matters is that a human (you) read the result before I do. I review everything myself, so I need to understand the problem and the solution from what you send.
 
@@ -54,7 +54,7 @@ Using AI tools to write code, issues or pull requests is fine. What matters is t
 
 ## Automated contributions
 
-haiku.rag is a tool for people who use it. Issues and pull requests from automated agents, and those unrelated to using or developing haiku.rag, such as listings, scores, badges or other promotion, will be closed and the account may be blocked.
+reference-rag is a tool for people who use it. Issues and pull requests from automated agents, and those unrelated to using or developing reference-rag, such as listings, scores, badges or other promotion, will be closed and the account may be blocked.
 
 ## License
 

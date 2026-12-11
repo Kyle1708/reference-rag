@@ -1,4 +1,4 @@
-# haiku.rag Project Guide
+# reference-rag Project Guide
 
 Agentic RAG system built on LanceDB with hybrid search, multiple embedding providers, reranking, and a native Pydantic AI RAG capability with sandboxed code execution.
 
@@ -10,19 +10,19 @@ pytest                                     # Run tests
 ty check                                   # Type checking
 ruff check && ruff format                  # Lint and format Python
 cd app/frontend && biome check             # Lint and format frontend (TypeScript/JSX)
-haiku-rag <command> --db /tmp/test.lancedb # CLI with temp DB (ALWAYS use temp DB for testing)
-haiku-rag mcp --stdio                      # MCP server for Claude Desktop
+reference-rag <command> --db /tmp/test.lancedb # CLI with temp DB (ALWAYS use temp DB for testing)
+reference-rag mcp --stdio                      # MCP server for Claude Desktop
 ```
 
 ## Project Structure
 
 **Two PyPI packages:**
-- `haiku.rag` - `haiku.rag-slim` with the docling, voyageai, cohere, zeroentropy, tui, cross-encoder and jina extras
-- `haiku.rag-slim` - Core with optional extras
+- `reference-rag` - `reference-rag-slim` with the docling, voyageai, cohere, zeroentropy, tui, cross-encoder and jina extras
+- `reference-rag-slim` - Core with optional extras
 
 **Layout:**
 ```
-haiku_rag_slim/haiku/rag/   # Source code
+reference_rag_slim/reference_rag/   # Source code
 ├── store/                  # LanceDB persistence
 │   ├── engine.py           # Store class: connection, locks, migrations, vacuum, tags
 │   ├── schema.py           # Table records (DocumentRecord, ChunkRecord, SettingsRecord), Arrow schemas, index_specs/ensure_indexes
@@ -63,9 +63,9 @@ haiku_rag_slim/haiku/rag/   # Source code
 ├── config/                 # models.py (all config classes), loader.py
 ├── chat/                   # Chat TUI (app.py, widgets/)
 ├── inspector/              # Inspector TUI (app.py, widgets/)
-├── client/                 # HaikuRAG high-level API
-│   ├── __init__.py         # Lazy facade: HaikuRAG, RebuildMode, DatabaseScope, DocumentImport, all_found
-│   ├── client.py           # HaikuRAG class, RebuildMode
+├── client/                 # ReferenceRAG high-level API
+│   ├── __init__.py         # Lazy facade: ReferenceRAG, RebuildMode, DatabaseScope, DocumentImport, all_found
+│   ├── client.py           # ReferenceRAG class, RebuildMode
 │   ├── scope.py            # DatabaseScope, DatabaseRef (which databases an operation covers)
 │   ├── session.py          # SingleDatabaseSession, FederatedSession
 │   ├── documents.py        # create/import/update_document(s), create_document_from_source, DocumentImport
@@ -76,8 +76,8 @@ haiku_rag_slim/haiku/rag/   # Source code
 │   ├── rebuild.py          # rebuild_database
 │   ├── downloads.py        # download_models
 │   └── exceptions.py
-├── ingester/               # haiku-ingester service (own CLI + [ingester] extra)
-│   ├── cli.py, app.py      # haiku-ingester entry point + application layer
+├── ingester/               # reference-rag-ingester service (own CLI + [ingester] extra)
+│   ├── cli.py, app.py      # reference-rag-ingester entry point + application layer
 │   ├── batch.py            # run-batch, dry-run manifests
 │   ├── reconcile.py        # Startup reconciliation of LanceDB and sync_state
 │   ├── maintenance.py      # maintain(), DatabaseMaintenance: vacuum + missing vector index per database
@@ -91,7 +91,7 @@ haiku_rag_slim/haiku/rag/   # Source code
 │   └── exceptions.py       # PermanentError, TransientError
 ├── sources/                # base, fs, http, s3, webdav adapters + registry, plugins, filter, walk_files
 │                           # (used by the ingester AND one-shot client ingestion)
-├── app.py                  # HaikuRAGApp CLI application layer
+├── app.py                  # ReferenceRAGApp CLI application layer
 ├── cli.py                  # Typer CLI entry point
 ├── context.py              # Section-bounded context expansion, build_toc
 ├── mcp.py                  # FastMCP server (create_mcp_server)
@@ -130,7 +130,7 @@ evaluations/                # Benchmarking workspace
 docs/                       # Documentation (zensical, not mkdocs; nav lives in zensical.toml)
 docker/                     # Dockerfile (full), Dockerfile.slim (published)
 examples/                   # Working examples (docker/, custom agents)
-plugins/haiku-rag/          # Claude Code / Codex plugin (see MCP Server)
+plugins/reference-rag/          # Claude Code / Codex plugin (see MCP Server)
 scripts/                    # bump_version.py, build-docker-images.sh, run-integration-tests.sh
 app/                        # Web application: chat, ingestion, inspector, doctor (see below)
 ```
@@ -141,8 +141,8 @@ app/                        # Web application: chat, ingestion, inspector, docto
 
 | Class | Location | Purpose |
 |-------|----------|---------|
-| `HaikuRAG` | client/client.py | High-level API (main entry point) |
-| `HaikuRAGApp` | app.py | CLI application layer |
+| `ReferenceRAG` | client/client.py | High-level API (main entry point) |
+| `ReferenceRAGApp` | app.py | CLI application layer |
 | `Store` | store/engine.py | Async LanceDB connection, tables, upgrades |
 | `DatabaseScope` | client/scope.py | The databases an operation covers, resolved once |
 | `SingleDatabaseSession` | client/session.py | One database: store, repositories, lifecycle. Reads and writes |
@@ -177,20 +177,20 @@ app/                        # Web application: chat, ingestion, inspector, docto
 - Persistence: `DocumentRecord`, `ChunkRecord`, `SettingsRecord` (LanceModel in store/schema.py)
 
 **Hooks** (hooks.py, user docs in docs/hooks.md):
-- A package registers a factory under the `haiku.rag.hooks` entry-point group. `config.hooks` activates it by name or as `{name, options}` (`HookConfig`), and the options are the factory's keyword arguments. `HaikuRAG.__init__` builds the hooks with `build_hooks`, which loads only the entry points the config names. An unknown name raises `ValueError` at construction.
-- Hook points, run in configured order: `before_ingest`, `after_convert`, `after_ingest`, `after_delete`, `before_search`, `after_search`, `lifespan`, `ingester_lifespan`. `before_ingest` refuses a document with `DocumentRejected`, and any other exception fails the ingest as `HookError`. `after_convert` (`ConvertedDocument`) runs between haiku.rag's conversion and chunking wherever it converts: client/documents.py (source, `create_document`, `update_document(content=)`) and FULL rebuild's stored-content fallback, which then also writes `content`. Never on a caller-supplied docling document or a rechunk. It has no rejection. Search hook failures propagate. `after_ingest` and `after_delete` run through `notify`, which logs a failure and never raises. A FULL rebuild passes `notify_hooks=False`.
+- A package registers a factory under the `reference_rag.hooks` entry-point group. `config.hooks` activates it by name or as `{name, options}` (`HookConfig`), and the options are the factory's keyword arguments. `ReferenceRAG.__init__` builds the hooks with `build_hooks`, which loads only the entry points the config names. An unknown name raises `ValueError` at construction.
+- Hook points, run in configured order: `before_ingest`, `after_convert`, `after_ingest`, `after_delete`, `before_search`, `after_search`, `lifespan`, `ingester_lifespan`. `before_ingest` refuses a document with `DocumentRejected`, and any other exception fails the ingest as `HookError`. `after_convert` (`ConvertedDocument`) runs between reference-rag's conversion and chunking wherever it converts: client/documents.py (source, `create_document`, `update_document(content=)`) and FULL rebuild's stored-content fallback, which then also writes `content`. Never on a caller-supplied docling document or a rechunk. It has no rejection. Search hook failures propagate. `after_ingest` and `after_delete` run through `notify`, which logs a failure and never raises. A FULL rebuild passes `notify_hooks=False`.
 - One set of hook instances and one lifespan per client that owns its session. A borrowed client (`clients_for`) gets `_hooks = []`. The ingester opens one client per database, so each database has its own instances and lifespan.
-- `ingester_lifespan` is entered only by `IngesterApp._apply` (`serve`, `run-batch`, manifest replay, reload), through `HaikuRAG._ingester_lifespans`: after reconcile, before the database's sources reach the pool. `_Database.close_client` exits it before the client closes, so every close path takes it, after the pool has stopped serving the database. Background work goes there, never in `lifespan`, which every process enters.
+- `ingester_lifespan` is entered only by `IngesterApp._apply` (`serve`, `run-batch`, manifest replay, reload), through `ReferenceRAG._ingester_lifespans`: after reconcile, before the database's sources reach the pool. `_Database.close_client` exits it before the client closes, so every close path takes it, after the pool has stopped serving the database. Background work goes there, never in `lifespan`, which every process enters.
 - A hook's own tables take the `hook_` prefix.
 - The ingester's reload refuses a `hooks` change (`changed_sections`), so it needs a restart.
 - How long metadata from the caller, provider, `before_ingest` and `after_ingest` lasts: docs/hooks.md, "Metadata lifetime".
 
-## HaikuRAG Client API
+## ReferenceRAG Client API
 
-Key methods on `HaikuRAG` (client/client.py):
+Key methods on `ReferenceRAG` (client/client.py):
 
 ```python
-async with HaikuRAG(db_path, config, create=True) as rag:
+async with ReferenceRAG(db_path, config, create=True) as rag:
     # Document operations
     doc = await rag.create_document(content, uri, title, metadata)
     doc = await rag.create_document_from_source(path_or_url, title=..., metadata=...)
@@ -257,15 +257,15 @@ leaves the configuration: it travels in `SearchResult.source`, `Citation.source`
   selects one configured entry. A path places a database only where the
   configuration places none, and beside `lancedb.databases` raises
   `AmbiguousDatabaseError`. Neither selector covers the configured set, a set of
-  one included. Nothing configured is the one entry `haiku.rag` at
-  `storage.data_dir / "haiku.rag.lancedb"`, selectable by name.
+  one included. Nothing configured is the one entry `reference-rag` at
+  `storage.data_dir / "reference-rag.lancedb"`, selectable by name.
 - **`--db` is the one human override:** `DatabaseScope.at(path)` consults no configuration.
   `DatabaseRef.given` marks a caller-given path whose errors may name it. A
   configured or default database's errors name the database and never its
   location (`SourceUnavailableError`, with the remedy for a missing one).
-- **No derived configs.** `lancedb.uri` and `HAIKU_RAG_DB` do not exist, and a config carrying `uri` fails validation naming `databases`. The name always travels with the scope: `create_mcp_server` and the capabilities take or resolve one, and `ChatApp` sets `capability.scope`.
+- **No derived configs.** `lancedb.uri` and `REFERENCE_RAG_DB` do not exist, and a config carrying `uri` fails validation naming `databases`. The name always travels with the scope: `create_mcp_server` and the capabilities take or resolve one, and `ChatApp` sets `capability.scope`.
 - **An entry may carry a tag** (`DatabaseEntry`), and entries may share a location. No check refuses covering two states of one database: shared documents return once per entry and `AmbiguousCitationError` guards citation.
-- **Never manufacture a default path.** `HaikuRAG(None, config)` resolves the configuration. A manufactured `data_dir / "haiku.rag.lancedb"` beside a configured placement raises `AmbiguousDatabaseError`. Downstream hosts, the ingester included, build clients from config alone.
+- **Never manufacture a default path.** `ReferenceRAG(None, config)` resolves the configuration. A manufactured `data_dir / "reference-rag.lancedb"` beside a configured placement raises `AmbiguousDatabaseError`. Downstream hosts, the ingester included, build clients from config alone.
 - **Two sessions, two search paths.** `SingleDatabaseSession` reads and writes.
   `FederatedSession` composes single sessions lazily and reads only. A selection of
   one runs the ordinary single-database search: fusion would replace the
@@ -322,9 +322,9 @@ A `qa.model` block's unset fields take `ModelConfig` defaults (`vision=False`, `
 
 Adding a field or sub-model to `AppConfig` needs no plumbing: the loader validates it, and `init-config` and `settings` serialize `AppConfig().model_dump()`.
 
-**Search order:** `--config` / `HAIKU_RAG_CONFIG_PATH` → `./haiku.rag.yaml` → platform user directory
+**Search order:** `--config` / `REFERENCE_RAG_CONFIG_PATH` → `./reference-rag.yaml` → platform user directory
 
-**Database fragments:** `load_yaml_config` pops the top-level `databases_include` and merges every `*.yaml` in that directory (`_merge_fragments`): only the two database maps, a name defined twice raises, `${HAIKU_RAG_CONFIG_DIR}` is the main file's directory. It is not an `AppConfig` field, so `AppConfig.model_validate` on a dict reads no fragments. Reload goes through the loader, so it re-reads them.
+**Database fragments:** `load_yaml_config` pops the top-level `databases_include` and merges every `*.yaml` in that directory (`_merge_fragments`): only the two database maps, a name defined twice raises, `${REFERENCE_RAG_CONFIG_DIR}` is the main file's directory. It is not an `AppConfig` field, so `AppConfig.model_validate` on a dict reads no fragments. Reload goes through the loader, so it re-reads them.
 
 **Global CLI options:** `--db-name NAME` selects one entry from
 `lancedb.databases` and is global, so it precedes the command. `--db PATH` is
@@ -377,21 +377,21 @@ download-models  Download Docling, HuggingFace and Ollama models
 
 `search`, `ask`, `list`, `get`, `visualize`, `chat` and `inspect` always open read-only. `cli()` turns the domain errors and `FileNotFoundError` into `Error: …` and exit 1.
 
-**haiku-ingester** (separate entry point, `[ingester]` extra):
+**reference-rag-ingester** (separate entry point, `[ingester]` extra):
 ```
 serve       Run pollers + workers, and the HTTP API unless --no-api; blocks until SIGINT/SIGTERM; SIGHUP or POST /reload re-reads the databases
 run-batch   One discover sweep over every source (--db-name NAME: one database's), drain the queue, exit; non-zero on dead-letter or incomplete sweep
-queue       init | migrate the queue DB; --dburi URL (or HAIKU_RAG_QUEUE_DBURI) names a server queue's owning account
+queue       init | migrate the queue DB; --dburi URL (or REFERENCE_RAG_QUEUE_DBURI) names a server queue's owning account
 ```
 
-**Tags:** `haiku-rag tag create/list/delete NAME` name database states across all five tables. `tag restore NAME` brings the live database back to a tagged state: it creates a `before-restore-*` safety tag first, requires stopped writers, and never migrates. A tag that needs no migration restores without the live state's migration check and config validation (`Store.tag_haiku_version`), so the safety tag stays reachable from an older tag. Vacuum keeps every tagged version and the files it references. Reading at a tag (`--at`, `HaikuRAG(tag=)`, `Store(tag=)`, a `lancedb.databases` entry `{location, tag}`, all landing on `DatabaseRef.tag`) is read-only: `Store` checks the tag on every table (`TagError`), checks out `settings` before reading it so the embedder check and the migration gate see the tagged state, then checks out the rest. A tag needing a migration raises `MigrationRequiredError`. `HaikuRAG.is_read_only` derives read-only from the scope's tags. `DatabaseRef.at_tag` refuses `--at` / `tag=` on a ref that already carries one. CLI commands without `--at` open raw `Store`s on the live location, so `resolve_scope` refuses a tagged ref unless the command passes `reads_tags=True` (the nine `--at` commands), and `ingester.databases` refuses one at load. `info` and the inspector's info modal read tables without `Store`, so they pass the tag to `gather_database_info` / `get_database_stats(db, tag=)`, which apply `require_complete_tag` and `require_current_tag` as `Store` does: a new read path that opens tables by name must do the same, or it reports the live state. Without a tag, `info` still reports a database that needs migrating.
+**Tags:** `reference-rag tag create/list/delete NAME` name database states across all five tables. `tag restore NAME` brings the live database back to a tagged state: it creates a `before-restore-*` safety tag first, requires stopped writers, and never migrates. A tag that needs no migration restores without the live state's migration check and config validation (`Store.tag_reference_version`), so the safety tag stays reachable from an older tag. Vacuum keeps every tagged version and the files it references. Reading at a tag (`--at`, `ReferenceRAG(tag=)`, `Store(tag=)`, a `lancedb.databases` entry `{location, tag}`, all landing on `DatabaseRef.tag`) is read-only: `Store` checks the tag on every table (`TagError`), checks out `settings` before reading it so the embedder check and the migration gate see the tagged state, then checks out the rest. A tag needing a migration raises `MigrationRequiredError`. `ReferenceRAG.is_read_only` derives read-only from the scope's tags. `DatabaseRef.at_tag` refuses `--at` / `tag=` on a ref that already carries one. CLI commands without `--at` open raw `Store`s on the live location, so `resolve_scope` refuses a tagged ref unless the command passes `reads_tags=True` (the nine `--at` commands), and `ingester.databases` refuses one at load. `info` and the inspector's info modal read tables without `Store`, so they pass the tag to `gather_database_info` / `get_database_stats(db, tag=)`, which apply `require_complete_tag` and `require_current_tag` as `Store` does: a new read path that opens tables by name must do the same, or it reports the live state. Without a tag, `info` still reports a database that needs migrating.
 
 ## MCP Server Tools
 
 Exposed via FastMCP (mcp.py). `create_mcp_server(db_path?, config?)` resolves a
 scope. `_covering(scope, config)` takes one already resolved. The server opens
 one read-only client for its lifetime and covers the configured database set.
-There are no write tools: ingest with `haiku-rag add`/`add-src`/`delete` or `haiku-ingester`.
+There are no write tools: ingest with `reference-rag add`/`add-src`/`delete` or `reference-rag-ingester`.
 
 - `search_documents(query, limit?, include_images?, filter?, sources?)` → `ToolResult`
 - `search_documents_by_image(image_base64, limit?, include_images?, filter?, sources?)` → `ToolResult` (registered only when the embedder `supports_images`)
@@ -402,7 +402,7 @@ There are no write tools: ingest with `haiku-rag add`/`add-src`/`delete` or `hai
 - `execute_code(code, filter?, sources?)` → the program's stdout
 
 **Search results are text, not JSON.** Both search tools expand through
-`HaikuRAG.expand_context` and return the `format_for_agent` rendering (rank,
+`ReferenceRAG.expand_context` and return the `format_for_agent` rendering (rank,
 `Document ID`, `Collection` over several databases, matched chunk metadata,
 passage) plus one `ImageContent` per distinct picture. They carry no structured
 content, see the Claude Code gotcha under MCP. Every other tool returns a
@@ -413,7 +413,7 @@ RAG capability uses, over the documents `filter` and `sources` select, and
 returns what it printed. One sandbox per call: a session outliving the call
 would never see documents ingested after its first mount. The server's value to a client that is already a model is
 the sandbox, so there is no `ask_question` or `analyze` tool and
-`haiku.rag.utils.formatting` has no `format_citations` (`format_citations_rich`
+`reference_rag.utils.formatting` has no `format_citations` (`format_citations_rich`
 and the `_citation_*` helpers stay, for the CLI).
 
 **One error contract.** `mask_error_details=False`, passed explicitly since the
@@ -424,13 +424,13 @@ collection with `UnknownDatabaseError`'s, so there is no pre-check query and no
 `ToolError` translation. Explicit domain errors stay (`No document with id`,
 `No section`, `Invalid base64 image`).
 
-**Plugin bundle.** `plugins/haiku-rag/` holds one `.mcp.json` (`haiku-rag mcp
---stdio`) and one Agent Skill, `skills/haiku-rag/SKILL.md`, under two manifests:
+**Plugin bundle.** `plugins/reference-rag/` holds one `.mcp.json` (`reference-rag mcp
+--stdio`) and one Agent Skill, `skills/reference-rag/SKILL.md`, under two manifests:
 `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`. Marketplaces are
 `.claude-plugin/marketplace.json` (Claude Code) and `.agents/plugins/marketplace.json`
 (Codex). Both manifests carry the package version: `scripts/bump_version.py`
 rewrites both, and `tests/test_bump_version.py` pins them to
-`haiku_rag_slim/pyproject.toml`. A test asserts the skill's `allowed-tools`,
+`reference_rag_slim/pyproject.toml`. A test asserts the skill's `allowed-tools`,
 prefix stripped, equal the tools the server registers. The shared `.mcp.json`
 uses Claude's `mcpServers` key, which Codex's loader accepts although its
 documentation does not list it: don't "fix" it to `mcp_servers`. `allowed-tools`
@@ -441,7 +441,7 @@ is Claude Code's pre-approval and other Agent Skills clients ignore it.
 **Key fixtures** (tests/conftest.py):
 - `temp_db_path` - Isolated temp database (use this!)
 - `qa_corpus` - Q&A pairs from `tests/data/qa_corpus.json`
-- `temp_yaml_config` - Temp config file, pointed at via `HAIKU_RAG_CONFIG_PATH`
+- `temp_yaml_config` - Temp config file, pointed at via `REFERENCE_RAG_CONFIG_PATH`
 - `allow_model_requests` - Enables pydantic-ai model calls (disabled by default)
 - `allow_expected_model_requests` - autouse: enables model calls for `vcr` and `integration` tests
 - `set_mock_api_keys` - autouse: mock provider keys for playback
@@ -455,7 +455,7 @@ is Claude Code's pre-approval and other Agent Skills clients ignore it.
 
 `pytest` runs the whole core suite, slow and integration included. CI's fast lane is `pytest -m "not slow and not integration" --cov`. `test-windows` runs it on Windows without `--cov`, as a check that is not required. `test-py314` runs it on Python 3.14 without `--cov`. `cd evaluations && uv run pytest --cov` runs the evaluations suite and its coverage gate. Tests run under xdist (`-n auto` in addopts); pass `-n0` when debugging races or container lifecycle. Async tests are detected through pytest-asyncio's auto mode, and asyncio fixtures default to **session** loop scope.
 
-**Core coverage is enforced at 100%, branches included** (`branch = true`, `fail_under = 100`, `source = ["haiku_rag_slim"]`); the evaluations workspace enforces 85%. New code needs a test that takes every branch, or a `# pragma: no cover - <short reason>` or `# pragma: no branch - <short reason>` on one line. CI prints term-missing, so a gate failure names the line. Run coverage with `--cov` and scope the report by grepping it: a deep-dotted `--cov=haiku.rag.<module>` crashes beartype, and a file-path `--cov=<path>.py` collects nothing.
+**Core coverage is enforced at 100%, branches included** (`branch = true`, `fail_under = 100`, `source = ["reference_rag_slim"]`); the evaluations workspace enforces 85%. New code needs a test that takes every branch, or a `# pragma: no cover - <short reason>` or `# pragma: no branch - <short reason>` on one line. CI prints term-missing, so a gate failure names the line. Run coverage with `--cov` and scope the report by grepping it: a deep-dotted `--cov=reference_rag.<module>` crashes beartype, and a file-path `--cov=<path>.py` collects nothing.
 
 **VCR Recording:**
 Tests use pytest-recording (VCR.py). Cassettes are committed: the suites in `_CENTRAL_CASSETTE_SUITES` (client, chunkers, converters, embeddings, interfaces, providers, reranking, store) record under `tests/cassettes/<module>/`, every other suite under `<suite>/cassettes/<module>/`.
@@ -514,7 +514,7 @@ Before proposing a commit, read the added comment lines on their own:
 - Run `ruff check` and `ty check` after Python changes
 - Run `biome check` in `app/frontend/` after frontend changes
 - Update docs/ and README.md when changing functionality
-- Online docs: https://ggozad.github.io/haiku.rag/
+- Online docs: https://github.com/Kyle1708/reference-rag/blob/main/docs/index.md
 
 ## Common Gotchas
 
@@ -538,7 +538,7 @@ Each entry is the trap and what to do. The evidence behind them is in the commit
 - **Vacuum.** `Store.vacuum()` retains `storage.vacuum_retention_seconds` (default 24h). Every table goes through lance directly via `_run_lance_maintenance` (`compact_files`, `optimize_indices`, `cleanup_old_versions`, wrapped in `_wait_protected`). Tables with `large_binary` or blob payloads (`documents`, `document_items`, matched by `has_payload_columns`) compact with `target_rows_per_fragment=…`, which `AsyncTable.optimize` does not expose (lancedb#2325). To purge recent fragments, call the path with zero retention.
 - **The compaction row target only falls.** `size_compaction` derives it from the widest fragment's bytes per row, and `_compact_to_target` stores it as the table's `lance.compaction.target_rows_per_fragment`, replacing it only with a lower one (`kept_target`). Lance rewrites every fragment below the target, so a rise rewrites every fragment compacted at the old one. A merge of a wide row with narrow ones lowers the widest fragment's bytes per row and raises the computed target. A fragment wider than half the target per row is oversized: left out of the estimate, passed as `excluded_fragment_ids` (lance never groups across an excluded fragment), and rewritten alone once more than 10% of its rows are deleted. A tag restores the target of its version.
 - **`compaction_target_bytes`** sizes fragments compaction *writes*. It cannot shrink a larger one, which lance rewrites whole once before splitting it, unless the fragment is oversized: its isolated rewrite keeps one fragment. Compaction of the payload tables runs on one thread (`num_threads=1`): lance's default of a task per core multiplies peak memory with the cores, and on 64 cores it failed with `Too many open files (os error 24)`. Peak memory follows the larger of the target and the largest fragment a pass rewrites, and large ingest batches make large fragments. A blob column's row width counts the values stored outside the data files (`_sidecar_width`), read from the blob descriptors.
-- **Tags** are per-table lance refs: a haiku.rag tag is the same name on all five tables from one `current_table_versions()` snapshot. Names are alphanumeric/`.`/`-`/`_` only. `AsyncTable.tags` mints a fresh `AsyncTags` per access, so fault-injection tests patch `AsyncTags` methods at class level with call counting.
+- **Tags** are per-table lance refs: a reference-rag tag is the same name on all five tables from one `current_table_versions()` snapshot. Names are alphanumeric/`.`/`-`/`_` only. `AsyncTable.tags` mints a fresh `AsyncTags` per access, so fault-injection tests patch `AsyncTags` methods at class level with call counting.
 - **Tags and vacuum.** Vacuum prunes with `cleanup_old_versions(error_if_tagged_old_versions=False)`, which keeps every tagged version and removes every other version past the retention with its files. That needs lance-format/lance#8708 (pylance 11+). Never call `AsyncTable.optimize`: its cleanup defaults to 7 days, hard-errors on a tagged version in the window, and lancedb does not expose `error_if_tagged_old_versions`. Vacuum suppresses `OSError` only, logs it at WARNING and returns `False`. `test_vacuum_reclaims_versions_written_after_a_tag` asserts no unreferenced files remain, so a lance bump that regresses this fails it.
 - **lancedb and pylance move in lockstep.** lancedb bundles lance as a Rust crate, so nothing ties `pylance==X` to a lancedb version. Pair them by release date, then verify by round trip: lancedb writes, pylance compacts, lancedb reads and writes again. Before a bump, check the PyPI wheels per platform and their upload times. After a bump, run `pytest tests/store/test_vacuum_bounded.py -m integration -n0`: CI never runs the vacuum memory tests. FTS BM25 scores change between lancedb versions, so retrieval benchmarks are pin-conditional.
 - **Blobs.** No document read loads the docling blobs by default: `get_by_id`/`get_by_uri` project `id`+`content`, and `list_all` needs `include_content=True` for text. Load blobs with `get_docling_data`/`get_original`, or `get_by_id(..., include_blobs=True)`, which any path writing the row back through `DocumentRepository.update` needs, or it persists `None` over the blobs.
@@ -575,9 +575,9 @@ Each entry is the trap and what to do. The evidence behind them is in the commit
 
 ### Ingester
 
-- **Two databases.** Ingester state is LanceDB (documents) and the queue (jobs, sync_state). `ingester/reconcile.py` reconciles them at every `serve`/`run-batch` start from one `document_meta` listing: restore sync_state rows for owned documents, clear revisions through `SyncStateRepo.invalidate` for URIs the index lost, attribute unowned ingested documents through `HaikuRAG.set_document_source`. The evidence of a successful write is `last_ingested_at` (`list_ingested_uris`), never a revision: the permanent-failure path writes a revision with `ingested=False`. `upsert` cannot clear a revision (`_upsert_stmt` coalesces it), hence `invalidate`. A URI two sources ingested stays unattributed. Each repair is one transaction.
+- **Two databases.** Ingester state is LanceDB (documents) and the queue (jobs, sync_state). `ingester/reconcile.py` reconciles them at every `serve`/`run-batch` start from one `document_meta` listing: restore sync_state rows for owned documents, clear revisions through `SyncStateRepo.invalidate` for URIs the index lost, attribute unowned ingested documents through `ReferenceRAG.set_document_source`. The evidence of a successful write is `last_ingested_at` (`list_ingested_uris`), never a revision: the permanent-failure path writes a revision with `ingested=False`. `upsert` cannot clear a revision (`_upsert_stmt` coalesces it), hence `invalidate`. A URI two sources ingested stays unattributed. Each repair is one transaction.
 - **Queue path** defaults to `get_default_data_dir() / "ingester.db"`, not `storage.data_dir`. `ingester.queue.dburi` points it at Postgres, where `IngesterApp` requires a non-blank `namespace`: every repository statement carries it, and `Job` never does.
-- **Ingester test doubles** use `AsyncMock(spec=HaikuRAG)`. They stub `_ingest_observed`, not `create_document_from_source`, and must give `list_documents` the documents they stored: an empty MagicMock reads as "the index lost everything" and invalidates every revision. Function-style doubles use explicit signatures, so a new kwarg on the real call raises `TypeError`, which `_classify` turns into a transient failure. Update every double when the signature changes.
+- **Ingester test doubles** use `AsyncMock(spec=ReferenceRAG)`. They stub `_ingest_observed`, not `create_document_from_source`, and must give `list_documents` the documents they stored: an empty MagicMock reads as "the index lost everything" and invalidates every revision. Function-style doubles use explicit signatures, so a new kwarg on the real call raises `TypeError`, which `_classify` turns into a transient failure. Update every double when the signature changes.
 - **`_ingest_observed(observed_revision=)`** is the ingester's entry point, passing `job.revision`. It is not on the public `create_document_from_source`. With it the revision short-circuit skips its `head()`. It decides only whether to skip: a mismatch falls through to the fetch, and `force` never reaches it. A source changing after discovery waits for the next sweep.
 - **`create_document_from_source` metadata merges** differ by path: full ingest does `{**user_metadata, **source_metadata}`, the revision short-circuit's `_refresh_doc_metadata` does `{**doc.metadata, **user_metadata}` before `source_metadata`. `_caller_metadata` and `_provider_metadata` strip every `_INGESTION_OWNED_KEYS` entry (`content_type`, `md5`, `source_revision`, `source_id`, `parent_uri`) from caller and provider metadata. `update_document` restores all five from the stored record. A create or import over a stored URI and a source re-ingest restore only `source_id` and `parent_uri` (`_keep_ingestion_keys`), since the stored `md5` and `source_revision` describe the source's bytes. `source_id` is the ingesting source's id, or the stored one when the caller names none, so an ad-hoc re-ingest cannot detach a document. A different source id takes ownership with a WARNING. PDF attachment children get `user_metadata={}` and no `source_id`. `SingleDatabaseSession.delete_document` refuses an attachment whose parent is stored and outside the subtree (`AttachmentDeletionError`). `_reconcile_pdf_attachments` passes `allow_attachment=True`.
 - **Stalled conversions.** `PermanentError` carries `conversion_stalled` (tombstone this document) and `fatal_to_process` (exit) separately, since an HTML/Markdown stall strands no converter. The worker records the job dead before exiting, and exits from a `finally`: exiting first leaves the claim to `reap_stale`, which requeues it.
@@ -597,8 +597,8 @@ Each entry is the trap and what to do. The evidence behind them is in the commit
 - **An exception out of an FS periodic sweep dies silently**: `_sweep_loop` is a task `run()` never awaits, `live_pollers` counts the outer task, and shutdown's `gather(..., return_exceptions=True)` swallows it. `/health` stays green.
 - **Poller discovery failures** are handled in two places with the same `record_failure` + `_record_error` + `logger.exception` body: `pollers/base.py` `_sweep_once` and `_dry_run_once`. Change one, change both. `pollers/watch.py` `Watcher` sets `watch_error` on every fs poller and logs it, but never touches `last_error` or calls `record_failure`: it restarts after a doubling delay, and a failure count from it would hold open the breaker that gates the sweeps.
 - **One watcher for every fs source.** `PollerManager` owns a `Watcher` (`pollers/watch.py`) holding the process's only `awatch`, over the outermost readable roots, and registers each `FSPoller`. It routes each change to every poller whose root contains the path, into the poller's bounded queue (`QUEUE_LIMIT`; a full queue is discarded for a sweep). A per-source `awatch` holds one inotify instance (128 per user by default) and one of anyio's 40 default thread tokens, for up to 5 s per wait. FastAPI resolves the API's sync `get_state` on that same limiter, so many watchers delay every request.
-- **Plugins** use `importlib.metadata` entry points: `haiku.rag.metadata_providers` and `haiku.rag.sources`. Only referenced ones load.
-- **Docker images.** Both Dockerfiles install `--extra ingester`, which does not pull `[docling]`. The full image gets docling from the `haiku.rag` package itself. The published slim image cannot run `converter: docling-local`: `DoclingLocalConverter` imports docling at construction and raises `ImportError` naming the extra, so `haiku-ingester` and `add-src` exit at startup. `[ingester]` pulls `[s3]`.
+- **Plugins** use `importlib.metadata` entry points: `reference_rag.metadata_providers` and `reference_rag.sources`. Only referenced ones load.
+- **Docker images.** Both Dockerfiles install `--extra ingester`, which does not pull `[docling]`. The full image gets docling from the `reference-rag` package itself. The published slim image cannot run `converter: docling-local`: `DoclingLocalConverter` imports docling at construction and raises `ImportError` naming the extra, so `reference-rag-ingester` and `add-src` exit at startup. `[ingester]` pulls `[s3]`.
 - **Dashboard** (`ingester/api/static/index.html`) is outside the biome hook's scope. Run `biome lint <file>` by hand, and `node --check` on the extracted script.
 
 ### Capabilities and sandbox
@@ -626,7 +626,7 @@ Each entry is the trap and what to do. The evidence behind them is in the commit
 - **Monty caps host callbacks** per checkout (`max_suspensions`, 1000 by default), with no way to disable it. `_session_limits` sets `_MAX_HOST_CALLS = 10_000_000`, so the time budgets govern.
 - **Monty runs VFS callbacks on a thread coverage does not trace**: a reader's lines need a direct-read test (`tests/sandbox/test_sandbox_toc.py`).
 - **Compaction and policy hooks.** `EvidenceCompactionCapability` discovers the evidence capability through `RunContext.capabilities` and rewrites `request_context.messages` in `wrap_model_request`, never the stored history, which keeps question identities and epochs (message counts) meaningful. A question's identity is the index of its opening request, taken by `RAGCapability.open_question` at the question's first model request: pydantic-ai normalizes the history after `for_run`, and AG-UI passes the question inside `message_history`. `before_model_request` calls it, and so does the compactor's `wrap_model_request` through `open_questions`, since pydantic-ai runs `before_model_request` inside the wrap handler. `open_questions` skips capabilities outside `RunContext.active_capability_ids`: pydantic-ai never runs an unloaded deferred capability's `after_run`, so a question opened on it would stay in progress. A deferred capability takes the index of the first request after it loads. That is harmless because pydantic-ai refuses a second `RAGCapability` in one agent, by id or by tool name. `CitationPolicyCapability` reads the same records in `after_model_request` / `after_run`. `cite([])` records a declaration with no refs (`ungrounded`), distinct from declaring nothing (`missing`).
-- **Context expansion** (`context.py`) is section-bounded: a section within `max_context_chars` returns whole, a larger one expands outward inside its edges, one under 20% of the budget grows across boundaries (picture and table matches excepted). Only overlapping ranges merge, and the result is hard-capped at `max_context_chars`. `visualize_chunk` expands before resolving bounding boxes. `HaikuRAG.search` does not expand: the capability, MCP and in-code search call `expand_context`.
+- **Context expansion** (`context.py`) is section-bounded: a section within `max_context_chars` returns whole, a larger one expands outward inside its edges, one under 20% of the budget grows across boundaries (picture and table matches excepted). Only overlapping ranges merge, and the result is hard-capped at `max_context_chars`. `visualize_chunk` expands before resolving bounding boxes. `ReferenceRAG.search` does not expand: the capability, MCP and in-code search call `expand_context`.
 - **Picture-only chunks** (one `#/pictures/*` ref, produced only under a multimodal embedder) are embedded from the image, and their `content` is the description or caption followed by the text docling found inside the picture (OCR'd words, footnotes), which can be empty. Search never reads `vision`, so a non-vision model still gets them, expanded to their section's text, and `Type:` then shows the section's label. Rerankers score the unexpanded chunk: multimodal ones image plus that text, text ones the text only, dropping a chunk with no text (`_scoreable`). The text is `scored_text` (`reranking/base.py`): document title and headings, where present, before the content. Not a defect (#649, #654).
 - **`toc.json`'s `item_range`** indexes the position-ordered item list (the line numbering of `items.jsonl`), not database positions. `get_document_section` slices the same way.
 
@@ -643,21 +643,21 @@ Each entry is the trap and what to do. The evidence behind them is in the commit
 - **`get_model` branches** for ollama, vllm, openai, openrouter, anthropic, google, groq, bedrock and mistral, applying `temperature`, `max_tokens`, `thinking` and `extra_body`. Any other provider is returned as `"provider:name"` and pydantic-ai applies none of them, so it logs a warning.
 - **`get_model` sets `openai_chat_supports_multiple_system_messages: False`** on OpenAI-compatible endpoints, since strict vLLM chat templates reject more than one system message.
 - **`ollama` and `vllm` set `framing_announcement: 'always'`** (`_self_hosted_settings`), so every system prompt carries pydantic-ai's `<system>` framing announcement. Without it Muse-Glimmer writes its parameter markup into tool arguments (`{"search": "<atem:parameter name=\"query\">…"}`) more often, and the malformed call then repeats from the history.
-- **Thinking on self-hosted endpoints.** `VLLMProvider.model_profile()` infers the family by name prefix, and pydantic-ai strips unified `thinking` where the profile lacks `supports_thinking`. So `ollama`, `vllm` and `openai` with a `base_url` send `openai_reasoning_effort` directly (`reasoning_effort_settings`): `False` → `none`, `True` → `medium`, a level as written. The server's chat template decides what it means. Verify a kwarg by wire capture and generation, never a rendered prompt: vLLM's `/tokenize` skips the `reasoning_effort` translation. `provider: vllm` is pydantic-ai's chat provider on a `ModelConfig` and haiku.rag's multimodal client under `embeddings.model` / `reranking.model`.
+- **Thinking on self-hosted endpoints.** `VLLMProvider.model_profile()` infers the family by name prefix, and pydantic-ai strips unified `thinking` where the profile lacks `supports_thinking`. So `ollama`, `vllm` and `openai` with a `base_url` send `openai_reasoning_effort` directly (`reasoning_effort_settings`): `False` → `none`, `True` → `medium`, a level as written. The server's chat template decides what it means. Verify a kwarg by wire capture and generation, never a rendered prompt: vLLM's `/tokenize` skips the `reasoning_effort` translation. `provider: vllm` is pydantic-ai's chat provider on a `ModelConfig` and reference-rag's multimodal client under `embeddings.model` / `reranking.model`.
 - **pydantic-ai's request guard sits above VCR**, rejecting a replayed embedder call before VCR sees it. The autouse `allow_expected_model_requests` enables model requests for `vcr` and `integration` tests. Symptom if removed: many `RuntimeError: Model requests are not allowed` plus a hang at the end of the run.
 - **`LogfireQueryClient`** is `logfire.query_client` in logfire 5.
 
 ### Testing and tooling
 
 - **Windows.** Text mode follows the host locale (cp1252), so read and write repo files with `encoding="utf-8"`. Build an expected rendered path with `pathlib`, not a literal `/`. Write a file under test through `tmp_path`: Windows refuses to reopen an open `NamedTemporaryFile`. Creating a symlink needs Administrator or Developer Mode; without it the `requires_symlinks` tests (`tests/platform.py`) skip and the symlink branch of `sources/fs.py` goes uncovered. Guard a POSIX-only call with `sys.platform`, which ty narrows on, not `hasattr` or `getattr`. docling-parse's PDF decoder intermittently corrupts the heap on Windows and kills the xdist worker (`0xc0000374`), so a fast test that converts a PDF with `docling-local`, the `docling_local_models` fixture included, carries `converts_pdf_locally` (`tests/platform.py`).
-- **`haiku.rag`'s logger does not propagate**, so `caplog` misses its records once any test in the worker has called `get_logger()`. Use `capture_logs(logger, level)` from `tests/conftest.py`.
+- **`reference-rag`'s logger does not propagate**, so `caplog` misses its records once any test in the worker has called `get_logger()`. Use `capture_logs(logger, level)` from `tests/conftest.py`.
 - **HF Hub outages** stall unmarked-network tests at setup. `HF_HUB_OFFLINE=1 pytest ...` runs from the disk cache.
 - **`uv run ty check <files>`** checks only those files. The pre-commit ty hook is broader: run `uv run pre-commit run --files <paths>`.
 - **ty treats `dict` as invariant**: type read-only parameters that accept subtype dicts as `Mapping[...]`.
 - **Mutating a pydantic model's `model_config`** needs `Model.model_rebuild(force=True)` to take effect.
 - **Bulk rewrites:** Python one-liners, not `sed -i`. BSD sed lacks `\|` alternation and silently no-ops.
 - **`git grep`** floods on cassettes: pass `-- ':!tests/cassettes'`.
-- **`Citation` and `resolve_citations`** live in `haiku.rag.store.models.citation`.
+- **`Citation` and `resolve_citations`** live in `reference_rag.store.models.citation`.
 - **Rich-renderer tests** render with `Console(record=True, width=200)` and assert on `export_text()`.
 - **`textual_image`**: `widget.Image` for Textual apps, `renderable.Image` for Rich consoles. Both take PIL images.
 - **Textual `auto` grid rows ignore margins**: use bottom padding. Assert layout with `parent.region.contains_region(child.region)`.
@@ -666,7 +666,7 @@ Each entry is the trap and what to do. The evidence behind them is in the commit
 - **Commenting out every child of a non-Optional config block** parses to `null`, which Pydantic rejects. Drop the key or keep one child.
 - **`doctor`** renders details through Rich markup, so avoid literal `[...]`. Near-duplicate detection keeps one summed centroid per document from the single vector scan. `scan_vectors` holds the vector matrix only while it reduces it, and returns the centroids, so a caller never keeps the matrix.
 - **`astral-sh/setup-uv`** has floating major tags only through v7. Pin exact tags (workflows use `@v10.0.1`).
-- **`haiku.rag.sources`** imports without the `[s3]`/`[ingester]` extras because `obstore` is imported inside `S3Source` methods. Keep it there.
+- **`reference_rag.sources`** imports without the `[s3]`/`[ingester]` extras because `obstore` is imported inside `S3Source` methods. Keep it there.
 - **One-shot directory ingest** uses `sources.fs.walk_files`, which never follows directory symlinks and keeps a symlinked file only when its target resolves inside the root. No size cap on that path.
 - **`is_local_uri` and `uri_to_path`** (`uri.py`) own "is this local" and "what path is this", Windows drive letters and file-URI hosts included. Don't re-derive either.
 - **`tests/test_uri.py`** runs in its own CI matrix without the project installed (`uv run --no-project ... --noconftest -o addopts=`). Keep it stdlib-only.
@@ -685,7 +685,7 @@ When planning work, break the plan into **self-consistent, commitable chunks**. 
 ```python
 @pytest.mark.vcr()
 async def test_my_feature(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document("Test content", uri="test://doc")
         results = await client.search("test")
         assert len(results) > 0
@@ -695,14 +695,14 @@ async def test_my_feature(temp_db_path):
 ```python
 @pytest.fixture
 async def client(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         yield rag
 ```
 
 **Using the native RAG capability:**
 ```python
 from pydantic_ai import Agent
-from haiku.rag.capabilities.rag import create_capability
+from reference_rag.capabilities.rag import create_capability
 
 agent = Agent(
     "openai:gpt-4o",
@@ -715,7 +715,7 @@ result = await agent.run("What documents do we have?")
 **Custom embedder:**
 ```python
 from pydantic_ai.embeddings import Embedder
-from haiku.rag.embeddings import EmbedderWrapper
+from reference_rag.embeddings import EmbedderWrapper
 
 # Wrap any pydantic-ai Embedder
 embedder = EmbedderWrapper(Embedder("openai:text-embedding-3-small"), vector_dim=1536)
@@ -771,7 +771,7 @@ Datasets: `enterprise_rag`, `frames`, `hotpotqa`, `orb_text`, `orb_multimodal`, 
 
 **`HfApi.upload_large_folder`** has no `path_in_repo`: `evaluations upload` stages the database under a tempdir with `os.link` hardlinks. Keep that rather than `upload_folder`, which is not resumable.
 
-## haiku.rag.app (Web application)
+## reference_rag.app (Web application)
 
 The `app/` directory is a browser application with four pages: chat, ingestion, inspector and doctor. User documentation is `docs/apps.md`.
 
@@ -785,8 +785,8 @@ docker compose -f docker-compose.dev.yml up -d --build
 
 ```
 app/
-├── backend/                # haiku_rag_app package, a uv workspace member
-│   ├── haiku_rag_app/
+├── backend/                # reference_rag_app package, a uv workspace member
+│   ├── reference_rag_app/
 │   │   ├── main.py         # create_app(config, sessions_path), Databases, /health, /api/databases
 │   │   ├── chat.py         # AG-UI stream over stored sessions, the documents listing
 │   │   ├── sessions.py     # SQLite session store, holds, the turn commit
@@ -796,7 +796,7 @@ app/
 │   │   ├── doctor.py       # doctor and similarity routes
 │   │   └── similarity.py   # document centroids compared, near-duplicate families, Retained
 │   └── tests/
-├── config/                 # haiku.rag.yaml.example, databases/ (fragments), mounted at /app/config
+├── config/                 # reference-rag.yaml.example, databases/ (fragments), mounted at /app/config
 ├── frontend/               # Next.js, Tailwind, shadcn/ui, @ag-ui/client
 │   ├── app/                # pages: / (chat), /ingestion, (inspector)/ for /inspect/[[...path]] and /search, /doctor/[[...db]]; api/backend, api/ingester proxies
 │   ├── components/         # chat/, ingestion/, inspect/, doctor/, ui/ (shadcn)
@@ -804,7 +804,7 @@ app/
 └── docker-compose*.yml     # backend, ingester, docling-serve, frontend: published images, or (.dev) built from the checkout
 ```
 
-- **Published images.** `docker-publish-app.yml` pushes `haiku.rag-app-backend` and `haiku.rag-app-frontend` after the slim package publishes, tagged with the `haiku_rag_slim` version and `latest`. `docker-compose.yml` names them and `haiku.rag-slim` at `${HAIKU_RAG_VERSION:-<release>}`, a default `bump_version.py` rewrites. The backend bundles haiku.rag, so its release must match the ingester's. The backend runs as uid 1001 and mounts `DATA_DIR` at `/data` read-only.
+- **Published images.** `docker-publish-app.yml` pushes `reference-rag-app-backend` and `reference-rag-app-frontend` after the slim package publishes, tagged with the `reference_rag_slim` version and `latest`. `docker-compose.yml` names them and `reference-rag-slim` at `${REFERENCE_RAG_VERSION:-<release>}`, a default `bump_version.py` rewrites. The backend bundles reference-rag, so its release must match the ingester's. The backend runs as uid 1001 and mounts `DATA_DIR` at `/data` read-only.
 
 - **The backend reads, the ingester writes.** `Databases` opens one read-only client covering the configured set on first use and retries a database that failed. The ingester is the only LanceDB writer, and the backend writes only its session file.
 - **`POST /reload` swaps the database set.** `Configuration` (main.py) holds the current `Databases`, and `PinDatabases` puts it on `request.state.databases` for the whole request, a streamed chat run included. Handlers read it there, never `app.state`, and the chat agent lives on it. A replaced set closes when its last request ends, and the lifespan awaits those closes. The reload refuses any change outside `lancedb.databases` (`changed_sections`, shared with the ingester) except the `ingester` section. Doctor jobs and kept centroids are keyed by `DatabaseRef`, so a repointed name shows nothing of its old location.

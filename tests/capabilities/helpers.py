@@ -19,8 +19,8 @@ from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
 from pydantic_ai.usage import RunUsage
 
-from haiku.rag.capabilities.rag import RAGCapability
-from haiku.rag.store.models.chunk import SearchResult
+from reference_rag.capabilities.rag import RAGCapability
+from reference_rag.store.models.chunk import SearchResult
 
 
 @dataclass

@@ -6,9 +6,9 @@ import pypdfium2 as pdfium
 import pytest
 from PIL import Image
 
-from haiku.rag.config import AppConfig
-from haiku.rag.converters.pdf_split import convert_pdf_with_splitting
-from haiku.rag.utils.images import render_original_pages
+from reference_rag.config import AppConfig
+from reference_rag.converters.pdf_split import convert_pdf_with_splitting
+from reference_rag.utils.images import render_original_pages
 from tests.platform import converts_pdf_locally
 
 pytestmark = [
@@ -129,7 +129,7 @@ def _best_shift(expected: Image.Image, actual: Image.Image) -> tuple[int, int]:
 @pytest.fixture(autouse=True)
 def docling_rasters(monkeypatch):
     """docling-local with page images on: the raster renders are compared to."""
-    from haiku.rag.converters.docling_local import DoclingLocalConverter
+    from reference_rag.converters.docling_local import DoclingLocalConverter
 
     build = DoclingLocalConverter._build_pipeline_options
 
@@ -166,7 +166,7 @@ def _assert_renders_like(docling_doc, original: bytes, scale: float) -> None:
 
 @pytest.mark.parametrize("slice_size", [None, 2])
 async def test_pdf_pages_render_in_docling_frame(tmp_path, slice_size):
-    from haiku.rag.converters.docling_local import DoclingLocalConverter
+    from reference_rag.converters.docling_local import DoclingLocalConverter
 
     original = _geometry_variants()
     path = tmp_path / "variants.pdf"
@@ -189,7 +189,7 @@ async def test_pdf_pages_render_in_docling_frame(tmp_path, slice_size):
 
 @pytest.mark.parametrize("widget", [True, False], ids=["form field", "annotation"])
 async def test_annotations_render_as_docling_draws_them(tmp_path, widget):
-    from haiku.rag.converters.docling_local import DoclingLocalConverter
+    from reference_rag.converters.docling_local import DoclingLocalConverter
 
     original = _annotated_pdf(widget)
     path = tmp_path / "annotated.pdf"
@@ -213,7 +213,7 @@ async def test_annotations_render_as_docling_draws_them(tmp_path, widget):
     [("PNG", None), ("PNG", (300, 300)), ("TIFF", None), ("TIFF", (150, 300))],
 )
 async def test_image_pages_render_in_docling_frame(tmp_path, fmt, dpi):
-    from haiku.rag.converters.docling_local import DoclingLocalConverter
+    from reference_rag.converters.docling_local import DoclingLocalConverter
 
     source = pdfium.PdfDocument(str(DOCLAYNET))
     frames = [source[i].render(scale=1.0).to_pil() for i in range(2)]
@@ -243,7 +243,7 @@ async def test_image_pages_render_in_docling_frame(tmp_path, fmt, dpi):
 
 @pytest.mark.parametrize("square", [False, True], ids=["page", "square"])
 async def test_an_exif_rotated_image_renders_in_docling_frame(tmp_path, square):
-    from haiku.rag.converters.docling_local import DoclingLocalConverter
+    from reference_rag.converters.docling_local import DoclingLocalConverter
 
     scan = pdfium.PdfDocument(str(DOCLAYNET))[0].render(scale=1.0).to_pil()
     if square:
@@ -312,9 +312,9 @@ async def test_docling_serve_places_items_where_docling_local_does(tmp_path, suf
     box on each page within a point of docling-local's put docling-serve's on
     the original too. Layout grouping, labels and picture outlines vary
     between platforms, by under a point for an outline."""
-    from haiku.rag.converters.docling_local import DoclingLocalConverter
-    from haiku.rag.converters.docling_serve import DoclingServeConverter
-    from haiku.rag.utils.images import original_layout
+    from reference_rag.converters.docling_local import DoclingLocalConverter
+    from reference_rag.converters.docling_serve import DoclingServeConverter
+    from reference_rag.utils.images import original_layout
 
     original = (
         _geometry_variants()

@@ -1,6 +1,6 @@
 # Document processing
 
-This guide covers how haiku.rag converts and chunks documents. Continuous
+This guide covers how reference-rag converts and chunks documents. Continuous
 ingestion (watching directories, polling HTTP / S3 / WebDAV sources) lives
 in the [ingester](../ingester/index.md) service.
 
@@ -94,7 +94,7 @@ A slice sees only its own pages, so the result differs from single-pass conversi
 
 `10` is a starting point for a consistently large PDF workload. Smaller slices lower peak memory and add per-slice overhead.
 
-The leak is not bounded by slicing. Under `docling-local` it grows inside the `haiku-ingester` process, so give its container a memory limit and a restart policy: in-flight jobs are reclaimed by the queue's reaper after a restart. For docling-serve, see [Remote processing](../remote-processing.md#operations).
+The leak is not bounded by slicing. Under `docling-local` it grows inside the `reference-rag-ingester` process, so give its container a memory limit and a restart policy: in-flight jobs are reclaimed by the queue's reaper after a restart. For docling-serve, see [Remote processing](../remote-processing.md#operations).
 
 ### Conversion options
 
@@ -163,7 +163,7 @@ processing:
 
 - **images_scale**: Scale factor for extracted pictures and for PDF pages rendered for visual grounding. Higher values = better quality but larger size. Typical range: 1.0-3.0. Visual grounding renders pages from the stored original file, see `storage.store_originals`.
 - **fetch_remote_images**: When `true` (default), HTML image tags and native Markdown images (`![alt](url)`) have their URLs fetched and stored as picture bytes. Set `false` for air-gapped ingest. Applies only to `docling-local`. docling-serve has no such option and does not fetch external images, so HTML it converts has picture items without bytes (`picture_data=NULL`).
-- **fetch_headers**: HTTP headers sent with HTML image fetches. Default: a `User-Agent` naming haiku.rag. `docling-local` only. Headers go only to the source document's origin unless `fetch_headers_allowed_origins` is configured.
+- **fetch_headers**: HTTP headers sent with HTML image fetches. Default: a `User-Agent` naming reference-rag. `docling-local` only. Headers go only to the source document's origin unless `fetch_headers_allowed_origins` is configured.
 - **fetch_headers_allowed_origins**: Origins permitted to receive `fetch_headers` during HTML image fetching, including redirects. Default: `[]`, meaning only the source document's origin. Local files without an HTTP source URI send no configured headers. A non-empty list replaces that default: include the source origin too if it should receive headers. Each entry must be an HTTP(S) origin (scheme, host and optional port), without credentials, a path, query or fragment. This controls header forwarding, not which image hosts can be fetched. `docling-local` only. Markdown and `docling-serve` do not support these headers.
 - **infer_furniture**: When `false` (default), everything in an HTML page is document content. When `true`, docling files whatever precedes the first heading as page furniture and leaves it out of the document, which removes site banners and navigation on web pages but also removes an article's lead paragraph and infobox. Applies only to `docling-local`. docling-serve keeps docling's rule, so HTML converted there loses the content before its first heading.
 
@@ -216,7 +216,7 @@ Every configured header is sent to allowed origins. Only list hosts trusted to r
 
 Not every picture becomes a picture chunk. Identical picture bytes within a document produce a single chunk, so a watermark or logo repeated on every page embeds once. Pictures smaller than `processing.min_picture_size` pixels on their smaller side (default 64, `0` disables) are skipped entirely. Filtered pictures keep their bytes in `document_items`, so context expansion and vision QA still see them.
 
-A picture's text is its description or caption, followed by any text docling found inside it, such as a screenshot's words, a chart's labels or the picture's footnotes. Full-text search matches that text as a whole only through a picture chunk, so only under a multimodal embedder and only for pictures that get one. Under `pictures: description` the description is also part of the ordinary text chunks, under any embedder. Every picture's `document_items` row carries it, so context expansion shows it around a retrieved passage, but a search cannot retrieve a filtered picture by its words. Existing databases pick the text up with `haiku-rag rebuild --rechunk`.
+A picture's text is its description or caption, followed by any text docling found inside it, such as a screenshot's words, a chart's labels or the picture's footnotes. Full-text search matches that text as a whole only through a picture chunk, so only under a multimodal embedder and only for pictures that get one. Under `pictures: description` the description is also part of the ordinary text chunks, under any embedder. Every picture's `document_items` row carries it, so context expansion shows it around a retrieved passage, but a search cannot retrieve a filtered picture by its words. Existing databases pick the text up with `reference-rag rebuild --rechunk`.
 
 Use `none` when you don't need picture content (e.g. very large reference manuals where RAM is tight). Use `description` to include VLM-generated text in chunk content and keep bytes for later. Use `image` (default) to keep bytes without paying the VLM cost. The prompt is configurable under `prompts.picture_description`. See [Prompts](prompts.md).
 
@@ -237,11 +237,11 @@ The model is called at `/v1/chat/completions` under its `base_url`, which may be
 
 **Switching modes on an existing database** doesn't require reingesting when the bytes are already stored:
 
-- `image` → `description`: `haiku-rag rebuild --descriptions` runs the VLM over stored bytes and re-chunks. Skips the docling parse entirely.
-- `description` → `image`: existing descriptions stay. `haiku-rag rebuild --rechunk` re-chunks the stored docling document, which keeps them. A full `haiku-rag rebuild` removes them.
+- `image` → `description`: `reference-rag rebuild --descriptions` runs the VLM over stored bytes and re-chunks. Skips the docling parse entirely.
+- `description` → `image`: existing descriptions stay. `reference-rag rebuild --rechunk` re-chunks the stored docling document, which keeps them. A full `reference-rag rebuild` removes them.
 - Switching to/from `none`: a full reingest is needed since the bytes either weren't stored or need to be discarded.
 
-When using `converter: docling-serve`, the VLM is invoked from docling-serve rather than haiku.rag. See [Remote processing](../remote-processing.md#picture-descriptions).
+When using `converter: docling-serve`, the VLM is invoked from docling-serve rather than reference-rag. See [Remote processing](../remote-processing.md#picture-descriptions).
 
 #### Pictures × embedder × QA model: how the pieces compose
 
@@ -348,7 +348,7 @@ processing:
     thinking: false
 ```
 
-When `auto_title` is enabled, haiku.rag attempts to extract a title for each document during ingestion using a two-tier approach:
+When `auto_title` is enabled, reference-rag attempts to extract a title for each document during ingestion using a two-tier approach:
 
 1. **Structural extraction** (free, no model calls): Scans the DoclingDocument for semantic labels (HTML `<title>` tags, `<h1>` headings, PDF title blocks, and section headers)
 2. **LLM fallback**: When no structural title is found (e.g., plain text), generates a title using the configured `title_model`

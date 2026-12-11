@@ -465,8 +465,8 @@ describe("scopeLine", () => {
 		expect(
 			scopeLine([db("nomoi", 6), db("aade", 536), db("off", 9, false)], 0),
 		).toBe("Ask about 542 documents in nomoi and aade.");
-		expect(scopeLine([db("haiku.rag", 1)], 0)).toBe(
-			"Ask about 1 document in haiku.rag.",
+		expect(scopeLine([db("reference-rag", 1)], 0)).toBe(
+			"Ask about 1 document in reference-rag.",
 		);
 	});
 

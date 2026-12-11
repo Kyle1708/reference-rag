@@ -5,12 +5,12 @@ import pytest
 from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config.models import AppConfig
-from haiku.rag.sandbox import AnalysisContext, Sandbox, SandboxResult
-from haiku.rag.sandbox import sandbox as sandbox_module
-from haiku.rag.sandbox.sandbox import CappedOutput
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.client import ReferenceRAG
+from reference_rag.config.models import AppConfig
+from reference_rag.sandbox import AnalysisContext, Sandbox, SandboxResult
+from reference_rag.sandbox import sandbox as sandbox_module
+from reference_rag.sandbox.sandbox import CappedOutput
+from reference_rag.store.models.chunk import Chunk
 
 
 @pytest.fixture(scope="module")
@@ -19,7 +19,7 @@ def vcr_cassette_dir():
 
 
 async def _import_text(
-    client: HaikuRAG,
+    client: ReferenceRAG,
     config: AppConfig,
     uri: str,
     text: str = "Foxes and dogs.",
@@ -111,7 +111,7 @@ class TestSandboxListDocuments:
     async def test_list_documents_with_data(self, temp_db_path):
         """list_documents returns documents when populated."""
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             await client.create_document(
                 content="Test content",
                 uri="test://doc1",
@@ -135,7 +135,7 @@ class TestSandboxListDocuments:
         """Rows carry the document's metadata, so a corpus-wide pass over it is
         one call rather than a file read per document."""
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             await _import_text(
                 client,
                 config,
@@ -163,7 +163,7 @@ class TestSandboxSearch:
     async def test_search_with_data(self, temp_db_path):
         """Test search function works."""
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             await client.create_document(
                 content="The quick brown fox jumps over the lazy dog.",
                 uri="test://animals",
@@ -195,7 +195,7 @@ class TestSandboxSearch:
     ):
         """Results carry the stored metadata of the chunk that matched, custom
         keys included."""
-        from haiku.rag.embeddings import EmbedderWrapper
+        from reference_rag.embeddings import EmbedderWrapper
 
         config = AppConfig()
         dim = config.embeddings.model.vector_dim
@@ -204,7 +204,7 @@ class TestSandboxSearch:
             return [0.1] * dim
 
         monkeypatch.setattr(EmbedderWrapper, "embed_query", embed_query)
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             await _import_text(
                 client,
                 config,
@@ -283,7 +283,7 @@ class TestSandboxExternalFunctionEdgeCases:
         async def boom(self, *args, **kwargs):
             raise ValueError("failed at /secret/path")
 
-        monkeypatch.setattr(HaikuRAG, "search", boom)
+        monkeypatch.setattr(ReferenceRAG, "search", boom)
 
         result = await sandbox.execute("await search('hello')")
 
@@ -296,7 +296,7 @@ class TestSandboxOutputTruncation:
 
     async def test_truncate_stdout_on_runtime_error(self, temp_db_path):
         """Test stdout is truncated when a runtime error occurs after large output."""
-        async with HaikuRAG(temp_db_path, create=True):
+        async with ReferenceRAG(temp_db_path, create=True):
             config = AppConfig()
             config.sandbox.max_output_chars = 20
             context = AnalysisContext()
@@ -311,7 +311,7 @@ class TestSandboxOutputTruncation:
         self, temp_db_path
     ):
         """No single print exceeds the cap, their sum does."""
-        async with HaikuRAG(temp_db_path, create=True):
+        async with ReferenceRAG(temp_db_path, create=True):
             config = AppConfig()
             config.sandbox.max_output_chars = 20
             context = AnalysisContext()
@@ -351,7 +351,7 @@ class TestSandboxVFS:
         docling = DoclingDocument(name="d")
         docling.add_text(label=DocItemLabel.TEXT, text="Paragraph thirteen.")
         docling.add_text(label=DocItemLabel.TEXT, text="Paragraph fourteen.")
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await client.import_document(
                 docling,
                 [
@@ -395,7 +395,7 @@ class TestSandboxVFS:
         """The working directory is `/documents`, which holds one directory per
         document."""
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await _import_text(client, config, "test://relative")
 
         sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
@@ -431,7 +431,7 @@ class TestSandboxVFS:
         """Every file in the document VFS is read-only to `Path.write_text` and to
         `open()` in write mode."""
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await _import_text(client, config, "test://readonly")
 
         sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
@@ -454,7 +454,7 @@ class TestSandboxVFS:
     async def test_open_file_objects_iterate_by_line(self, temp_db_path):
         """`for line in open(...)` reads a mounted document line by line."""
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await _import_text(client, config, "test://lines", text="one\ntwo")
 
         sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
@@ -473,7 +473,7 @@ class TestSandboxVFS:
     async def test_context_filter_limits_vfs(self, temp_db_path):
         """Context filter restricts which documents appear in VFS."""
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             await client.create_document(
                 content="Public content",
                 uri="public://doc1",
@@ -512,7 +512,7 @@ class TestSandboxHeldConnection:
     async def test_vfs_reads_while_connection_held(self, temp_db_path):
         """All three VFS readers work while another connection to the DB is open."""
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await client.create_document(
                 content="Foxes and dogs roam the quiet hills.",
                 uri="test://doc",
@@ -520,7 +520,7 @@ class TestSandboxHeldConnection:
             )
         assert doc.id
 
-        async with HaikuRAG(temp_db_path, config=config, read_only=True):
+        async with ReferenceRAG(temp_db_path, config=config, read_only=True):
             context = AnalysisContext()
             sb = Sandbox(db_path=temp_db_path, config=config, context=context)
             try:
@@ -547,7 +547,7 @@ class TestSandboxHeldConnection:
         two operations in flight on the one connection at once.
         """
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await client.create_document(
                 content="Foxes and dogs roam the quiet hills.",
                 uri="test://doc",
@@ -555,7 +555,7 @@ class TestSandboxHeldConnection:
             )
         assert doc.id
 
-        async with HaikuRAG(temp_db_path, config=config, read_only=True) as rag:
+        async with ReferenceRAG(temp_db_path, config=config, read_only=True) as rag:
             lock = asyncio.Lock()
             sb = Sandbox(
                 db_path=temp_db_path,
@@ -585,7 +585,7 @@ class TestSandboxHeldConnection:
     async def test_vfs_reads_repeatable_across_executes(self, temp_db_path):
         """Repeated VFS reads across execute() calls return consistent content."""
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await client.create_document(
                 content="Foxes and dogs.",
                 uri="test://doc",
@@ -612,7 +612,7 @@ class TestSandboxHeldConnection:
     async def test_variables_persist_across_executes_after_vfs_read(self, temp_db_path):
         """REPL state persists across execute() calls, including after a VFS read."""
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await client.create_document(
                 content="Foxes and dogs.",
                 uri="test://doc",
@@ -638,7 +638,7 @@ class TestSandboxHeldConnection:
     async def test_close_is_idempotent_after_vfs_read(self, temp_db_path):
         """close() is idempotent before any code has run and after a VFS read."""
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await client.create_document(
                 content="Foxes and dogs.",
                 uri="test://doc",
@@ -674,7 +674,7 @@ class TestSandboxReadDeadline:
         failure."""
         config = AppConfig()
         config.sandbox.code_timeout = 1.0
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await _import_text(client, config, "test://deadline-paths")
             repository = type(client.document_repository)
 
@@ -718,7 +718,7 @@ class TestSandboxReadDeadline:
         monkeypatch.setattr(sandbox_module, "_DEADLINE_GRACE_SECONDS", 0.5)
         config = AppConfig()
         config.sandbox.code_timeout = 1.0
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await _import_text(client, config, "test://loop")
         sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
         try:
@@ -767,7 +767,7 @@ class TestSandboxReadDeadline:
         """A call that spends most of `code_timeout` leaves the next call its own."""
         config = AppConfig()
         config.sandbox.code_timeout = 1.0
-        async with HaikuRAG(temp_db_path, create=True):
+        async with ReferenceRAG(temp_db_path, create=True):
             pass
         burn = "import time\nt0 = time.monotonic()\nwhile time.monotonic() - t0 < 0.7:\n    pass\nprint('done')"
         sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
@@ -792,7 +792,7 @@ class TestSandboxReadDeadline:
         executions is not its concern."""
         config = AppConfig()
         config.qa.max_executions = 0
-        async with HaikuRAG(temp_db_path, create=True):
+        async with ReferenceRAG(temp_db_path, create=True):
             pass
         sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
         try:
@@ -808,7 +808,7 @@ class TestSandboxReadDeadline:
         """Monty caps host callbacks per checkout at 1000 unless told otherwise;
         a corpus-wide pass over documents reads far more than that."""
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await _import_text(client, config, "test://many-reads")
 
         sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
@@ -841,7 +841,7 @@ class TestSandboxWorkerCrash:
         import psutil
 
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True):
+        async with ReferenceRAG(temp_db_path, create=True):
             pass
 
         sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
@@ -887,7 +887,7 @@ class TestSandboxTimeLimit:
         and the session it leaves behind is replaced."""
         config = AppConfig()
         config.sandbox.code_timeout = 1.0
-        async with HaikuRAG(temp_db_path, create=True):
+        async with ReferenceRAG(temp_db_path, create=True):
             pass
 
         sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())
@@ -919,7 +919,7 @@ class TestSandboxTimeLimit:
 
         monkeypatch.setattr(Sandbox, "_run_on_loop", _past_deadline)
         config = AppConfig()
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             doc = await _import_text(client, config, "test://refused-keeps-session")
 
         sb = Sandbox(db_path=temp_db_path, config=config, context=AnalysisContext())

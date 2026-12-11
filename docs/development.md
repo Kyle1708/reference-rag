@@ -1,14 +1,14 @@
 # Development
 
-This guide covers setting up a development environment and running tests. For how to report issues and open pull requests, see [CONTRIBUTING.md](https://github.com/ggozad/haiku.rag/blob/main/CONTRIBUTING.md).
+This guide covers setting up a development environment and running tests. For how to report issues and open pull requests, see [CONTRIBUTING.md](https://github.com/Kyle1708/reference-rag/blob/main/CONTRIBUTING.md).
 
 ## Setup
 
 Clone the repository, install dependencies and the pre-commit hooks:
 
 ```bash
-git clone https://github.com/ggozad/haiku.rag.git
-cd haiku.rag
+git clone https://github.com/Kyle1708/reference-rag.git
+cd reference-rag
 uv sync
 uv run pre-commit install
 ```
@@ -95,12 +95,12 @@ Available fixtures from `tests/conftest.py`:
 
 ```python
 import pytest
-from haiku.rag.client import HaikuRAG
+from reference_rag.client import ReferenceRAG
 
 
 @pytest.mark.vcr()
 async def test_my_feature(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document("Test content", uri="test://doc")
         assert doc.id is not None
 ```

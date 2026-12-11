@@ -1,0 +1,12 @@
+{
+  "name": "reference-rag",
+  "version": "0.114.1",
+  "description": "Search, read and analyze your reference-rag knowledge base from Claude Code.",
+  "author": {
+    "name": "Yiorgis Gozadinos",
+    "email": "ggozadinos@gmail.com"
+  },
+  "homepage": "https://github.com/Kyle1708/reference-rag/blob/main/docs/mcp.md",
+  "repository": "https://github.com/Kyle1708/reference-rag",
+  "license": "MIT"
+}

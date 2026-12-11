@@ -9,14 +9,14 @@ from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
 from lancedb.table import AsyncTags
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import get_config
-from haiku.rag.store import ReadOnlyError, engine
-from haiku.rag.store.engine import Store
-from haiku.rag.store.models import Document
-from haiku.rag.store.models.chunk import Chunk
-from haiku.rag.store.repositories.document import DocumentRepository
-from haiku.rag.store.schema import REQUIRED_TABLES
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import get_config
+from reference_rag.store import ReadOnlyError, engine
+from reference_rag.store.engine import Store
+from reference_rag.store.models import Document
+from reference_rag.store.models.chunk import Chunk
+from reference_rag.store.repositories.document import DocumentRepository
+from reference_rag.store.schema import REQUIRED_TABLES
 from tests.conftest import capture_logs
 from tests.locks import ObservedLock, assert_waiting_for_lock
 
@@ -256,7 +256,7 @@ def _unreferenced_files(table_path: Path) -> set[str]:
     return on_disk - data - indices
 
 
-async def _import(client: HaikuRAG, text: str) -> None:
+async def _import(client: ReferenceRAG, text: str) -> None:
     docling = DoclingDocument(name=text[:8])
     docling.add_text(label=DocItemLabel.TEXT, text=text)
     dim = get_config().embeddings.model.vector_dim
@@ -269,7 +269,7 @@ async def test_vacuum_reclaims_versions_written_after_a_tag(temp_db_path):
     config = get_config().model_copy(deep=True)
     config.storage.auto_vacuum = False
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         store = client.store
         await _import(client, "tagged " + os.urandom(200_000).hex())
         await store.create_tag("before")

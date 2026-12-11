@@ -2,8 +2,8 @@ import logging
 
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import (
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import (
     APIConfig,
     AppConfig,
     FSSourceConfig,
@@ -14,20 +14,20 @@ from haiku.rag.config import (
     RetryPolicyConfig,
     WorkerConfig,
 )
-from haiku.rag.ingester.app import IngesterApp
-from haiku.rag.ingester.queue.repository import SyncStateRepo
-from haiku.rag.ingester.reconcile import reconcile
-from haiku.rag.store.models.chunk import Chunk
+from reference_rag.ingester.app import IngesterApp
+from reference_rag.ingester.queue.repository import SyncStateRepo
+from reference_rag.ingester.reconcile import reconcile
+from reference_rag.store.models.chunk import Chunk
 from tests.documents import docling_doc
 from tests.platform import converts_pdf_locally
 
 from ..conftest import capture_logs
 
-RECONCILE_LOGGER = logging.getLogger("haiku.rag.ingester.reconcile")
+RECONCILE_LOGGER = logging.getLogger("reference_rag.ingester.reconcile")
 
 
 async def _document(
-    client: HaikuRAG,
+    client: ReferenceRAG,
     uri: str,
     source_id: str | None = None,
     parent_uri: str | None = None,
@@ -51,7 +51,7 @@ async def _document(
 
 @pytest.fixture
 async def client(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         yield rag
 
 
@@ -256,7 +256,7 @@ async def test_does_not_warn_when_every_document_is_attributed(client, sync):
     assert not [m for m in messages if "without source attribution" in m]
 
 
-async def _unattributed_warnings(client: HaikuRAG, sync) -> list[str]:
+async def _unattributed_warnings(client: ReferenceRAG, sync) -> list[str]:
     with capture_logs(RECONCILE_LOGGER, logging.WARNING) as records:
         await reconcile(client, sync, ["fs:corpus"])
     messages = [record.getMessage() for record in records]
@@ -413,11 +413,11 @@ async def test_queue_repairs_write_one_transaction_each(client, sync, monkeypatc
 
 def _ingester_config(tmp_path, queue_path):
     return AppConfig(
-        lancedb=LanceDBConfig(databases={"haiku.rag": str(tmp_path / "db.lancedb")}),
+        lancedb=LanceDBConfig(databases={"reference-rag": str(tmp_path / "db.lancedb")}),
         ingester=IngesterConfig(
             queue=QueueConfig(path=queue_path),
             databases={
-                "haiku.rag": IngestedDatabase(
+                "reference-rag": IngestedDatabase(
                     sources=[
                         FSSourceConfig(
                             type="fs",
@@ -452,7 +452,7 @@ async def test_queue_loss_does_not_strand_documents(tmp_path):
         return await IngesterApp(config=config).run_batch()
 
     async def stored_uris():
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             return {doc.uri for doc in await rag.list_documents()}
 
     first = corpus / "first.md"
@@ -482,8 +482,8 @@ async def test_attachments_ingested_under_a_provider_stay_unowned(
     client, sync, tmp_path
 ):
     """Attachments ingested under a source's provider get no sync_state row."""
-    from haiku.rag.client.documents import parent_uri_filter
-    from haiku.rag.sources.fs import FSSource
+    from reference_rag.client.documents import parent_uri_filter
+    from reference_rag.sources.fs import FSSource
     from tests.conftest import build_pdf
 
     async def provider(source_id, uri, result):

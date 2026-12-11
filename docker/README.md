@@ -1,13 +1,13 @@
-# haiku.rag Docker Image
+# reference-rag Docker Image
 
-The full haiku.rag Docker image contains the `haiku.rag` package (Docling, VoyageAI and Cohere embedders, every reranker, the terminal UI) and the `ingester` extra. It is not published. Build it locally with the provided Dockerfile.
+The full reference-rag Docker image contains the `reference-rag` package (Docling, VoyageAI and Cohere embedders, every reranker, the terminal UI) and the `ingester` extra. It is not published. Build it locally with the provided Dockerfile.
 
 ## Building the Image
 
 Build the full image with all features:
 
 ```bash
-docker build -f docker/Dockerfile -t haiku-rag .
+docker build -f docker/Dockerfile -t reference-rag .
 ```
 
 Its default command runs the read-only MCP server on port 8001, bound to `0.0.0.0` inside the container.
@@ -16,10 +16,10 @@ The MCP server has no authentication: anyone who can reach port 8001 can search 
 
 ## Configuration
 
-Create a configuration file `haiku.rag.yaml`:
+Create a configuration file `reference-rag.yaml`:
 
 ```yaml
-# haiku.rag.yaml
+# reference-rag.yaml
 storage:
   data_dir: /data   # the mounted volume; without it the database stays inside the container
 
@@ -39,7 +39,7 @@ providers:
     base_url: http://host.docker.internal:11434
 ```
 
-See [Configuration docs](https://ggozad.github.io/haiku.rag/configuration/) for all available options.
+See [Configuration docs](https://github.com/Kyle1708/reference-rag/blob/main/docs/configuration/index.md) for all available options.
 
 ## Running
 
@@ -47,24 +47,24 @@ Mount your config file and data directory:
 
 ```bash
 docker run -p 127.0.0.1:8001:8001 \
-  -v /path/to/haiku.rag.yaml:/app/haiku.rag.yaml \
+  -v /path/to/reference-rag.yaml:/app/reference-rag.yaml \
   -v /path/to/data:/data \
-  haiku-rag
+  reference-rag
 ```
 
-For continuous ingestion of a watched directory, run `haiku-ingester` in a
+For continuous ingestion of a watched directory, run `reference-rag-ingester` in a
 separate container against the same data volume:
 
 ```bash
 docker run \
-  -v /path/to/haiku.rag.yaml:/app/haiku.rag.yaml \
+  -v /path/to/reference-rag.yaml:/app/reference-rag.yaml \
   -v /path/to/data:/data \
   -v /path/to/docs:/docs \
   -p 8765:8765 \
-  haiku-rag haiku-ingester --config /app/haiku.rag.yaml serve
+  reference-rag reference-rag-ingester --config /app/reference-rag.yaml serve
 ```
 
-Configure the watched directory in `haiku.rag.yaml` using the **container
+Configure the watched directory in `reference-rag.yaml` using the **container
 path**:
 
 ```yaml
@@ -75,7 +75,7 @@ ingester:
   queue:
     path: /data/ingester.db   # persist queue in the data volume
   databases:
-    haiku.rag:
+    reference-rag:
       sources:
         - type: fs
           id: docs
@@ -84,7 +84,7 @@ ingester:
 ```
 
 The MCP server always opens the database read-only, so it can run beside
-the ingester, which is the database's one writer. haiku.rag allows one
+the ingester, which is the database's one writer. reference-rag allows one
 writing process per database. Pass `-e INGESTER_TOKEN=...` to both
 containers, since both load the same configuration. See
 `examples/docker/docker-compose.yml` for a working two-service setup.
@@ -93,10 +93,10 @@ For API keys (OpenAI, Anthropic, etc.), pass them as environment variables:
 
 ```bash
 docker run -p 127.0.0.1:8001:8001 \
-  -v /path/to/haiku.rag.yaml:/app/haiku.rag.yaml \
+  -v /path/to/reference-rag.yaml:/app/reference-rag.yaml \
   -v /path/to/data:/data \
   -e OPENAI_API_KEY=your-key-here \
-  haiku-rag
+  reference-rag
 ```
 
 ## Docker Compose

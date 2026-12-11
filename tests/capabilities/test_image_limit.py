@@ -19,14 +19,14 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models import ModelRequestContext
 
-from haiku.rag.capabilities._tools import IMAGES_OMITTED, limit_retrieved_images
-from haiku.rag.capabilities.compaction import create_capability as create_compaction
-from haiku.rag.capabilities.compaction import picture_label
-from haiku.rag.capabilities.rag import RAGCapability
-from haiku.rag.capabilities.rag import create_capability as create_rag
-from haiku.rag.config.models import AppConfig, QAConfig
-from haiku.rag.store.models.chunk import SearchResult
-from haiku.rag.utils.images import RETRIEVED_IMAGE_TAG
+from reference_rag.capabilities._tools import IMAGES_OMITTED, limit_retrieved_images
+from reference_rag.capabilities.compaction import create_capability as create_compaction
+from reference_rag.capabilities.compaction import picture_label
+from reference_rag.capabilities.rag import RAGCapability
+from reference_rag.capabilities.rag import create_capability as create_rag
+from reference_rag.config.models import AppConfig, QAConfig
+from reference_rag.store.models.chunk import SearchResult
+from reference_rag.utils.images import RETRIEVED_IMAGE_TAG
 from tests.capabilities.helpers import Deps, make_result, png, scripted, stub_client
 
 REAL_PNG = base64.b64decode(png())

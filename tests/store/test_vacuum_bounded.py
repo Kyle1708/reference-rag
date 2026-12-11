@@ -15,16 +15,16 @@ from lance.blob import blob_field
 from lance.dataset import DatasetOptimizer
 from pydantic import ValidationError
 
-from haiku.rag.config.models import AppConfig, StorageConfig
-from haiku.rag.store import engine
-from haiku.rag.store.engine import (
+from reference_rag.config.models import AppConfig, StorageConfig
+from reference_rag.store import engine
+from reference_rag.store.engine import (
     COMPACTION_TARGET_KEY,
     CompactionSizing,
     Store,
     kept_target,
     size_compaction,
 )
-from haiku.rag.store.schema import has_payload_columns
+from reference_rag.store.schema import has_payload_columns
 from tests.conftest import capture_logs
 
 MB = 1024**2
@@ -455,7 +455,7 @@ async def test_unmeasurable_table_still_prunes(temp_db_path, monkeypatch, caplog
         await store.documents_table.add(
             [{"id": "a", "content": "x", "docling_document": b"0" * MB}]
         )
-        monkeypatch.setattr("haiku.rag.store.engine.size_compaction", lambda *_: None)
+        monkeypatch.setattr("reference_rag.store.engine.size_compaction", lambda *_: None)
         real = Store._run_lance_maintenance
 
         async def record(self, table, step):
@@ -665,8 +665,8 @@ _RSS_PROBE = textwrap.dedent(
 
     db, budget, repo = sys.argv[1], int(sys.argv[2]), sys.argv[3]
     sys.path.insert(0, repo)
-    from haiku.rag.config.models import AppConfig
-    from haiku.rag.store.engine import Store
+    from reference_rag.config.models import AppConfig
+    from reference_rag.store.engine import Store
 
     proc = psutil.Process()
     peak = {"v": 0}

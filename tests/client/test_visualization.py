@@ -4,9 +4,9 @@ import pytest
 from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.store.models.chunk import Chunk
-from haiku.rag.store.models.document import Document
+from reference_rag.client import ReferenceRAG
+from reference_rag.store.models.chunk import Chunk
+from reference_rag.store.models.document import Document
 from tests.platform import converts_pdf_locally
 
 
@@ -15,13 +15,13 @@ from tests.platform import converts_pdf_locally
 async def test_client_visualize_chunk_with_pdf(temp_db_path, doclaynet_first_page_pdf):
     from PIL.Image import Image as PILImage
 
-    from haiku.rag.config import AppConfig
+    from reference_rag.config import AppConfig
 
     pdf_path = doclaynet_first_page_pdf
     config = AppConfig()
     config.processing.conversion_options.do_ocr = False
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         doc = await client.create_document_from_source(pdf_path)
         assert isinstance(doc, Document)
         assert doc.id is not None
@@ -64,7 +64,7 @@ async def test_client_visualize_chunk_multi_page(temp_db_path):
         )
     ]
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc, chunks, uri="test://multi-page", original=_blank_pdf(2)
         )
@@ -138,7 +138,7 @@ async def test_client_visualize_chunk_merged_chunks_union_pages(temp_db_path):
         ),
     ]
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc, chunks, uri="test://merged", original=_blank_pdf(2)
         )
@@ -190,7 +190,7 @@ async def test_client_visualize_chunk_two_tone_highlights(temp_db_path):
         )
     ]
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc, chunks, uri="test://two-tone", original=_blank_pdf(1)
         )
@@ -229,7 +229,7 @@ async def test_client_visualize_chunk_uses_given_refs(temp_db_path):
         )
     ]
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc, chunks, uri="test://refs", original=_blank_pdf(2)
         )
@@ -256,7 +256,7 @@ async def test_client_visualize_chunk_no_expand_shows_only_chunk(temp_db_path):
         )
     ]
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc, chunks, uri="test://no-expand", original=_blank_pdf(2)
         )
@@ -318,7 +318,7 @@ async def test_visualize_chunk_returns_empty_without_an_original(temp_db_path):
         )
     ]
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(docling_doc, chunks, uri="test://no-raster")
         stored = await client.chunk_repository.get_by_document_id(doc.id)
 
@@ -340,7 +340,7 @@ async def test_visualize_chunk_skips_pages_the_original_lacks(temp_db_path):
         )
     ]
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             _bbox_doc(pages=(1, 2)), chunks, uri="test://short", original=_blank_pdf(1)
         )
@@ -383,7 +383,7 @@ async def test_visualize_chunk_draws_on_a_page_the_structure_does_not_list(
         )
     ]
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc, chunks, uri="test://orphan-page", original=_blank_pdf(3)
         )
@@ -409,7 +409,7 @@ async def test_visualize_chunk_sizes_pages_from_the_original(temp_db_path):
         )
     ]
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc, chunks, uri="test://no-pages", original=_blank_pdf(1)
         )
@@ -455,7 +455,7 @@ async def test_visualize_chunk_returns_empty_without_boxes(
         )
     ]
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(docling_doc, chunks, uri="test://no-boxes")
         stored = await client.chunk_repository.get_by_document_id(doc.id)
 
@@ -465,7 +465,7 @@ async def test_visualize_chunk_returns_empty_without_boxes(
 async def test_visualize_chunk_falls_back_when_expansion_drops_refs(temp_db_path):
     """If expansion returns results carrying no refs, the original search
     results' refs are used instead."""
-    from haiku.rag.client import search as search_module
+    from reference_rag.client import search as search_module
 
     docling_doc = _bbox_doc()
     chunks = [
@@ -481,7 +481,7 @@ async def test_visualize_chunk_falls_back_when_expansion_drops_refs(temp_db_path
         )
     ]
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc, chunks, uri="test://drops-refs", original=_blank_pdf(1)
         )
@@ -501,8 +501,8 @@ async def test_visualize_command_omits_the_document_line_without_a_uri(
 ):
     from rich.console import Console
 
-    from haiku.rag.app import HaikuRAGApp
-    from haiku.rag.config import AppConfig
+    from reference_rag.app import ReferenceRAGApp
+    from reference_rag.config import AppConfig
     from tests.conftest import for_path
 
     chunks = [
@@ -513,12 +513,12 @@ async def test_visualize_command_omits_the_document_line_without_a_uri(
             embedding=[0.1] * 2560,
         )
     ]
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(_bbox_doc(), chunks, original=_blank_pdf(1))
         stored = await client.chunk_repository.get_by_document_id(doc.id)
     assert stored[0].id is not None
     monkeypatch.setattr("textual_image.renderable.Image", lambda img: "<page image>")
-    app = HaikuRAGApp(scope=for_path(temp_db_path), config=AppConfig())
+    app = ReferenceRAGApp(scope=for_path(temp_db_path), config=AppConfig())
     app.console = Console(record=True, width=200)
 
     await app.visualize_chunk(stored[0].id)
@@ -533,8 +533,8 @@ async def test_chunk_grounding_gives_the_boxes_by_page_with_the_original(
 ):
     import hashlib
 
-    from haiku.rag.client.search import GroundingBox
-    from haiku.rag.store.models.chunk import BoundingBox
+    from reference_rag.client.search import GroundingBox
+    from reference_rag.store.models.chunk import BoundingBox
 
     chunks = [
         Chunk(
@@ -546,7 +546,7 @@ async def test_chunk_grounding_gives_the_boxes_by_page_with_the_original(
     ]
     original = _blank_pdf(2)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             _bbox_doc(pages=(1, 2)), chunks, uri="test://grounding", original=original
         )
@@ -577,7 +577,7 @@ async def test_chunk_grounding_is_none_without_an_original(temp_db_path):
             embedding=[0.1] * 2560,
         )
     ]
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(_bbox_doc(), chunks, uri="test://bare")
         [chunk] = await client.chunk_repository.get_by_document_id(doc.id)
 

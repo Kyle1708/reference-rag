@@ -1,19 +1,19 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.ggozad/haiku-rag",
-  "title": "haiku.rag",
+  "name": "io.github.Kyle1708/reference-rag",
+  "title": "reference-rag",
   "description": "Local-first agentic RAG with citations - hybrid search, reranking, multimodal document retrieval",
   "version": "{{VERSION}}",
-  "websiteUrl": "https://ggozad.github.io/haiku.rag/",
+  "websiteUrl": "https://github.com/Kyle1708/reference-rag/blob/main/docs/index.md",
   "repository": {
-    "url": "https://github.com/ggozad/haiku.rag",
+    "url": "https://github.com/Kyle1708/reference-rag",
     "source": "github"
   },
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
-      "identifier": "haiku-rag",
+      "identifier": "reference-rag",
       "version": "{{VERSION}}",
       "runtimeHint": "uvx",
       "runtimeArguments": [

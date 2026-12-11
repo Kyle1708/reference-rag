@@ -5,10 +5,10 @@ import { waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The ingester's own dashboard, a static page shipped in haiku.rag-slim.
+// The ingester's own dashboard, a static page shipped in reference-rag-slim.
 // Vitest runs from app/frontend.
 const page = readFileSync(
-	resolve("../../haiku_rag_slim/haiku/rag/ingester/api/static/index.html"),
+	resolve("../../reference_rag_slim/reference_rag/ingester/api/static/index.html"),
 	"utf-8",
 );
 

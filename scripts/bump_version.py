@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Version bumping script for haiku.rag workspace.
+Version bumping script for reference-rag workspace.
 
 Updates version in all pyproject.toml files, both plugin manifests, the web
 app's package.json and image tags, and CHANGELOG.md.
@@ -33,24 +33,24 @@ def update_version_in_file(file_path: Path, new_version: str) -> None:
 
 
 def update_dependency_version(file_path: Path, new_version: str) -> None:
-    """Update haiku.rag-slim dependency version in root pyproject.toml."""
+    """Update reference-rag-slim dependency version in root pyproject.toml."""
     content = file_path.read_text()
     updated = re.sub(
-        r"(haiku\.rag-slim\[.*?\])==[0-9.]+", rf"\1=={new_version}", content
+        r"(reference-rag-slim\[.*?\])==[0-9.]+", rf"\1=={new_version}", content
     )
     file_path.write_text(updated)
-    print(f"✓ Updated haiku.rag-slim dependency in {file_path.relative_to(Path.cwd())}")
+    print(f"✓ Updated reference-rag-slim dependency in {file_path.relative_to(Path.cwd())}")
 
 
 def update_example_dependencies(file_path: Path, new_version: str) -> None:
-    """Update haiku.rag and haiku.rag-slim dependency versions in example pyproject.toml files."""
+    """Update reference-rag and reference-rag-slim dependency versions in example pyproject.toml files."""
     content = file_path.read_text()
-    # Update haiku.rag-slim (with or without extras) >= X.Y.Z
+    # Update reference-rag-slim (with or without extras) >= X.Y.Z
     updated = re.sub(
-        r"(haiku\.rag-slim(?:\[.*?\])?)>=[0-9.]+", rf"\1>={new_version}", content
+        r"(reference-rag-slim(?:\[.*?\])?)>=[0-9.]+", rf"\1>={new_version}", content
     )
-    # Update haiku.rag >= X.Y.Z
-    updated = re.sub(r"(haiku\.rag)>=[0-9.]+", rf"\1>={new_version}", updated)
+    # Update reference-rag >= X.Y.Z
+    updated = re.sub(r"(reference-rag)>=[0-9.]+", rf"\1>={new_version}", updated)
     file_path.write_text(updated)
     print(f"✓ Updated example dependencies in {file_path.relative_to(Path.cwd())}")
 
@@ -72,7 +72,7 @@ def update_compose_version(file_path: Path, new_version: str) -> None:
     """Update the default image tag in a compose file."""
     content = file_path.read_text()
     updated = re.sub(
-        r"(\$\{HAIKU_RAG_VERSION:-)[^}]+\}", rf"\g<1>{new_version}}}", content
+        r"(\$\{REFERENCE_RAG_VERSION:-)[^}]+\}", rf"\g<1>{new_version}}}", content
     )
     file_path.write_text(updated)
     print(f"✓ Updated {file_path.relative_to(Path.cwd())}")
@@ -94,7 +94,7 @@ def update_changelog(changelog_path: Path, new_version: str) -> None:
     # Update comparison links
     # Find the old [Unreleased] link
     old_unreleased_match = re.search(
-        r"\[Unreleased\]: https://github\.com/ggozad/haiku\.rag/compare/(.+?)\.\.\.HEAD",
+        r"\[Unreleased\]: https://github\.com/Kyle1708/reference-rag/compare/(.+?)\.\.\.HEAD",
         updated,
     )
 
@@ -103,15 +103,15 @@ def update_changelog(changelog_path: Path, new_version: str) -> None:
 
         # Update [Unreleased] link
         updated = re.sub(
-            r"\[Unreleased\]: https://github\.com/ggozad/haiku\.rag/compare/.+?\.\.\.HEAD",
-            f"[Unreleased]: https://github.com/ggozad/haiku.rag/compare/{new_version}...HEAD",
+            r"\[Unreleased\]: https://github\.com/Kyle1708/reference-rag/compare/.+?\.\.\.HEAD",
+            f"[Unreleased]: https://github.com/Kyle1708/reference-rag/compare/{new_version}...HEAD",
             updated,
         )
 
         # Add new version link after [Unreleased]
         updated = re.sub(
-            r"(\[Unreleased\]: https://github\.com/ggozad/haiku\.rag/compare/[^\n]+\n)",
-            f"\\1[{new_version}]: https://github.com/ggozad/haiku.rag/compare/{prev_version}...{new_version}\n",
+            r"(\[Unreleased\]: https://github\.com/Kyle1708/reference-rag/compare/[^\n]+\n)",
+            f"\\1[{new_version}]: https://github.com/Kyle1708/reference-rag/compare/{prev_version}...{new_version}\n",
             updated,
         )
 
@@ -138,7 +138,7 @@ def main():
     # Files to update
     pyproject_files = [
         root / "pyproject.toml",
-        root / "haiku_rag_slim" / "pyproject.toml",
+        root / "reference_rag_slim" / "pyproject.toml",
         root / "evaluations" / "pyproject.toml",
         root / "app" / "backend" / "pyproject.toml",
     ]
@@ -148,8 +148,8 @@ def main():
     ]
 
     manifest_files = [
-        root / "plugins" / "haiku-rag" / ".claude-plugin" / "plugin.json",
-        root / "plugins" / "haiku-rag" / ".codex-plugin" / "plugin.json",
+        root / "plugins" / "reference-rag" / ".claude-plugin" / "plugin.json",
+        root / "plugins" / "reference-rag" / ".codex-plugin" / "plugin.json",
         root / "app" / "frontend" / "package.json",
     ]
     compose_file = root / "app" / "docker-compose.yml"
@@ -184,7 +184,7 @@ def main():
     for file in pyproject_files:
         update_version_in_file(file, new_version)
 
-    # Update haiku.rag-slim dependency version in root pyproject.toml
+    # Update reference-rag-slim dependency version in root pyproject.toml
     update_dependency_version(pyproject_files[0], new_version)
 
     # Update example project dependencies

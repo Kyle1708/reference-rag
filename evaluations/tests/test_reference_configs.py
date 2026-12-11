@@ -3,8 +3,8 @@ from pathlib import Path
 import pytest
 
 from evaluations.datasets import DATASETS
-from haiku.rag.config import load_yaml_config
-from haiku.rag.config.models import AppConfig
+from reference_rag.config import load_yaml_config
+from reference_rag.config.models import AppConfig
 
 CONFIG_DIR = Path(__file__).parent.parent / "configs"
 
@@ -63,7 +63,7 @@ def test_reference_configs_send_no_thinking_settings(path: Path) -> None:
     Reasoning knobs in these configs travel through `extra_body`. A config that
     opts in to `thinking` changes what the model receives and is a new arm.
     """
-    from haiku.rag.utils.models import get_model
+    from reference_rag.utils.models import get_model
 
     config = _load(path)
     models = [config.qa.model, config.evaluations.judge]

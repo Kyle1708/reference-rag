@@ -4,7 +4,7 @@
 
 ```python
 from pydantic_ai import Agent
-from haiku.rag.capabilities.rag import create_capability as rag
+from reference_rag.capabilities.rag import create_capability as rag
 
 agent = Agent(
     "openai:gpt-5",
@@ -15,7 +15,7 @@ result = await agent.run("What safety equipment does the manual require?")
 print(result.output)
 ```
 
-`HaikuRAG.ask` runs the same capability behind a single call. To add evidence compaction and the citation policy, see [Compose an agent](index.md#compose-an-agent).
+`ReferenceRAG.ask` runs the same capability behind a single call. To add evidence compaction and the citation policy, see [Compose an agent](index.md#compose-an-agent).
 
 ## Tools
 
@@ -34,7 +34,7 @@ print(result.output)
 | `db_path` | `None` | A database path, where the configuration places none. See [Database selection](index.md#database-selection) |
 | `config` | the loaded configuration | An `AppConfig` |
 | `defer_loading` | `False` | Keep the instructions and tools out of the model context until the model loads the capability |
-| `rag` | `None` | An open `HaikuRAG` client to use. The capability never closes it |
+| `rag` | `None` | An open `ReferenceRAG` client to use. The capability never closes it |
 | `request_limit` | `30` | Model requests per agent run. `None` disables it |
 | `sources` | all configured | The databases the capability covers, the sandbox filesystem included |
 | `vision` | `qa.model.vision` | Whether picture results are attached to search returns as images. Set it for the model the agent runs |
@@ -80,7 +80,7 @@ class RAGState(BaseModel):
 
 `document_filter`, `sources`, `citation_index` and `evidence` persist across runs. Citations, searches and executions are cleared when a new question starts. A run that resumes a question keeps the evidence it is still answering from.
 
-`evidence` records which chunks this capability cited, in which question, and whether the citing question also retrieved them. `haiku.rag.capabilities.ledger.citation_status(records, question=...)` derives `missing`, `grounded` or `ungrounded` from it.
+`evidence` records which chunks this capability cited, in which question, and whether the citing question also retrieved them. `reference_rag.capabilities.ledger.citation_status(records, question=...)` derives `missing`, `grounded` or `ungrounded` from it.
 
 The capability does not alter the message history. To stop long conversations resending old retrieved content, register the [compaction capability](compaction.md).
 

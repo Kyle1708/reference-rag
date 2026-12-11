@@ -1,34 +1,36 @@
 # Installation
 
-haiku.rag needs Python 3.12 or newer. The default configuration runs its embedding and answering models through [Ollama](https://ollama.com/).
+reference-rag needs Python 3.12 or newer. The default configuration runs its embedding and answering models through [Ollama](https://ollama.com/).
 
 ## Packages
 
-haiku.rag ships as two packages:
+reference-rag ships as two packages:
 
 ```bash
-uv pip install haiku.rag        # full
-uv pip install haiku.rag-slim   # core, extras chosen by you
+git clone https://github.com/Kyle1708/reference-rag.git
+cd reference-rag
+uv sync --locked --no-dev          # full
+uv sync --locked --no-dev --package reference-rag-slim  # core only
 ```
 
-`haiku.rag` is `haiku.rag-slim` with the `docling`, `voyageai`, `cohere`, `zeroentropy`, `cross-encoder`, `jina` and `tui` extras. It defines four extras of its own, `tui`, `s3`, `cross-encoder` and `ingester`:
+`reference-rag` is `reference-rag-slim` with the `docling`, `voyageai`, `cohere`, `zeroentropy`, `cross-encoder`, `jina` and `tui` extras. It defines four extras of its own, `tui`, `s3`, `cross-encoder` and `ingester`:
 
 ```bash
-uv pip install 'haiku.rag[ingester]'   # the haiku-ingester service
-uv pip install 'haiku.rag[s3]'         # S3 and object storage
+uv sync --locked --no-dev --extra ingester   # the reference-rag-ingester service
+uv sync --locked --no-dev --extra s3         # S3 and object storage
 ```
 
-The model-provider extras exist only on `haiku.rag-slim`. With the full package, install them beside it:
+The model-provider extras exist only on `reference-rag-slim`. With the full package, install them beside it:
 
 ```bash
-uv pip install haiku.rag 'haiku.rag-slim[anthropic]'
+uv pip install './reference_rag_slim[anthropic]'
 ```
 
 ## Extras
 
-Every extra `haiku.rag-slim` defines:
+Every extra `reference-rag-slim` defines:
 
-| Extra | Provides | In `haiku.rag` |
+| Extra | Provides | In `reference-rag` |
 |---|---|---|
 | `docling` | PDF, DOCX, PPTX, XLSX, HTML, EPUB, LaTeX, email and images, converted locally | yes |
 | `tui` | Terminal UI for `chat` and `inspect` | yes |
@@ -38,7 +40,7 @@ Every extra `haiku.rag-slim` defines:
 | `cross-encoder` | Local reranking and embeddings via sentence-transformers | yes |
 | `jina` | Local Jina reranking (`provider: jina-local`) | yes |
 | `s3` | S3 and object-storage access | no |
-| `ingester` | The `haiku-ingester` service (also pulls `s3`) | no |
+| `ingester` | The `reference-rag-ingester` service (also pulls `s3`) | no |
 | `anthropic` | Anthropic Claude models | no |
 | `google` | Google Gemini models | no |
 | `groq` | Groq models | no |
@@ -48,12 +50,12 @@ Every extra `haiku.rag-slim` defines:
 
 These providers need no extra: Ollama, OpenAI and any OpenAI-compatible server (vLLM, LM Studio, sglang), OpenRouter, and Jina reranking through its HTTP API (`provider: jina`). [Providers](configuration/providers.md) covers configuring each.
 
-Without the `docling` extra, `haiku.rag-slim` can convert through [docling-serve](remote-processing.md) instead.
+Without the `docling` extra, `reference-rag-slim` can convert through [docling-serve](remote-processing.md) instead.
 
 ## Pre-download models
 
 ```bash
-haiku-rag download-models
+reference-rag download-models
 ```
 
 fetches, ahead of first use:
@@ -65,10 +67,10 @@ fetches, ahead of first use:
 
 ## Docker
 
-The slim image is published, with the `ingester` extra and without `docling`, for use with docling-serve:
+The slim image is built locally, with the `ingester` extra and without `docling`, for use with docling-serve:
 
 ```bash
-docker pull ghcr.io/ggozad/haiku.rag-slim:latest
+docker build -f docker/Dockerfile.slim -t reference-rag-slim .
 ```
 
 `examples/docker/docker-compose.yml` runs it with docling-serve, the ingester and the MCP server.
@@ -76,13 +78,13 @@ docker pull ghcr.io/ggozad/haiku.rag-slim:latest
 The full image, which converts in-process, is built locally:
 
 ```bash
-docker build -f docker/Dockerfile -t haiku-rag .
+docker build -f docker/Dockerfile -t reference-rag .
 docker run -p 127.0.0.1:8001:8001 \
-  -v /path/to/haiku.rag.yaml:/app/haiku.rag.yaml \
+  -v /path/to/reference-rag.yaml:/app/reference-rag.yaml \
   -v /path/to/data:/data \
-  haiku-rag
+  reference-rag
 ```
 
 Both images run the read-only MCP server on port 8001 by default. The MCP server has no authentication: anyone who can reach port 8001 can search and read every document and run `execute_code`. `-p 127.0.0.1:8001:8001` publishes it to the host only. Put an authenticating proxy in front of it before publishing it beyond the host.
 
-The mounted `haiku.rag.yaml` must place the database under `/data`, through `storage.data_dir: /data` or `lancedb.databases` locations there, or the database is written inside the container rather than to the volume. `docker/README.md` covers running the [ingester](ingester/index.md) from the same image.
+The mounted `reference-rag.yaml` must place the database under `/data`, through `storage.data_dir: /data` or `lancedb.databases` locations there, or the database is written inside the container rather than to the volume. `docker/README.md` covers running the [ingester](ingester/index.md) from the same image.

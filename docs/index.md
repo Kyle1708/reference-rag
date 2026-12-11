@@ -3,16 +3,16 @@ title: reference-rag
 description: Open-source agentic RAG. Index PDFs, web pages, and whole directories, then ask questions and get answers cited to page numbers and section headings. Hybrid search, reranking, and multimodal retrieval on embedded LanceDB.
 ---
 
-reference-rag is a thesis-guide question answering project built on the open-source haiku.rag engine. It indexes PDFs, web pages, and whole directories, retrieves with hybrid search, and answers with citations down to the page number and section heading. It runs on an embedded database with open models, so your documents stay on your machine and there is no server to operate.
+reference-rag is an open-source thesis-guide question answering project. It indexes PDFs, web pages, and whole directories, retrieves with hybrid search, and answers with citations down to the page number and section heading. It runs on an embedded database with open models, so your documents stay on your machine and there is no server to operate.
 
 ```bash
 git clone https://github.com/Kyle1708/reference-rag.git
 cd reference-rag
 uv sync --locked --no-dev
 
-haiku-rag init
-haiku-rag add-src ~/Documents/some-paper.pdf
-haiku-rag ask "what does it conclude?"
+uv run --no-dev reference-rag init
+uv run --no-dev reference-rag add-src ~/Documents/some-paper.pdf
+uv run --no-dev reference-rag ask "what does it conclude?"
 ```
 
 [Quickstart](tutorial.md) covers provider setup and the first ingestion.
@@ -34,7 +34,7 @@ haiku-rag ask "what does it conclude?"
 - **Answer.** The [RAG capability](capabilities/rag.md) searches, runs sandboxed Python over the documents, and cites what it used. [Evidence compaction](capabilities/compaction.md) and a [citation policy](capabilities/policy.md) are optional.
 - **Integrate.** A [Python API](python.md), Pydantic AI [capabilities](capabilities/index.md) for your own agents, [hooks](hooks.md) on ingestion and search, and an [MCP server](mcp.md).
 - **Use it in the browser.** A [web app](apps.md) for chat with cited answers, the ingester's queue, an inspector, and the doctor.
-- **Operate.** [Storage](configuration/storage.md) on local disk, S3, GCS, Azure or LanceDB Cloud, tags and rollback, vacuum, `haiku-rag doctor` health checks, and an ingester with a job queue, retries and a dashboard.
+- **Operate.** [Storage](configuration/storage.md) on local disk, S3, GCS, Azure or LanceDB Cloud, tags and rollback, vacuum, `reference-rag doctor` health checks, and an ingester with a job queue, retries and a dashboard.
 
 ## Start here
 
@@ -42,8 +42,8 @@ haiku-rag ask "what does it conclude?"
 - [Installation](installation.md): packages and extras.
 - [Architecture](overview.md): how a document becomes a cited answer.
 - [Capabilities](capabilities/index.md): native capabilities for Pydantic AI agents.
-- [Python API](python.md): use haiku.rag from code.
-- [MCP server](mcp.md): expose haiku.rag to Claude Desktop or other AI assistants.
+- [Python API](python.md): use reference-rag from code.
+- [MCP server](mcp.md): expose reference-rag to Claude Desktop or other AI assistants.
 - [Configuration](configuration/index.md): every setting.
 
-MIT licensed. Source on [GitHub](https://github.com/ggozad/haiku.rag).
+MIT licensed. Source on [GitHub](https://github.com/Kyle1708/reference-rag).

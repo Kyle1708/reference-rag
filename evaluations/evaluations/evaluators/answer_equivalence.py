@@ -16,8 +16,8 @@ from evaluations.evaluators.system_one import (
     SystemOneEndpoint,
     SystemOneJudge,
 )
-from haiku.rag.config.models import AppConfig, ModelConfig, SystemOneConfig
-from haiku.rag.utils.models import get_model
+from reference_rag.config.models import AppConfig, ModelConfig, SystemOneConfig
+from reference_rag.utils.models import get_model
 
 ANSWER_EQUIVALENCE_INSTRUCTIONS = {
     "judge": "Answer equivalence for a retrieval question-answering benchmark.",

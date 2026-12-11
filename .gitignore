@@ -22,7 +22,7 @@ tests/data/
 
 # environment variables and config files
 .env
-haiku.rag.yaml
+reference-rag.yaml
 TODO.md
 PLAN.md
 DEVNOTES.md

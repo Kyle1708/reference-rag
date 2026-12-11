@@ -7,9 +7,9 @@ import pytest
 import yaml
 from pydantic_ai.models.function import FunctionModel
 
-from haiku.rag.config import load_yaml_config
-from haiku.rag.config.models import AppConfig, LanceDBConfig
-from haiku_rag_app import doctor, main
+from reference_rag.config import load_yaml_config
+from reference_rag.config.models import AppConfig, LanceDBConfig
+from reference_rag_app import doctor, main
 from tests.support import served, settled
 from tests.test_stream import _events, _input, _scripted, _session, _user, served_agent
 
@@ -45,7 +45,7 @@ async def stack(tmp_path, seed_database):
     }
     seeding = AppConfig(lancedb=LanceDBConfig(databases=locations))
     ids = {name: await seed_database(seeding, name) for name in locations}
-    path = tmp_path / "haiku.rag.yaml"
+    path = tmp_path / "reference-rag.yaml"
     _configure(path, {"alpha": locations["alpha"], "beta": locations["beta"]})
     config = AppConfig.model_validate(load_yaml_config(path))
     async with served(config, tmp_path / "sessions.db", config_path=path) as (
@@ -222,7 +222,7 @@ async def test_an_app_without_a_configuration_file_refuses_to_reload(client):
 async def test_a_turn_selecting_a_removed_database_is_refused(
     monkeypatch, stack, remaining
 ):
-    from haiku.rag.embeddings import EmbedderWrapper
+    from reference_rag.embeddings import EmbedderWrapper
 
     async def embed_query(self, text):
         return [0.1] * AppConfig().embeddings.model.vector_dim

@@ -2,14 +2,14 @@ from pathlib import Path
 
 import pytest
 
-from haiku.rag.client.exceptions import UnsupportedSourceError
-from haiku.rag.sources import (
+from reference_rag.client.exceptions import UnsupportedSourceError
+from reference_rag.sources import (
     resolve_adhoc_fetcher,
     resolve_configured_source,
 )
-from haiku.rag.sources.fs import FSSource
-from haiku.rag.sources.http import HTTPSource
-from haiku.rag.sources.s3 import S3Source
+from reference_rag.sources.fs import FSSource
+from reference_rag.sources.http import HTTPSource
+from reference_rag.sources.s3 import S3Source
 
 # --- resolve_adhoc_fetcher ---
 

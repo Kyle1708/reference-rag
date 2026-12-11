@@ -4,18 +4,18 @@ import httpx
 import pytest
 from httpx import ASGITransport
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import AppConfig, get_config
-from haiku.rag.ingester.api.server import APIState, build_app
-from haiku.rag.store.models.chunk import Chunk
-from haiku.rag.store.models.document import Document
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import AppConfig, get_config
+from reference_rag.ingester.api.server import APIState, build_app
+from reference_rag.store.models.chunk import Chunk
+from reference_rag.store.models.document import Document
 from tests.conftest import writing
 from tests.documents import docling_doc
 
 
 @pytest.fixture
 async def rag(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         yield client
 
 
@@ -33,7 +33,7 @@ def api(jobs, sync, rag):
     )
 
 
-async def _import(client: HaikuRAG, uri: str, **kwargs) -> Document:
+async def _import(client: ReferenceRAG, uri: str, **kwargs) -> Document:
     dim = get_config().embeddings.model.vector_dim
     doc = await client.import_document(
         docling_doc("d", "body"),

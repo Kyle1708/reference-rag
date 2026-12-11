@@ -6,12 +6,12 @@ import httpx
 import pytest
 from httpx import ASGITransport
 
-from haiku.rag.client.scope import DatabaseRef
-from haiku.rag.config import AppConfig
-from haiku.rag.ingester.api.server import APIState, build_app
-from haiku.rag.ingester.queue.models import JobOp, JobStatus
-from haiku.rag.ingester.queue.repository import JobRepo
-from haiku.rag.sources.base import (
+from reference_rag.client.scope import DatabaseRef
+from reference_rag.config import AppConfig
+from reference_rag.ingester.api.server import APIState, build_app
+from reference_rag.ingester.queue.models import JobOp, JobStatus
+from reference_rag.ingester.queue.repository import JobRepo
+from reference_rag.sources.base import (
     FetchResult,
     SourceEvent,
     SourceEventKind,
@@ -26,7 +26,7 @@ def state(jobs, sync):
         config=AppConfig(),
         job_repo=jobs,
         sync_repo=sync,
-        source_databases={"src": "haiku.rag"},
+        source_databases={"src": "reference-rag"},
     )
 
 
@@ -85,7 +85,7 @@ async def test_health_degraded_when_worker_died(jobs, sync):
     flip to status='degraded' so uptime monitors notice."""
     from unittest.mock import MagicMock
 
-    from haiku.rag.config import AppConfig
+    from reference_rag.config import AppConfig
 
     config = AppConfig()
     config.ingester.workers.worker_count = 4
@@ -108,7 +108,7 @@ async def test_health_degraded_when_worker_breaker_open(jobs, sync):
     and poller task counts are healthy."""
     from unittest.mock import MagicMock
 
-    from haiku.rag.config import AppConfig
+    from reference_rag.config import AppConfig
 
     config = AppConfig()
     config.ingester.workers.worker_count = 4
@@ -376,8 +376,8 @@ class _StubSource:
 
 def _build_pollers_state(tmp_path, jobs, sync, source_id: str = "local"):
     """Build an APIState with a real PollerManager containing one FS poller."""
-    from haiku.rag.config import FSSourceConfig
-    from haiku.rag.ingester.pollers.manager import PollerManager
+    from reference_rag.config import FSSourceConfig
+    from reference_rag.ingester.pollers.manager import PollerManager
 
     cfg = FSSourceConfig(type="fs", id=source_id, root=tmp_path)
     manager = PollerManager(configs=[cfg], job_repo=jobs, sync_repo=sync)
@@ -421,7 +421,7 @@ async def test_sources_lists_configured(tmp_path, jobs, sync):
 
 async def test_sources_report_a_watch_error(tmp_path, jobs, sync):
     state, manager = _build_pollers_state(tmp_path / "missing", jobs, sync)
-    pollers_logger = logging.getLogger("haiku.rag.ingester.pollers")
+    pollers_logger = logging.getLogger("reference_rag.ingester.pollers")
     with capture_logs(pollers_logger, logging.WARNING) as records:
         await manager.start()
         try:
@@ -465,7 +465,7 @@ async def test_sources_count_the_files_of_each_source(tmp_path, jobs, sync):
 async def test_sources_recount_files_at_most_every_ten_seconds(
     tmp_path, jobs, sync, monkeypatch
 ):
-    from haiku.rag.ingester.api.routes import sources
+    from reference_rag.ingester.api.routes import sources
 
     now = 1000.0
     monkeypatch.setattr(sources, "monotonic", lambda: now)
@@ -674,7 +674,10 @@ async def test_source_retry_of_a_stopped_poller_answers_409(tmp_path, jobs, sync
 async def test_source_retry_requeues_while_the_worker_breaker_is_open(
     tmp_path, jobs, sync
 ):
-    from haiku.rag.ingester.workers.pool import _WORKER_BREAKER_THRESHOLD, WorkerPool
+    from reference_rag.ingester.workers.pool import (
+        _WORKER_BREAKER_THRESHOLD,
+        WorkerPool,
+    )
 
     state, _ = _build_pollers_state(tmp_path, jobs, sync)
     pool = WorkerPool(clients={}, job_repo=jobs, sync_repo=sync)
@@ -765,8 +768,8 @@ async def test_stats_aggregates_real_queue(state, jobs):
 async def test_providers_probes_each_docling_serve_url(state, monkeypatch):
     """Reachable URLs come back with status_code from the probe; unreachable
     URLs come back with reachable=False and the httpx error message."""
-    from haiku.rag.ingester.api.routes import providers as providers_mod
-    from haiku.rag.ingester.api.schemas import ProviderEndpoint
+    from reference_rag.ingester.api.routes import providers as providers_mod
+    from reference_rag.ingester.api.schemas import ProviderEndpoint
 
     async def _fake_probe(_client, base_url):
         if "down" in base_url:
@@ -801,7 +804,7 @@ async def test_providers_probes_each_docling_serve_url(state, monkeypatch):
 async def test_providers_skips_docling_serve_when_not_in_use(state, monkeypatch):
     """With docling-local for both converter and chunker, /providers
     returns an empty docling_serve list — and crucially does not probe."""
-    from haiku.rag.ingester.api.routes import providers as providers_mod
+    from reference_rag.ingester.api.routes import providers as providers_mod
 
     probed: list[str] = []
 
@@ -824,8 +827,8 @@ async def test_providers_probes_when_only_chunker_uses_docling_serve(
 ):
     """A mixed config (local converter + docling-serve chunker, or vice versa)
     still counts as 'in use' and triggers the probe."""
-    from haiku.rag.ingester.api.routes import providers as providers_mod
-    from haiku.rag.ingester.api.schemas import ProviderEndpoint
+    from reference_rag.ingester.api.routes import providers as providers_mod
+    from reference_rag.ingester.api.schemas import ProviderEndpoint
 
     async def _fake_probe(_client, base_url):
         return ProviderEndpoint(base_url=base_url, reachable=True, status_code=200)
@@ -845,7 +848,7 @@ async def test_providers_probe_with_real_httpx_transport():
     ProviderEndpoint shape."""
     import httpx
 
-    from haiku.rag.ingester.api.routes.providers import _probe
+    from reference_rag.ingester.api.routes.providers import _probe
 
     def _handler(request: httpx.Request) -> httpx.Response:
         path = str(request.url)
@@ -884,7 +887,7 @@ async def test_dashboard_served_unauthenticated(state):
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
     body = resp.text
-    assert "haiku-ingester · status" in body
+    assert "reference-rag-ingester · status" in body
     # The JS calls the JSON endpoints with base-href-relative paths (no leading
     # slash) so the page works behind a sub-path; sanity-check it's wired up.
     assert 'fetchJson("stats")' in body
@@ -899,17 +902,17 @@ def test_api_access_log_gated_on_debug():
     level (the dashboard polls every few seconds) and on at DEBUG."""
     import logging
 
-    from haiku.rag.ingester.app import _api_access_log_enabled
+    from reference_rag.ingester.app import _api_access_log_enabled
 
-    haiku_logger = logging.getLogger("haiku.rag")
-    original = haiku_logger.level
+    reference_logger = logging.getLogger("reference_rag")
+    original = reference_logger.level
     try:
-        haiku_logger.setLevel(logging.INFO)
+        reference_logger.setLevel(logging.INFO)
         assert _api_access_log_enabled() is False
-        haiku_logger.setLevel(logging.DEBUG)
+        reference_logger.setLevel(logging.DEBUG)
         assert _api_access_log_enabled() is True
     finally:
-        haiku_logger.setLevel(original)
+        reference_logger.setLevel(original)
 
 
 async def test_dashboard_wires_database_and_config_panels(state):
@@ -969,7 +972,7 @@ async def test_api_routes_unchanged_under_root_path(state):
 
 
 async def test_config_returns_full_yaml_with_redacted_secrets(jobs, sync):
-    from haiku.rag.config import APIConfig, IngesterConfig
+    from reference_rag.config import APIConfig, IngesterConfig
 
     config = AppConfig(ingester=IngesterConfig(api=APIConfig(auth_token="supersecret")))
     state = APIState(config=config, job_repo=jobs, sync_repo=sync)

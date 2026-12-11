@@ -7,19 +7,19 @@ import pytest
 from docling.exceptions import ConversionError, DocumentLoadError
 from pydantic import ValidationError
 
-from haiku.rag.client import HaikuRAG, RebuildMode
-from haiku.rag.client import documents as client_documents
-from haiku.rag.client import rebuild as rebuild_module
-from haiku.rag.client.documents import (
+from reference_rag.client import RebuildMode, ReferenceRAG
+from reference_rag.client import documents as client_documents
+from reference_rag.client import rebuild as rebuild_module
+from reference_rag.client.documents import (
     MAX_ATTACHMENT_DEPTH,
     _extract_pdf_attachments,
     _reconcile_pdf_attachments,
     parent_uri_filter,
 )
-from haiku.rag.converters.exceptions import ConversionFailedError
-from haiku.rag.hooks import Hook
-from haiku.rag.sources import FetchResult
-from haiku.rag.store.models.document import Document
+from reference_rag.converters.exceptions import ConversionFailedError
+from reference_rag.hooks import Hook
+from reference_rag.sources import FetchResult
+from reference_rag.store.models.document import Document
 from tests.conftest import (
     build_pdf,
     capture_logs,
@@ -33,12 +33,12 @@ from tests.platform import converts_pdf_locally
 def fake_ingest(monkeypatch):
     """Ingest documents through ``fake_ingest_fetch_result``, without docling or the embedder."""
     monkeypatch.setattr(
-        "haiku.rag.client.documents._ingest_fetch_result", fake_ingest_fetch_result
+        "reference_rag.client.documents._ingest_fetch_result", fake_ingest_fetch_result
     )
 
 
 async def _make_parent(
-    client: HaikuRAG,
+    client: ReferenceRAG,
     uri: str,
     body: bytes,
     *,
@@ -61,7 +61,7 @@ async def _make_parent(
 async def test_first_ingest_creates_one_doc_per_attachment(temp_db_path, fake_ingest):
     leaf_pdf = build_pdf([])
     pdf_bytes = build_pdf([("a.pdf", leaf_pdf), ("notes.txt", b"plain text payload")])
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent_uri = "file:///fixtures/parent.pdf"
         parent = await _make_parent(client, parent_uri, pdf_bytes)
 
@@ -88,7 +88,7 @@ async def test_attachment_with_spaces_in_name_is_percent_encoded(
     temp_db_path, fake_ingest
 ):
     pdf_bytes = build_pdf([("memo with spaces.pdf", b"payload")])
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent_uri = "file:///fixtures/parent.pdf"
         parent = await _make_parent(client, parent_uri, pdf_bytes)
         await _reconcile_pdf_attachments(
@@ -109,7 +109,7 @@ async def test_nested_pdf_attachments_recurse_up_to_cap(temp_db_path, fake_inges
     l1 = build_pdf([("l2.pdf", l2)])
     root = build_pdf([("l1.pdf", l1)])
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         root_uri = "file:///fixtures/root.pdf"
         parent = await _make_parent(client, root_uri, root)
         await _reconcile_pdf_attachments(writing(client), None, parent, root, depth=0)
@@ -143,7 +143,7 @@ def test_depth_cap_warns_only_about_skipped_attachments(attachments, warned):
 
 
 async def test_config_off_skips_extraction(temp_db_path, monkeypatch, fake_ingest):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         monkeypatch.setattr(client._config.processing, "extract_pdf_attachments", False)
         parent_uri = "file:///fixtures/parent.pdf"
         pdf_bytes = build_pdf([("a.txt", b"A")])
@@ -158,7 +158,7 @@ async def test_config_off_skips_extraction(temp_db_path, monkeypatch, fake_inges
 async def test_non_pdf_parent_is_ignored(temp_db_path, fake_ingest):
     """A non-PDF document with a PDF blob would be a logic bug, but the helper
     must short-circuit on content_type alone — never call pypdfium2."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent_uri = "file:///fixtures/parent.txt"
         parent = await _make_parent(
             client,
@@ -175,7 +175,7 @@ async def test_non_pdf_parent_is_ignored(temp_db_path, fake_ingest):
 
 
 async def test_parent_without_uri_is_skipped(temp_db_path, fake_ingest):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent = Document(
             content="",
             uri=None,
@@ -191,7 +191,7 @@ async def test_parent_without_uri_is_skipped(temp_db_path, fake_ingest):
 async def test_malformed_pdf_logs_warning_and_skips(temp_db_path, fake_ingest):
     """A non-PDF body labelled as application/pdf must not crash the helper —
     pypdfium2's open raises PdfiumError, which we log and return from."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent_uri = "file:///fixtures/junk.pdf"
         garbage = b"this is not a pdf at all"
         parent = await _make_parent(client, parent_uri, garbage)
@@ -212,7 +212,7 @@ async def test_malformed_pdf_logs_warning_and_skips(temp_db_path, fake_ingest):
 async def test_unsupported_attachment_continues_loop(temp_db_path, fake_ingest):
     """An attachment with an unsupported extension is skipped with a warning,
     and its siblings land."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent_uri = "file:///fixtures/parent.pdf"
         pdf_bytes = build_pdf([("ok.txt", b"keep me"), ("unsupported.xyz", b"data")])
         parent = await _make_parent(client, parent_uri, pdf_bytes)
@@ -229,7 +229,7 @@ _UNDETECTABLE = bytes(range(256)) * 4
 
 def _fail_xml_conversion(monkeypatch, error: Exception) -> None:
     """docling-local raises `error` while converting an `.xml` file."""
-    from haiku.rag.converters.docling_local import DoclingLocalConverter
+    from reference_rag.converters.docling_local import DoclingLocalConverter
 
     convert = DoclingLocalConverter._convert_docling_file
 
@@ -269,7 +269,7 @@ async def test_attachment_the_converter_refuses_is_skipped(
     pdf_path = tmp_path / "parent.pdf"
     pdf_path.write_bytes(build_pdf([(name, body)]))
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with capture_logs(client_documents.logger, logging.WARNING) as records:
             parent = await client.create_document_from_source(pdf_path)
         assert isinstance(parent, Document)
@@ -302,7 +302,7 @@ async def test_attachment_failure_outside_its_input_fails_the_pdf(
     pdf_path = tmp_path / "parent.pdf"
     pdf_path.write_bytes(build_pdf([("equation-1.xml", _MATHML)]))
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with pytest.raises(ValueError, match="Failed to parse file") as exc:
             await client.create_document_from_source(pdf_path)
         parent = await client.get_document_by_uri(pdf_path.absolute().as_uri())
@@ -334,7 +334,7 @@ async def test_mathml_attachment_is_skipped_and_its_pdf_completes(
     parent_uri = pdf_path.absolute().as_uri()
     hook = _IngestedUris()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [hook]
         with capture_logs(client_documents.logger, logging.WARNING) as records:
             parent = await client.create_document_from_source(pdf_path)
@@ -356,18 +356,18 @@ async def test_attachment_children_carry_no_source_id(
     tmp_path, temp_db_path, fake_ingest
 ):
     """Only the fetched document is attributed; derived children are not."""
-    from haiku.rag.sources.fs import FSSource
+    from reference_rag.sources.fs import FSSource
 
     pdf_path = tmp_path / "parent.pdf"
     pdf_path.write_bytes(build_pdf([("notes.txt", b"plain text")]))
     source = FSSource(root=tmp_path, source_id="fs:attachments")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent = await client.create_document_from_source(
             pdf_path, sources=[source], source_id=source.source_id
         )
 
-    async with HaikuRAG(temp_db_path) as client:
+    async with ReferenceRAG(temp_db_path) as client:
         assert isinstance(parent, Document)
         assert parent.metadata["source_id"] == source.source_id
         children = await client.list_documents(filter=parent_uri_filter(parent.uri))
@@ -392,7 +392,7 @@ async def test_create_document_from_source_reingest_after_attachment_edit(
         )
     )
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent = await client.create_document_from_source(pdf_path)
         assert isinstance(parent, Document)
         before_children = {
@@ -417,7 +417,7 @@ async def test_create_document_from_source_reingest_after_attachment_edit(
         )
     )
 
-    async with HaikuRAG(temp_db_path) as client:
+    async with ReferenceRAG(temp_db_path) as client:
         await client.create_document_from_source(pdf_path)
         after_children = {
             c.uri: c
@@ -455,7 +455,7 @@ async def test_create_document_from_source_delete_cascades(
     pdf_path = tmp_path / "parent.pdf"
     pdf_path.write_bytes(build_pdf([("a.txt", b"A"), ("b.txt", b"B")]))
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent = await client.create_document_from_source(pdf_path)
         assert isinstance(parent, Document)
         assert len(await client.list_documents()) == 3
@@ -480,10 +480,10 @@ async def test_extract_pdf_attachments_called_off_event_loop_thread(
         called_from.append(threading.current_thread())
         return _extract_pdf_attachments(body, uri, depth=depth)
 
-    monkeypatch.setattr("haiku.rag.client.documents._extract_pdf_attachments", spy)
+    monkeypatch.setattr("reference_rag.client.documents._extract_pdf_attachments", spy)
 
     pdf_bytes = build_pdf([("a.txt", b"payload")])
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent_uri = "file:///fixtures/parent.pdf"
         parent = await _make_parent(client, parent_uri, pdf_bytes)
         await _reconcile_pdf_attachments(
@@ -497,7 +497,7 @@ async def test_extract_pdf_attachments_called_off_event_loop_thread(
     )
 
 
-async def _two_lookalike_parents(client: HaikuRAG, underscored_uri: str):
+async def _two_lookalike_parents(client: ReferenceRAG, underscored_uri: str):
     """Parents at `underscored_uri` and its `_`-to-`-` lookalike, one attachment each."""
     pdf_bytes = build_pdf([("a.txt", b"A")])
     underscored = await _make_parent(client, underscored_uri, pdf_bytes)
@@ -515,7 +515,7 @@ async def _two_lookalike_parents(client: HaikuRAG, underscored_uri: str):
 async def test_reingest_leaves_a_lookalike_parents_attachments(
     temp_db_path, fake_ingest
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent, lookalike_child = await _two_lookalike_parents(
             client, "file:///fixtures/report_1.pdf"
         )
@@ -532,7 +532,7 @@ async def test_reingest_leaves_a_lookalike_parents_attachments(
 async def test_cascade_delete_leaves_a_lookalike_parents_attachments(
     temp_db_path, fake_ingest
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent, lookalike_child = await _two_lookalike_parents(
             client, "file:///fixtures/report_1.pdf"
         )
@@ -548,7 +548,7 @@ async def test_cascade_delete_leaves_a_lookalike_parents_attachments(
 async def test_cascade_delete_of_a_percent_uri_leaves_other_parents_attachments(
     temp_db_path, fake_ingest
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         pdf_bytes = build_pdf([("a.txt", b"A")])
         other = await _make_parent(client, "file:///fixtures/other.pdf", pdf_bytes)
         await _reconcile_pdf_attachments(
@@ -598,7 +598,7 @@ class _RecordingProvider:
 
 async def _ingest_with_provider(tmp_path, client, pdf_path, provider) -> Document:
     """Ingest ``pdf_path`` through an FS source under ``provider``."""
-    from haiku.rag.sources.fs import FSSource
+    from reference_rag.sources.fs import FSSource
 
     source = FSSource(root=tmp_path, source_id="fs:attachments")
     parent = await client.create_document_from_source(
@@ -612,7 +612,7 @@ async def _ingest_with_provider(tmp_path, client, pdf_path, provider) -> Documen
 
 
 async def _reconcile_with_provider(
-    client: HaikuRAG, parent: Document, body: bytes, provider
+    client: ReferenceRAG, parent: Document, body: bytes, provider
 ) -> None:
     await _reconcile_pdf_attachments(
         writing(client),
@@ -643,7 +643,7 @@ async def test_provider_called_for_each_attachment_with_parent_source_id(
     parent_uri = pdf_path.absolute().as_uri()
     provider = _RecordingProvider({"tag": "x"})
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent = await _ingest_with_provider(tmp_path, client, pdf_path, provider)
         children = {
             c.uri: c
@@ -684,7 +684,7 @@ async def test_provider_reserved_keys_do_not_reach_a_child(temp_db_path):
         }
     )
     pdf_bytes = build_pdf([("a.txt", b"alpha notes")])
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent_uri = "file:///fixtures/parent.pdf"
         parent = await _make_parent(client, parent_uri, pdf_bytes)
         await _reconcile_with_provider(client, parent, pdf_bytes, provider)
@@ -707,7 +707,7 @@ async def test_provider_called_for_nested_attachments_up_to_cap(temp_db_path):
     root = build_pdf([("l1.pdf", l1)])
     provider = _RecordingProvider()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         root_uri = "file:///fixtures/root.pdf"
         parent = await _make_parent(client, root_uri, root)
         await _reconcile_with_provider(client, parent, root, provider)
@@ -725,7 +725,7 @@ async def test_provider_called_for_nested_attachments_up_to_cap(temp_db_path):
 async def test_provider_skipped_for_unchanged_child_and_rerun_for_changed(
     temp_db_path,
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent_uri = "file:///fixtures/parent.pdf"
         first = build_pdf([("stable.txt", b"same text"), ("changed.txt", b"old text")])
         parent = await _make_parent(client, parent_uri, first)
@@ -751,7 +751,7 @@ async def test_provider_skipped_for_unchanged_child_and_rerun_for_changed(
 async def test_provider_not_called_for_an_unsupported_attachment(temp_db_path):
     provider = _RecordingProvider()
     pdf_bytes = build_pdf([("Press Quality.joboptions", b"/Tags\n")])
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent_uri = "file:///fixtures/p.pdf"
         parent = await _make_parent(client, parent_uri, pdf_bytes)
         await _reconcile_with_provider(client, parent, pdf_bytes, provider)
@@ -776,7 +776,7 @@ async def test_retry_ingests_an_attachment_whose_provider_failed(
     b_uri = f"{parent_uri}#attachment=b.txt"
     provider = _RecordingProvider(fail_once="b.txt")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with pytest.raises(RuntimeError, match="provider failed"):
             await _ingest_with_provider(tmp_path, client, pdf_path, provider)
         failed = await client.get_document_by_uri(parent_uri)
@@ -810,7 +810,7 @@ async def test_retry_ingests_a_grandchild_whose_provider_failed(tmp_path, temp_d
     leaf_uri = f"{mid_uri}#attachment=leaf.txt"
     provider = _RecordingProvider(fail_once="leaf.txt")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with pytest.raises(RuntimeError, match="provider failed"):
             await _ingest_with_provider(tmp_path, client, pdf_path, provider)
         failed_mid = await client.get_document_by_uri(mid_uri)
@@ -843,7 +843,7 @@ async def test_full_rebuild_keeps_an_unchanged_attachment_tree(
         )
     )
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await client.create_document_from_source(pdf_path)
         before = {d.uri: d.id for d in await client.list_documents()}
 
@@ -856,7 +856,7 @@ async def test_full_rebuild_keeps_an_unchanged_attachment_tree(
     assert after == before
 
 
-async def _full_rebuild(client: HaikuRAG) -> Counter[str]:
+async def _full_rebuild(client: ReferenceRAG) -> Counter[str]:
     return Counter(
         [doc_id async for doc_id in client.rebuild_database(mode=RebuildMode.FULL)]
     )
@@ -902,7 +902,7 @@ async def test_full_rebuild_reconverts_each_attachment_from_its_own_payload(
         )
     )
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent = await client.create_document_from_source(pdf_path)
         assert isinstance(parent, Document)
         direct_uri = f"{parent.uri}#attachment=direct.txt"
@@ -959,7 +959,7 @@ async def test_full_rebuild_rebuilds_attachments_listed_before_their_parent(
     pdf_path = tmp_path / "parent.pdf"
     pdf_path.write_bytes(_nested_tree())
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await client.create_document_from_source(pdf_path)
         ids = {d.id for d in await client.list_documents()}
 
@@ -990,7 +990,7 @@ async def test_full_rebuild_falls_back_for_attachments_a_failed_parent_left(
             raise RuntimeError("conversion failed")
         return await fake_ingest_fetch_result(session, client, result, **kwargs)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await client.create_document_from_source(pdf_path)
         by_name = {
             d.uri.rsplit("=", 1)[-1] if d.uri and "#" in d.uri else "parent": d.id
@@ -998,7 +998,7 @@ async def test_full_rebuild_falls_back_for_attachments_a_failed_parent_left(
         }
 
         monkeypatch.setattr(
-            "haiku.rag.client.documents._ingest_fetch_result", failing_on_b
+            "reference_rag.client.documents._ingest_fetch_result", failing_on_b
         )
         fallbacks = _record_fallbacks(monkeypatch)
 
@@ -1018,7 +1018,7 @@ async def test_full_rebuild_reports_an_attachment_added_since_ingestion(
     pdf_path = tmp_path / "parent.pdf"
     pdf_path.write_bytes(build_pdf([("kept.txt", b"kept"), ("dropped.txt", b"gone")]))
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent = await client.create_document_from_source(pdf_path)
         assert isinstance(parent, Document)
         kept = await client.get_document_by_uri(f"{parent.uri}#attachment=kept.txt")
@@ -1042,7 +1042,7 @@ async def test_full_rebuild_without_the_parent_source_falls_back_for_the_tree(
     pdf_path = tmp_path / "parent.pdf"
     pdf_path.write_bytes(_nested_tree())
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await client.create_document_from_source(pdf_path)
         before = {d.uri: d.id for d in await client.list_documents()}
         pdf_path.unlink()
@@ -1066,13 +1066,13 @@ async def test_written_ids_leaves_out_a_document_whose_write_failed(
         raise RuntimeError("write failed")
 
     monkeypatch.setattr(
-        "haiku.rag.client.documents._store_document_with_chunks", failing_store
+        "reference_rag.client.documents._store_document_with_chunks", failing_store
     )
     path = tmp_path / "note.txt"
     path.write_text("note")
     written_ids: set[str] = set()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with pytest.raises(RuntimeError, match="write failed"):
             await client_documents.create_document_from_source(
                 writing(client), None, path, written_ids=written_ids
@@ -1090,7 +1090,7 @@ async def test_written_ids_collects_every_file_of_a_directory(
     (folder / "b.txt").write_text("b")
     written_ids: set[str] = set()
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         docs = await client_documents.create_document_from_source(
             writing(client), None, folder, written_ids=written_ids
         )
@@ -1105,7 +1105,7 @@ async def test_full_rebuild_falls_back_for_attachments_when_extraction_is_off(
     pdf_path = tmp_path / "parent.pdf"
     pdf_path.write_bytes(_nested_tree())
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent = await client.create_document_from_source(pdf_path)
         assert isinstance(parent, Document)
         before = {d.uri: d.id for d in await client.list_documents()}

@@ -3,11 +3,11 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
 
-from haiku.rag.chunkers import get_chunker
-from haiku.rag.chunkers.docling_local import DoclingLocalChunker, _get_tokenizer
-from haiku.rag.chunkers.docling_serve import DoclingServeChunker
-from haiku.rag.config import AppConfig, get_config
-from haiku.rag.converters import get_converter
+from reference_rag.chunkers import get_chunker
+from reference_rag.chunkers.docling_local import DoclingLocalChunker, _get_tokenizer
+from reference_rag.chunkers.docling_serve import DoclingServeChunker
+from reference_rag.config import AppConfig, get_config
+from reference_rag.converters import get_converter
 
 
 async def test_local_chunker(qa_corpus: list[dict[str, str]]):
@@ -254,8 +254,8 @@ async def test_inline_markup_survives_chunking():
     sample_md = (
         "# Title\n\n"
         "## [0.68.0] - 2026-07-24\n\n"
-        "By default, `haiku.rag` uses the configured embedder.\n\n"
-        "[0.68.0]: https://github.com/ggozad/haiku.rag/releases\n"
+        "By default, `reference-rag` uses the configured embedder.\n\n"
+        "[0.68.0]: https://github.com/Kyle1708/reference-rag/releases\n"
     )
     converter = get_converter(get_config())
     doc = await converter.convert_text(sample_md, name="test.md")
@@ -263,7 +263,7 @@ async def test_inline_markup_survives_chunking():
     chunks = await DoclingLocalChunker().chunk(doc)
 
     assert any(
-        "By default, `haiku.rag` uses the configured embedder." in chunk.content
+        "By default, `reference-rag` uses the configured embedder." in chunk.content
         for chunk in chunks
     )
     assert all("```" not in chunk.content for chunk in chunks)
@@ -308,7 +308,7 @@ def serve_chunks(monkeypatch):
         client_class = MagicMock()
         client_class.return_value.__aenter__.return_value = mock_client
         monkeypatch.setattr(
-            "haiku.rag.providers.docling_serve.httpx.AsyncClient", client_class
+            "reference_rag.providers.docling_serve.httpx.AsyncClient", client_class
         )
         return mock_client
 
@@ -393,7 +393,7 @@ class TestDoclingServeChunker:
     ):
         """Chunk requests carry the conversion request's pipeline options and
         omit an empty OCR language list."""
-        from haiku.rag.converters.docling_serve import DoclingServeConverter
+        from reference_rag.converters.docling_serve import DoclingServeConverter
 
         config.processing.pictures = pictures
         config.processing.conversion_options.table_mode = "fast"
@@ -557,11 +557,11 @@ async def test_local_and_serve_chunkers_produce_same_output(doclaynet_first_page
     and classifier-threshold labels vary across platforms.
     """
 
-    from haiku.rag.chunkers.docling_local import DoclingLocalChunker
-    from haiku.rag.chunkers.docling_serve import DoclingServeChunker
-    from haiku.rag.converters.docling_local import DoclingLocalConverter
-    from haiku.rag.converters.docling_serve import DoclingServeConverter
-    from haiku.rag.store.models.document_item import extract_items
+    from reference_rag.chunkers.docling_local import DoclingLocalChunker
+    from reference_rag.chunkers.docling_serve import DoclingServeChunker
+    from reference_rag.converters.docling_local import DoclingLocalConverter
+    from reference_rag.converters.docling_serve import DoclingServeConverter
+    from reference_rag.store.models.document_item import extract_items
 
     config = get_config().model_copy(deep=True)
     config.processing.conversion_options.do_ocr = False
@@ -622,8 +622,8 @@ async def test_serve_chunker_accepts_picture_laden_docling(doclaynet_first_page_
     the docling-serve container's docling-core and the local one would
     surface as ``Input document document.json is not valid``.
     """
-    from haiku.rag.chunkers.docling_serve import DoclingServeChunker
-    from haiku.rag.converters.docling_serve import DoclingServeConverter
+    from reference_rag.chunkers.docling_serve import DoclingServeChunker
+    from reference_rag.converters.docling_serve import DoclingServeConverter
 
     config = AppConfig()
     config.processing.conversion_options.do_ocr = False
@@ -695,12 +695,12 @@ class TestDoclingServeChunkerRefResolution:
         ids=["unparseable", "index_out_of_range", "unknown_collection"],
     )
     def test_unresolvable_ref_yields_no_label(self, document, ref):
-        from haiku.rag.chunkers.docling_serve import _resolve_label_from_document
+        from reference_rag.chunkers.docling_serve import _resolve_label_from_document
 
         assert _resolve_label_from_document(ref, document) is None
 
     def test_resolvable_ref_yields_label(self, document):
-        from haiku.rag.chunkers.docling_serve import _resolve_label_from_document
+        from reference_rag.chunkers.docling_serve import _resolve_label_from_document
 
         assert _resolve_label_from_document("#/texts/0", document) == "paragraph"
 

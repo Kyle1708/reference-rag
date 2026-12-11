@@ -1,9 +1,9 @@
 import lancedb
 import pytest
 
-from haiku.rag.store.engine import Store
-from haiku.rag.store.models import DocumentItem
-from haiku.rag.store.repositories.document_item import DocumentItemRepository
+from reference_rag.store.engine import Store
+from reference_rag.store.models import DocumentItem
+from reference_rag.store.repositories.document_item import DocumentItemRepository
 
 
 async def _seed(repo: DocumentItemRepository, document_id: str) -> None:

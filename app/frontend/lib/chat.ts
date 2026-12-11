@@ -211,7 +211,7 @@ export async function runTurn(
 	return { finished: false, failure };
 }
 
-const DRAFT_KEY = "haiku.rag.draft.";
+const DRAFT_KEY = "reference-rag.draft.";
 
 export function loadDraft(sessionId: string): string {
 	try {
@@ -230,7 +230,7 @@ export function saveDraft(sessionId: string, text: string): void {
 	}
 }
 
-const DRAFT_IMAGES_KEY = "haiku.rag.draft-images.";
+const DRAFT_IMAGES_KEY = "reference-rag.draft-images.";
 
 export function loadDraftImages(sessionId: string): Attachment[] {
 	try {
@@ -273,7 +273,7 @@ export function giveBack(box: Draft, question: Draft): Draft {
 	};
 }
 
-const PENDING_KEY = "haiku.rag.pending.";
+const PENDING_KEY = "reference-rag.pending.";
 
 // The run a page started and has not settled, kept so a reload can still ask
 // the backend whether it was stored and give the question back.

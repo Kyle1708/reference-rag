@@ -3,17 +3,17 @@ from docling_core.types.doc.document import DoclingDocument, ImageRef, TableData
 from docling_core.types.doc.labels import DocItemLabel
 from PIL import Image as PILImage
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.documents import _store_document_with_chunks
-from haiku.rag.client.processing import ensure_chunks_embedded
-from haiku.rag.client.search import populate_image_data
-from haiku.rag.config.models import AppConfig
-from haiku.rag.store.models import Chunk, SearchResult
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.documents import _store_document_with_chunks
+from reference_rag.client.processing import ensure_chunks_embedded
+from reference_rag.client.search import populate_image_data
+from reference_rag.config.models import AppConfig
+from reference_rag.store.models import Chunk, SearchResult
 from tests.conftest import writing
 
 
 async def create_document_with_docling(
-    client: HaikuRAG, docling_doc: DoclingDocument, title: str
+    client: ReferenceRAG, docling_doc: DoclingDocument, title: str
 ):
     """Helper to create a document from a DoclingDocument using import_document."""
     chunks = await client.chunk(docling_doc)
@@ -96,7 +96,7 @@ async def test_table_expansion_includes_split_rows(temp_db_path, small_chunk_con
     """Verify that table expansion retrieves rows that were split into different chunks."""
     docling_doc = create_table_document()
 
-    async with HaikuRAG(temp_db_path, config=small_chunk_config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=small_chunk_config, create=True) as client:
         doc = await create_document_with_docling(client, docling_doc, "Table Test")
         assert doc.id is not None
 
@@ -139,7 +139,7 @@ async def test_list_expansion_includes_split_items(temp_db_path, small_chunk_con
     """Verify that list expansion retrieves items that were split into different chunks."""
     docling_doc = create_list_document()
 
-    async with HaikuRAG(temp_db_path, config=small_chunk_config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=small_chunk_config, create=True) as client:
         doc = await create_document_with_docling(client, docling_doc, "List Test")
         assert doc.id is not None
 
@@ -189,7 +189,7 @@ async def test_code_expansion_includes_adjacent_blocks(
     """Verify that code expansion retrieves adjacent code blocks split across chunks."""
     docling_doc = create_code_document()
 
-    async with HaikuRAG(temp_db_path, config=small_chunk_config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=small_chunk_config, create=True) as client:
         doc = await create_document_with_docling(client, docling_doc, "Code Test")
         assert doc.id is not None
 
@@ -253,7 +253,7 @@ async def test_text_expansion_includes_surrounding(temp_db_path):
         text="Fourth paragraph concludes the document with final thoughts.",
     )
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         document = await create_document_with_docling(client, doc, "Text Only")
         assert document.id is not None
 
@@ -273,7 +273,7 @@ async def test_expansion_preserves_metadata(temp_db_path, small_chunk_config):
     """Expansion should preserve document metadata."""
     docling_doc = create_table_document()
 
-    async with HaikuRAG(temp_db_path, config=small_chunk_config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=small_chunk_config, create=True) as client:
         doc = await create_document_with_docling(client, docling_doc, "Metadata Test")
         assert doc.id is not None
 
@@ -292,7 +292,7 @@ async def test_format_for_agent_output(temp_db_path, small_chunk_config):
     """format_for_agent should include source, type, and content sections."""
     docling_doc = create_table_document()
 
-    async with HaikuRAG(temp_db_path, config=small_chunk_config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=small_chunk_config, create=True) as client:
         doc = await create_document_with_docling(client, docling_doc, "Format Test")
         assert doc.id is not None
 
@@ -313,12 +313,12 @@ async def test_format_for_agent_output(temp_db_path, small_chunk_config):
 
 async def test_expand_context_single_item_document(temp_db_path):
     """Test expand_context with a single-item document."""
-    from haiku.rag.store.models.document import Document
+    from reference_rag.store.models.document import Document
 
     docling_doc = DoclingDocument(name="simple")
     docling_doc.add_text(label=DocItemLabel.PARAGRAPH, text="Simple test content")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         document = Document(content="Simple test content")
         document.set_docling(docling_doc)
         doc = await _store_document_with_chunks(
@@ -349,7 +349,7 @@ async def test_expand_context_single_item_document(temp_db_path):
 
 async def test_expand_context_no_refs_passes_through(temp_db_path):
     """Results without doc_item_refs pass through unexpanded."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # A search result with no doc_item_refs should pass through as-is
         search_results = [
             SearchResult(
@@ -384,7 +384,7 @@ This is paragraph three about topic B.
 This is paragraph four about topic C.
 """
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         doc = await client.create_document(
             content=markdown_content,
             uri="test://structured",
@@ -442,7 +442,7 @@ Second paragraph of methods section.
 First paragraph of results.
 """
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         doc = await client.create_document(
             content=markdown_content,
             uri="test://metadata-merge",
@@ -505,7 +505,7 @@ async def test_expand_context_no_base64_images(temp_db_path):
 
     docling_doc = create_picture_document()
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         doc = await create_document_with_docling(client, docling_doc, "Picture Test")
         assert doc.id is not None
 
@@ -530,7 +530,7 @@ async def test_expand_context_no_base64_images(temp_db_path):
 async def test_populate_image_data_leaves_a_picture_without_bytes_empty(
     temp_db_path,
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             create_picture_document(),
             [

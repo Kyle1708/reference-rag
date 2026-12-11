@@ -7,12 +7,12 @@ from datetime import UTC, datetime
 import lancedb
 import pytest
 
-from haiku.rag.store.engine import Store
-from haiku.rag.store.models.document import Document
-from haiku.rag.store.models.document_item import DocumentItem
-from haiku.rag.store.repositories import document as document_repository
-from haiku.rag.store.repositories.document import DocumentRepository
-from haiku.rag.store.repositories.document_item import DocumentItemRepository
+from reference_rag.store.engine import Store
+from reference_rag.store.models.document import Document
+from reference_rag.store.models.document_item import DocumentItem
+from reference_rag.store.repositories import document as document_repository
+from reference_rag.store.repositories.document import DocumentRepository
+from reference_rag.store.repositories.document_item import DocumentItemRepository
 from tests.conftest import run_with_lance_memory_pool
 
 
@@ -235,7 +235,7 @@ def test_document_get_docling_document():
 
     import json
 
-    from haiku.rag.store.compression import compress_json
+    from reference_rag.store.compression import compress_json
 
     document = Document(
         content="Test content",
@@ -268,7 +268,7 @@ def test_set_docling_keeps_page_sizes_without_images():
     from docling_core.types.doc.labels import DocItemLabel
     from PIL import Image
 
-    from haiku.rag.store.compression import decompress_json
+    from reference_rag.store.compression import decompress_json
 
     docling_doc = DoclingDocument(name="pages_test")
     docling_doc.add_text(label=DocItemLabel.PARAGRAPH, text="Hello world")
@@ -306,7 +306,7 @@ def test_compress_docling_dict_sources_match():
     from docling_core.types.doc.document import DoclingDocument, PageItem
     from docling_core.types.doc.labels import DocItemLabel
 
-    from haiku.rag.store.compression import compress_docling
+    from reference_rag.store.compression import compress_docling
 
     docling_doc = DoclingDocument(name="equivalence_test")
     docling_doc.add_text(label=DocItemLabel.PARAGRAPH, text="Hello world")
@@ -323,7 +323,7 @@ async def test_get_docling_data_loads_only_docling_columns(
     """get_docling_data returns docling blob without loading content."""
     import json
 
-    from haiku.rag.store.compression import compress_json
+    from reference_rag.store.compression import compress_json
 
     async with Store(temp_db_path, create=True) as store:
         doc_repo = DocumentRepository(store)
@@ -621,10 +621,10 @@ _UPDATE_OVER_POOL = """
 import asyncio, os, sys
 from pathlib import Path
 
-from haiku.rag.config.models import AppConfig
-from haiku.rag.store.engine import Store
-from haiku.rag.store.models.document import Document
-from haiku.rag.store.repositories.document import DocumentRepository
+from reference_rag.config.models import AppConfig
+from reference_rag.store.engine import Store
+from reference_rag.store.models.document import Document
+from reference_rag.store.repositories.document import DocumentRepository
 
 
 async def main():

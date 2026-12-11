@@ -2,8 +2,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from haiku.rag.app import HaikuRAGApp
-from haiku.rag.config.models import AppConfig, LanceDBConfig
+from reference_rag.app import ReferenceRAGApp
+from reference_rag.config.models import AppConfig, LanceDBConfig
 from tests.conftest import for_path
 from tests.store.minimal_database import openai_settings, seed_database
 
@@ -14,7 +14,7 @@ async def test_app_info_outputs(temp_db_path, capsys):
         openai_settings("1.2.3", query_prefix="Q: ", document_prefix="D: "),
     )
 
-    app = HaikuRAGApp(scope=for_path(temp_db_path))
+    app = ReferenceRAGApp(scope=for_path(temp_db_path))
     await app.info()
 
     out = capsys.readouterr().out
@@ -24,7 +24,7 @@ async def test_app_info_outputs(temp_db_path, capsys):
     # Rich may wrap long paths across lines — check with newlines stripped
     out_no_wrap = out.replace("\n", "")
     assert str(temp_db_path) in out_no_wrap
-    assert "haiku.rag version (db):" in out
+    assert "reference-rag version (db):" in out
     assert "embeddings: openai/text-embedding-3-small (dim: 3)" in out
     assert 'query prefix: "Q: "' in out
     assert 'document prefix: "D: "' in out
@@ -41,7 +41,7 @@ async def test_app_info_outputs(temp_db_path, capsys):
 
     # Package versions section
     assert "lancedb:" in out
-    assert "haiku.rag:" in out
+    assert "reference-rag:" in out
     assert "docling-document schema:" in out
     assert "pydantic-ai:" in out
 
@@ -67,7 +67,7 @@ async def test_app_info_with_vector_index(temp_db_path, capsys, index_name):
         "vector", config=IvfPq(distance_type="cosine"), name=index_name
     )
 
-    app = HaikuRAGApp(scope=for_path(temp_db_path))
+    app = ReferenceRAGApp(scope=for_path(temp_db_path))
     await app.info()
 
     out = capsys.readouterr().out
@@ -86,7 +86,7 @@ async def test_app_info_with_vector_index(temp_db_path, capsys, index_name):
 async def test_app_info_opens_a_named_remote_database(database_name):
     """`info` opens the URI of a configured database, selected by name or as the
     sole entry."""
-    from haiku.rag.client.scope import DatabaseScope
+    from reference_rag.client.scope import DatabaseScope
 
     config = AppConfig(
         lancedb=LanceDBConfig(
@@ -95,13 +95,13 @@ async def test_app_info_opens_a_named_remote_database(database_name):
         )
     )
     scope = DatabaseScope.resolve(config, database_name=database_name)
-    app = HaikuRAGApp(scope=scope, config=config)
+    app = ReferenceRAGApp(scope=scope, config=config)
 
     assert app._is_local is False
     assert app._location == "s3://bucket/papers.lancedb"
 
     with patch(
-        "haiku.rag.store.info.connect_lancedb", new_callable=AsyncMock
+        "reference_rag.store.info.connect_lancedb", new_callable=AsyncMock
     ) as mock_connect:
         mock_db = mock_connect.return_value
         mock_list_result = MagicMock()
@@ -116,14 +116,14 @@ async def test_app_info_opens_a_named_remote_database(database_name):
 async def test_app_doctor_opens_a_named_remote_database():
     """`run_doctor` is handed the database's location, not the configuration
     naming the set."""
-    from haiku.rag.client.scope import DatabaseScope
+    from reference_rag.client.scope import DatabaseScope
 
     config = AppConfig(
         lancedb=LanceDBConfig(databases={"papers": "s3://bucket/papers.lancedb"})
     )
-    app = HaikuRAGApp(scope=DatabaseScope.resolve(config, database_name="papers"))
+    app = ReferenceRAGApp(scope=DatabaseScope.resolve(config, database_name="papers"))
 
-    with patch("haiku.rag.doctor.run_doctor", new_callable=AsyncMock) as run:
+    with patch("reference_rag.doctor.run_doctor", new_callable=AsyncMock) as run:
         run.return_value = MagicMock(checks=[], ok=True, duplicates=None)
         await app.doctor()
 
@@ -135,13 +135,13 @@ async def test_app_info_with_missing_document_items_table(temp_db_path, capsys):
     when a required table is absent (as for a DB created before 0.40.0)."""
     await seed_database(temp_db_path, openai_settings("0.39.0"), with_items=False)
 
-    app = HaikuRAGApp(scope=for_path(temp_db_path))
+    app = ReferenceRAGApp(scope=for_path(temp_db_path))
     await app.info()
 
     out = capsys.readouterr().out
 
     # Core stats should still be reported
-    assert "haiku.rag version (db): 0.39.0" in out
+    assert "reference-rag version (db): 0.39.0" in out
     assert "documents: 1" in out
     assert "chunks: 1" in out
 
@@ -156,12 +156,12 @@ async def test_app_info_with_missing_document_items_table(temp_db_path, capsys):
 async def test_app_info_lists_pending_migrations(temp_db_path, capsys):
     await seed_database(temp_db_path, openai_settings("0.70.0"))
 
-    app = HaikuRAGApp(scope=for_path(temp_db_path))
+    app = ReferenceRAGApp(scope=for_path(temp_db_path))
     await app.info()
 
     out = capsys.readouterr().out
     assert "migration(s) pending." in out
-    assert "haiku-rag migrate" in out
+    assert "reference-rag migrate" in out
     assert "0.75.0:" in out
 
 
@@ -170,11 +170,11 @@ async def test_app_info_without_a_recorded_version(temp_db_path, capsys):
     del settings["version"]
     await seed_database(temp_db_path, settings)
 
-    app = HaikuRAGApp(scope=for_path(temp_db_path))
+    app = ReferenceRAGApp(scope=for_path(temp_db_path))
     await app.info()
 
     out = capsys.readouterr().out
-    assert "haiku.rag version (db): 0.0.0" in out
+    assert "reference-rag version (db): 0.0.0" in out
     assert "uvx --from haiku.rag==0.111.1 haiku-rag migrate" in out
     assert "Database is up to date." not in out
 
@@ -186,12 +186,12 @@ async def test_app_info_reports_up_to_date(temp_db_path, capsys):
 
     await seed_database(
         temp_db_path,
-        openai_settings(metadata.version("haiku.rag-slim")),
+        openai_settings(metadata.version("reference-rag-slim")),
         with_document=False,
         chunks=0,
     )
 
-    app = HaikuRAGApp(scope=for_path(temp_db_path))
+    app = ReferenceRAGApp(scope=for_path(temp_db_path))
     await app.info()
 
     out = capsys.readouterr().out
@@ -207,9 +207,9 @@ async def test_app_init_skips_exists_check_for_remote(tmp_path):
             storage_options={"endpoint": "http://localhost:9000"},
         )
     )
-    app = HaikuRAGApp(scope=for_path(None, config), config=config)
+    app = ReferenceRAGApp(scope=for_path(None, config), config=config)
 
-    with patch("haiku.rag.app.HaikuRAG") as mock_client_cls:
+    with patch("reference_rag.app.ReferenceRAG") as mock_client_cls:
         mock_client = AsyncMock()
         covering = mock_client_cls._covering.return_value
         covering.__aenter__ = AsyncMock(return_value=mock_client)
@@ -227,9 +227,9 @@ async def test_app_history_skips_exists_check_for_remote(tmp_path):
             storage_options={"endpoint": "http://localhost:9000"},
         )
     )
-    app = HaikuRAGApp(scope=for_path(None, config), config=config)
+    app = ReferenceRAGApp(scope=for_path(None, config), config=config)
 
-    with patch("haiku.rag.store.engine.Store") as mock_store_cls:
+    with patch("reference_rag.store.engine.Store") as mock_store_cls:
         mock_store = AsyncMock()
         mock_store.list_table_versions = AsyncMock(return_value=[])
         mock_store.list_tags = AsyncMock(return_value={})
@@ -245,7 +245,7 @@ async def test_app_tag_rendering_escapes_markup(tmp_path):
     literal text in tag list and history, not be interpreted by Rich."""
     from rich.console import Console
 
-    from haiku.rag.store.engine import TagInfo
+    from reference_rag.store.engine import TagInfo
 
     config = AppConfig(
         lancedb=LanceDBConfig(
@@ -253,13 +253,13 @@ async def test_app_tag_rendering_escapes_markup(tmp_path):
             storage_options={"endpoint": "http://localhost:9000"},
         )
     )
-    app = HaikuRAGApp(scope=for_path(None, config), config=config)
+    app = ReferenceRAGApp(scope=for_path(None, config), config=config)
     app.console = Console(record=True, width=200)
 
     hostile = "[red]release[/red]"
     tags = {hostile: TagInfo(tables={"documents": 1}, missing_tables=[])}
 
-    with patch("haiku.rag.store.engine.Store") as mock_store_cls:
+    with patch("reference_rag.store.engine.Store") as mock_store_cls:
         mock_store = AsyncMock()
         mock_store.list_tags = AsyncMock(return_value=tags)
         mock_store.list_table_versions = AsyncMock(
@@ -286,10 +286,10 @@ async def test_app_history_survives_tag_annotation_failure(tmp_path):
             storage_options={"endpoint": "http://localhost:9000"},
         )
     )
-    app = HaikuRAGApp(scope=for_path(None, config), config=config)
+    app = ReferenceRAGApp(scope=for_path(None, config), config=config)
     app.console = Console(record=True, width=200)
 
-    with patch("haiku.rag.store.engine.Store") as mock_store_cls:
+    with patch("reference_rag.store.engine.Store") as mock_store_cls:
         mock_store = AsyncMock()
         mock_store.list_tags = AsyncMock(side_effect=RuntimeError("tags boom"))
         mock_store.list_table_versions = AsyncMock(

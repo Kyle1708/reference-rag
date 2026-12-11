@@ -15,7 +15,7 @@ from evaluations.benchmark import (
 )
 from evaluations.config import DatasetSpec
 from evaluations.qa import run_qa_benchmark
-from haiku.rag.config.models import AppConfig, ModelConfig
+from reference_rag.config.models import AppConfig, ModelConfig
 from tests.specs import stub_spec
 
 
@@ -510,7 +510,7 @@ class TestLoadConfig:
             _load_config(tmp_path / "nonexistent.yaml")
 
     def test_none_falls_back_to_find_config(self, tmp_path: Path) -> None:
-        config_file = tmp_path / "haiku.rag.yaml"
+        config_file = tmp_path / "reference-rag.yaml"
         config_file.write_text("search:\n  limit: 99\n")
         with patch("evaluations.benchmark.find_config_file", return_value=config_file):
             config = _load_config(None)
@@ -546,7 +546,7 @@ class TestRunQaBenchmarkJudgeModel:
 
         mock_get_model.assert_any_call(judge_model or DEFAULT_JUDGE_MODEL, AppConfig())
         # The capability manages its own client, so the QA runner opens none.
-        assert not hasattr(qa_module, "HaikuRAG")
+        assert not hasattr(qa_module, "ReferenceRAG")
 
     def test_pinned_judge_avoids_greedy_decoding(self) -> None:
         from evaluations.experiment import DEFAULT_JUDGE_MODEL
@@ -560,7 +560,7 @@ class TestRunQaBenchmarkJudgeModel:
 async def test_a_db_path_beside_configured_databases_is_refused(tmp_path) -> None:
     """`--db` places the database where the configuration places none; beside
     `lancedb.databases` the run refuses before touching anything."""
-    from haiku.rag.config.models import LanceDBConfig
+    from reference_rag.config.models import LanceDBConfig
 
     config = AppConfig(
         lancedb=LanceDBConfig(databases={"alpha": str(tmp_path / "a.lancedb")})
@@ -744,7 +744,7 @@ class TestRetrievalTarget:
         self, tmp_path: Path
     ) -> None:
         from evaluations.benchmark import run_retrieval_benchmark
-        from haiku.rag.store.models.chunk import SearchResult
+        from reference_rag.store.models.chunk import SearchResult
 
         searches: list[dict] = []
 
@@ -766,8 +766,8 @@ class TestRetrievalTarget:
                 )
 
         fake = FakeRag()
-        with patch("evaluations.retrieval.HaikuRAG") as mock_haiku:
-            mock_haiku.return_value.__aenter__.return_value = fake
+        with patch("evaluations.retrieval.ReferenceRAG") as mock_reference:
+            mock_reference.return_value.__aenter__.return_value = fake
             result = await run_retrieval_benchmark(
                 self._spec(),
                 AppConfig(),
@@ -798,10 +798,10 @@ class TestRetrievalTarget:
 
         db = tmp_path / "test.lancedb"
         with (
-            patch("evaluations.retrieval.HaikuRAG") as mock_haiku,
+            patch("evaluations.retrieval.ReferenceRAG") as mock_reference,
             patch.object(EvalDataset, "evaluate", capture),
         ):
-            mock_haiku.return_value.__aenter__.return_value = FakeRag()
+            mock_reference.return_value.__aenter__.return_value = FakeRag()
             await run_retrieval_benchmark(self._spec(), AppConfig(), db_path=db)
 
         assert recorded["db_path"] == str(db)
@@ -809,7 +809,7 @@ class TestRetrievalTarget:
 
     async def test_ranks_each_document_once(self, tmp_path: Path) -> None:
         from evaluations.benchmark import run_retrieval_benchmark
-        from haiku.rag.store.models.chunk import SearchResult
+        from reference_rag.store.models.chunk import SearchResult
 
         def _result(uri: str, score: float) -> SearchResult:
             return SearchResult(content="x", score=score, document_uri=uri)
@@ -823,8 +823,8 @@ class TestRetrievalTarget:
                     _result("uri-x", 0.7),
                 ]
 
-        with patch("evaluations.retrieval.HaikuRAG") as mock_haiku:
-            mock_haiku.return_value.__aenter__.return_value = FakeRag()
+        with patch("evaluations.retrieval.ReferenceRAG") as mock_reference:
+            mock_reference.return_value.__aenter__.return_value = FakeRag()
             result = await run_retrieval_benchmark(
                 self._spec(), AppConfig(), db_path=tmp_path / "test.lancedb"
             )
@@ -913,7 +913,7 @@ async def test_population_refuses_a_configured_set():
 
     from evaluations.benchmark import evaluate_dataset
     from evaluations.datasets import DATASETS
-    from haiku.rag.config.models import AppConfig, LanceDBConfig
+    from reference_rag.config.models import AppConfig, LanceDBConfig
 
     spec = next(iter(DATASETS.values()))
     config = AppConfig(

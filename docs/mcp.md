@@ -1,6 +1,6 @@
 # Model context protocol (MCP)
 
-The MCP server exposes `haiku.rag` as MCP tools for compatible MCP clients like Claude Desktop.
+The MCP server exposes `reference-rag` as MCP tools for compatible MCP clients like Claude Desktop.
 
 ## Starting MCP server
 
@@ -8,16 +8,16 @@ The MCP server supports Streamable HTTP and stdio transports:
 
 ```bash
 # Default streamable HTTP transport on 127.0.0.1:8001
-haiku-rag mcp
+reference-rag mcp
 
 # Custom port
-haiku-rag mcp --port 9000
+reference-rag mcp --port 9000
 
 # Bind to all interfaces (e.g. inside a container)
-haiku-rag mcp --host 0.0.0.0 --port 8001
+reference-rag mcp --host 0.0.0.0 --port 8001
 
 # stdio transport (for Claude Desktop)
-haiku-rag mcp --stdio
+reference-rag mcp --stdio
 
 ```
 
@@ -31,18 +31,18 @@ to the host only (`-p 127.0.0.1:8001:8001`), and put an authenticating proxy
 in front of the server before exposing it further.
 
 The server opens the database read-only. Ingestion goes through the CLI
-(`haiku-rag add`, `add-src`, `delete`) or [`haiku-ingester`](ingester/index.md).
+(`reference-rag add`, `add-src`, `delete`) or [`reference-rag-ingester`](ingester/index.md).
 
 ## Collections
 
 With several databases in `lancedb.databases`, the server covers all of
-them, as `haiku-rag search` does. Search results name theirs on a
+them, as `reference-rag search` does. Search results name theirs on a
 `Collection:` line, and documents in their `source` field. `sources` on
 `search_documents`, `search_documents_by_image`, `list_documents` and
 `execute_code` restricts a call to a subset. `source` on `get_document`,
 `get_document_outline` and `get_document_section` names the database holding
 the document. A name the server does not cover is an error.
-`haiku-rag --db-name NAME mcp` serves one. See
+`reference-rag --db-name NAME mcp` serves one. See
 [Multiple databases](configuration/multiple-databases.md).
 
 ## Claude Code
@@ -51,22 +51,22 @@ The repository ships a plugin that registers the server and a skill telling
 Claude when and how to use it:
 
 ```bash
-claude plugin marketplace add ggozad/haiku.rag
-claude plugin install haiku-rag
+claude plugin marketplace add Kyle1708/reference-rag
+claude plugin install reference-rag
 ```
 
-The plugin runs `haiku-rag mcp --stdio`, so `haiku-rag` must be on the PATH
+The plugin runs `reference-rag mcp --stdio`, so `reference-rag` must be on the PATH
 and the configuration decides the database. The skill pre-approves every tool
-and is also invocable as `/haiku-rag`. To register the server without the
+and is also invocable as `/reference-rag`. To register the server without the
 plugin:
 
 ```bash
-claude mcp add haiku-rag -- haiku-rag mcp --stdio
+claude mcp add reference-rag -- reference-rag mcp --stdio
 ```
 
-The skill works with that registration too: copy `plugins/haiku-rag/skills/haiku-rag`
+The skill works with that registration too: copy `plugins/reference-rag/skills/reference-rag`
 into `~/.claude/skills/` and change the tool prefix in its `allowed-tools` from
-`mcp__plugin_haiku-rag_haiku-rag__` to `mcp__haiku-rag__`.
+`mcp__plugin_reference-rag_reference-rag__` to `mcp__reference-rag__`.
 
 ## Codex
 
@@ -74,20 +74,20 @@ The repository's Codex plugin registers the server and installs the same Agent
 Skill:
 
 ```bash
-codex plugin marketplace add ggozad/haiku.rag
-codex plugin add haiku-rag@haiku-rag
+codex plugin marketplace add Kyle1708/reference-rag
+codex plugin add reference-rag@reference-rag
 ```
 
-The plugin runs `haiku-rag mcp --stdio`, so `haiku-rag` must be on the PATH.
-Invoke the skill as `$haiku-rag`. Codex can also select it automatically from
+The plugin runs `reference-rag mcp --stdio`, so `reference-rag` must be on the PATH.
+Invoke the skill as `$reference-rag`. Codex can also select it automatically from
 its description. To register the server without the plugin:
 
 ```bash
-codex mcp add haiku-rag -- haiku-rag mcp --stdio
+codex mcp add reference-rag -- reference-rag mcp --stdio
 ```
 
 The skill works with that registration too: copy
-`plugins/haiku-rag/skills/haiku-rag` into `~/.agents/skills/`.
+`plugins/reference-rag/skills/reference-rag` into `~/.agents/skills/`.
 The `allowed-tools` field supplies Claude Code's tool pre-approval and may be
 ignored by other Agent Skills clients. Codex configures MCP tool approvals
 separately in `config.toml`.
@@ -99,8 +99,8 @@ Add to your Claude Desktop configuration (`claude_desktop_config.json`):
 ```json
 {
   "mcpServers": {
-    "haiku-rag": {
-      "command": "haiku-rag",
+    "reference-rag": {
+      "command": "reference-rag",
       "args": ["mcp", "--stdio"]
     }
   }
@@ -112,8 +112,8 @@ With a custom database path:
 ```json
 {
   "mcpServers": {
-    "haiku-rag": {
-      "command": "haiku-rag",
+    "reference-rag": {
+      "command": "reference-rag",
       "args": ["mcp", "--stdio", "--db", "/path/to/database.lancedb"]
     }
   }

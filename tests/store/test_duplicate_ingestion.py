@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.store.models.document import Document
+from reference_rag.client import ReferenceRAG
+from reference_rag.store.models.document import Document
 
 
 @pytest.mark.vcr()
@@ -16,7 +16,7 @@ async def test_concurrent_same_uri_ingestion_creates_single_document(temp_db_pat
     the atomic re-check under the lock turns the loser into an update instead of
     a second insert (LanceDB has no unique constraint on `uri`).
     """
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir) / "dup.txt"
             temp_path.write_text("Duplicate ingestion regression content.")

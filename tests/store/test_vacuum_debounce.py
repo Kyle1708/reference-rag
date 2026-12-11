@@ -2,11 +2,11 @@ import asyncio
 
 import pytest
 
-import haiku.rag.client.session as session_mod
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.documents import _refresh_doc_metadata
-from haiku.rag.config import get_config
-from haiku.rag.store.models.chunk import Chunk
+import reference_rag.client.session as session_mod
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.documents import _refresh_doc_metadata
+from reference_rag.config import get_config
+from reference_rag.store.models.chunk import Chunk
 from tests.conftest import writing
 from tests.documents import docling_doc
 from tests.locks import ObservedLock, assert_waiting_for_lock
@@ -18,7 +18,7 @@ async def test_schedule_vacuum_is_debounced(temp_db_path, monkeypatch):
     t = {"now": 1000.0}
     monkeypatch.setattr(session_mod, "monotonic", lambda: t["now"])
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         calls: list[int] = []
 
         async def fake_vacuum(*_a, **_k):
@@ -44,7 +44,7 @@ async def test_debounced_writes_still_collapse_on_close(temp_db_path, monkeypatc
     monkeypatch.setattr(session_mod, "monotonic", lambda: t["now"])
     calls: list[int] = []
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
 
         async def fake_vacuum(*_a, **_k):
             calls.append(1)
@@ -65,7 +65,7 @@ async def test_metadata_refresh_sweep_schedules_vacuum(temp_db_path):
     short-circuit) writes document_meta and must still schedule the (debounced)
     vacuum, so that tiny churn gets reclaimed instead of accumulating."""
     dim = get_config().embeddings.model.vector_dim
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc("d", "body"),
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -90,7 +90,7 @@ async def test_metadata_refresh_waits_for_write_lock(temp_db_path, monkeypatch):
     it cannot land inside another writer's critical section (e.g. between
     create_tag's version snapshot and its per-table tag creation)."""
     dim = get_config().embeddings.model.vector_dim
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc("d", "body"),
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -125,7 +125,7 @@ async def test_every_write_is_recorded(temp_db_path, monkeypatch, auto_vacuum):
     config.storage.auto_vacuum = auto_vacuum
     dim = config.embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         session = client._session
         scheduled: list[int] = []
         monkeypatch.setattr(session, "schedule_vacuum", lambda: scheduled.append(1))

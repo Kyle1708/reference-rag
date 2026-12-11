@@ -1,4 +1,4 @@
-"""haiku-ingester CLI: exercises every subcommand via CliRunner with
+"""reference-rag-ingester CLI: exercises every subcommand via CliRunner with
 IngesterApp / open_queue patched out so no real ingestion runs."""
 
 import subprocess
@@ -12,22 +12,25 @@ import yaml
 from sqlalchemy.engine import make_url
 from typer.testing import CliRunner
 
-from haiku.rag.config import AppConfig, QueueConfig
-from haiku.rag.config.models import LanceDBConfig
-from haiku.rag.ingester.app import BatchProgress, BatchReport, FailedDatabase
-from haiku.rag.ingester.batch import (
+from reference_rag.config import AppConfig, QueueConfig
+from reference_rag.config.models import LanceDBConfig
+from reference_rag.ingester.app import BatchProgress, BatchReport, FailedDatabase
+from reference_rag.ingester.batch import (
     BatchChange,
     BatchDryRunReport,
     BatchManifest,
     BatchSourceSummary,
 )
-from haiku.rag.ingester.cli import _cli as cli
-from haiku.rag.ingester.cli import _resolve_queue_config
-from haiku.rag.ingester.cli import cli as ingester_cli
-from haiku.rag.ingester.exceptions import DuplicateSourceError, NoDatabaseStartedError
-from haiku.rag.ingester.queue.db import SCHEMA_VERSION
-from haiku.rag.ingester.queue.models import JobOp, JobStatus
-from haiku.rag.store.exceptions import (
+from reference_rag.ingester.cli import _cli as cli
+from reference_rag.ingester.cli import _resolve_queue_config
+from reference_rag.ingester.cli import cli as ingester_cli
+from reference_rag.ingester.exceptions import (
+    DuplicateSourceError,
+    NoDatabaseStartedError,
+)
+from reference_rag.ingester.queue.db import SCHEMA_VERSION
+from reference_rag.ingester.queue.models import JobOp, JobStatus
+from reference_rag.store.exceptions import (
     AmbiguousDatabaseError,
     ConfigMismatchError,
     MigrationRequiredError,
@@ -50,7 +53,7 @@ def test_importing_ingester_cli_does_not_load_heavy_dependencies():
         [
             sys.executable,
             "-c",
-            "import haiku.rag.ingester.cli, sys; "
+            "import reference_rag.ingester.cli, sys; "
             "loaded = {'lancedb', 'pyarrow', 'pydantic_ai'} & sys.modules.keys(); "
             "assert not loaded, loaded",
         ],
@@ -77,7 +80,7 @@ def _config_with_queue(queue: QueueConfig):
 def _fake_app(report: BatchReport, monkeypatch) -> AsyncMock:
     fake = AsyncMock()
     fake.run_batch.return_value = report
-    monkeypatch.setattr("haiku.rag.ingester.app.IngesterApp", lambda **_: fake)
+    monkeypatch.setattr("reference_rag.ingester.app.IngesterApp", lambda **_: fake)
     return fake
 
 
@@ -114,14 +117,14 @@ def _manifest() -> BatchManifest:
 def _fake_dry_run_app(report: BatchDryRunReport, monkeypatch) -> AsyncMock:
     fake = AsyncMock()
     fake.run_batch_dry_run.return_value = report
-    monkeypatch.setattr("haiku.rag.ingester.app.IngesterApp", lambda **_: fake)
+    monkeypatch.setattr("reference_rag.ingester.app.IngesterApp", lambda **_: fake)
     return fake
 
 
 def _fake_manifest_app(report: BatchReport, monkeypatch) -> AsyncMock:
     fake = AsyncMock()
     fake.run_batch_from_manifest.return_value = report
-    monkeypatch.setattr("haiku.rag.ingester.app.IngesterApp", lambda **_: fake)
+    monkeypatch.setattr("reference_rag.ingester.app.IngesterApp", lambda **_: fake)
     return fake
 
 
@@ -130,17 +133,17 @@ def _write_manifest(path) -> None:
 
 
 def test_a_server_queue_without_a_namespace_exits_one(tmp_path, monkeypatch, capsys):
-    config_file = tmp_path / "haiku.rag.yaml"
+    config_file = tmp_path / "reference-rag.yaml"
     config_file.write_text(
         "ingester:\n  queue:\n    dburi: postgresql+asyncpg://u:p@host/db\n"
         "  databases:\n"
-        f"    haiku.rag: {{sources: [{{type: fs, root: {tmp_path}}}]}}\n"
+        f"    reference-rag: {{sources: [{{type: fs, root: {tmp_path}}}]}}\n"
     )
-    import haiku.rag.config as config_module
+    import reference_rag.config as config_module
 
     monkeypatch.setattr(config_module, "_config", None)
-    monkeypatch.setattr(sys, "argv", ["haiku-ingester", "run-batch"])
-    monkeypatch.setenv("HAIKU_RAG_CONFIG_PATH", str(config_file))
+    monkeypatch.setattr(sys, "argv", ["reference-rag-ingester", "run-batch"])
+    monkeypatch.setenv("REFERENCE_RAG_CONFIG_PATH", str(config_file))
 
     with pytest.raises(SystemExit) as exit_info:
         ingester_cli()
@@ -196,9 +199,9 @@ def test_run_batch_passes_progress_callback_when_enabled(monkeypatch):
         return BatchReport(succeeded=1, dead=0)
 
     fake.run_batch.side_effect = _run_batch
-    monkeypatch.setattr("haiku.rag.ingester.app.IngesterApp", lambda **_: fake)
+    monkeypatch.setattr("reference_rag.ingester.app.IngesterApp", lambda **_: fake)
     monkeypatch.setattr(
-        "haiku.rag.ingester.cli._batch_progress",
+        "reference_rag.ingester.cli._batch_progress",
         lambda _: _progress_context(lambda snapshot: None),
     )
 
@@ -371,9 +374,9 @@ def test_run_batch_manifest_passes_progress_callback(monkeypatch, tmp_path):
         return BatchReport(succeeded=1, dead=0)
 
     fake.run_batch_from_manifest.side_effect = _run_manifest
-    monkeypatch.setattr("haiku.rag.ingester.app.IngesterApp", lambda **_: fake)
+    monkeypatch.setattr("reference_rag.ingester.app.IngesterApp", lambda **_: fake)
     monkeypatch.setattr(
-        "haiku.rag.ingester.cli._batch_progress",
+        "reference_rag.ingester.cli._batch_progress",
         lambda _: _progress_context(lambda snapshot: None),
     )
 
@@ -389,7 +392,7 @@ def test_run_batch_manifest_reports_validation_error(monkeypatch, tmp_path):
     _write_manifest(manifest_path)
     fake = AsyncMock()
     fake.run_batch_from_manifest.side_effect = ValueError("bad manifest")
-    monkeypatch.setattr("haiku.rag.ingester.app.IngesterApp", lambda **_: fake)
+    monkeypatch.setattr("reference_rag.ingester.app.IngesterApp", lambda **_: fake)
 
     result = runner.invoke(cli, ["run-batch", "--manifest", str(manifest_path)])
 
@@ -455,7 +458,7 @@ def test_resolve_queue_config_keeps_dburi_when_path_override_present(tmp_path):
 
 def test_serve_invokes_app(monkeypatch):
     fake = AsyncMock()
-    monkeypatch.setattr("haiku.rag.ingester.app.IngesterApp", lambda **_: fake)
+    monkeypatch.setattr("reference_rag.ingester.app.IngesterApp", lambda **_: fake)
 
     result = runner.invoke(cli, ["serve", "--no-api"])
 
@@ -471,7 +474,7 @@ def test_serve_passes_host_and_port(monkeypatch):
         captured.update(kwargs)
         return fake
 
-    monkeypatch.setattr("haiku.rag.ingester.app.IngesterApp", _capture)
+    monkeypatch.setattr("reference_rag.ingester.app.IngesterApp", _capture)
 
     result = runner.invoke(cli, ["serve", "--host", "0.0.0.0", "--port", "9999"])
 
@@ -498,7 +501,7 @@ def test_serve_passes_root_path(monkeypatch):
         captured.update(kwargs)
         return fake
 
-    monkeypatch.setattr("haiku.rag.ingester.app.IngesterApp", _capture)
+    monkeypatch.setattr("reference_rag.ingester.app.IngesterApp", _capture)
 
     result = runner.invoke(cli, ["serve", "--root-path", "/ingester/"])
 
@@ -514,7 +517,7 @@ def _captured_app(monkeypatch) -> dict:
         captured.update(kwargs)
         return AsyncMock()
 
-    monkeypatch.setattr("haiku.rag.ingester.app.IngesterApp", _capture)
+    monkeypatch.setattr("reference_rag.ingester.app.IngesterApp", _capture)
     return captured
 
 
@@ -536,27 +539,27 @@ def test_serve_records_a_symlinked_configuration_file_as_the_link(
 ):
     target = tmp_path / "v1.yaml"
     target.write_text("{}", encoding="utf-8")
-    link = tmp_path / "haiku.rag.yaml"
+    link = tmp_path / "reference-rag.yaml"
     link.symlink_to(target)
     monkeypatch.chdir(tmp_path)
     captured = _captured_app(monkeypatch)
 
-    result = runner.invoke(cli, ["--config", "haiku.rag.yaml", "serve", "--no-api"])
+    result = runner.invoke(cli, ["--config", "reference-rag.yaml", "serve", "--no-api"])
 
     assert result.exit_code == 0
     assert captured["config_path"] == link
 
 
 def test_serve_records_the_configuration_file_it_found(tmp_path, monkeypatch):
-    (tmp_path / "haiku.rag.yaml").write_text("{}", encoding="utf-8")
+    (tmp_path / "reference-rag.yaml").write_text("{}", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("HAIKU_RAG_CONFIG_PATH", raising=False)
+    monkeypatch.delenv("REFERENCE_RAG_CONFIG_PATH", raising=False)
     captured = _captured_app(monkeypatch)
 
     result = runner.invoke(cli, ["serve", "--no-api", "--port", "9999"])
 
     assert result.exit_code == 0
-    assert captured["config_path"] == tmp_path / "haiku.rag.yaml"
+    assert captured["config_path"] == tmp_path / "reference-rag.yaml"
     assert captured["api_overrides"] == {"port": 9999}
 
 
@@ -602,7 +605,7 @@ def test_queue_init_dburi_migrates_the_named_queue(tmp_path):
 
 def test_queue_migrate_reads_dburi_from_the_environment(tmp_path, monkeypatch):
     db_path = tmp_path / "named.db"
-    monkeypatch.setenv("HAIKU_RAG_QUEUE_DBURI", f"sqlite+aiosqlite:///{db_path}")
+    monkeypatch.setenv("REFERENCE_RAG_QUEUE_DBURI", f"sqlite+aiosqlite:///{db_path}")
     result = runner.invoke(cli, ["queue", "migrate"])
 
     assert result.exit_code == 0
@@ -636,7 +639,7 @@ def test_queue_migrate_refuses_a_newer_schema(tmp_path, monkeypatch, capsys):
     with closing(sqlite3.connect(db_path)) as db, db:
         db.execute("UPDATE schema_version SET version = 99")
     monkeypatch.setattr(
-        sys, "argv", ["haiku-ingester", "queue", "migrate", "--queue", str(db_path)]
+        sys, "argv", ["reference-rag-ingester", "queue", "migrate", "--queue", str(db_path)]
     )
 
     with pytest.raises(SystemExit) as exit_info:
@@ -648,8 +651,8 @@ def test_queue_migrate_refuses_a_newer_schema(tmp_path, monkeypatch, capsys):
 
 
 def test_queue_target_masks_dburi_password():
-    from haiku.rag.config import QueueConfig
-    from haiku.rag.ingester.cli import _queue_target
+    from reference_rag.config import QueueConfig
+    from reference_rag.ingester.cli import _queue_target
 
     target = _queue_target(
         QueueConfig(dburi="postgresql+asyncpg://user:secret@host:5432/db")
@@ -663,7 +666,7 @@ def test_queue_target_masks_dburi_password():
 
 
 def test_load_config_with_explicit_path(tmp_path):
-    from haiku.rag.ingester.cli import _load_config_with_override
+    from reference_rag.ingester.cli import _load_config_with_override
 
     config_file = tmp_path / "test.yaml"
     config_file.write_text("embeddings:\n  model:\n    provider: ollama\n")
@@ -673,9 +676,9 @@ def test_load_config_with_explicit_path(tmp_path):
 
 
 def test_load_config_falls_back_to_default(monkeypatch):
-    from haiku.rag.ingester.cli import _load_config_with_override, get_config
+    from reference_rag.ingester.cli import _load_config_with_override, get_config
 
-    monkeypatch.setattr("haiku.rag.ingester.cli.find_config_file", lambda _: None)
+    monkeypatch.setattr("reference_rag.ingester.cli.find_config_file", lambda _: None)
 
     config = _load_config_with_override(None)
     assert config == get_config()
@@ -701,11 +704,11 @@ def test_load_config_falls_back_to_default(monkeypatch):
     ids=lambda e: type(e).__name__,
 )
 def test_cli_entry_point_exits_cleanly_on_known_errors(monkeypatch, capsys, error):
-    from haiku.rag.ingester.cli import cli as cli_entry
+    from reference_rag.ingester.cli import cli as cli_entry
 
-    monkeypatch.setattr("haiku.rag.ingester.cli._cli", MagicMock(side_effect=error))
-    monkeypatch.setattr("haiku.rag.ingester.cli.configure_cli_logging", lambda: None)
-    monkeypatch.setattr("haiku.rag.telemetry.configure", lambda **_: None)
+    monkeypatch.setattr("reference_rag.ingester.cli._cli", MagicMock(side_effect=error))
+    monkeypatch.setattr("reference_rag.ingester.cli.configure_cli_logging", lambda: None)
+    monkeypatch.setattr("reference_rag.telemetry.configure", lambda **_: None)
 
     with pytest.raises(SystemExit) as exc_info:
         cli_entry()
@@ -719,7 +722,7 @@ class TestPlacingTheIngesterDatabases:
 
     @staticmethod
     def _app(config: AppConfig, database_name=None):
-        from haiku.rag.ingester.app import IngesterApp
+        from reference_rag.ingester.app import IngesterApp
 
         return IngesterApp(config=config, database_name=database_name)
 
@@ -781,7 +784,7 @@ class TestPlacingTheIngesterDatabases:
         assert list(self._placed(self._app(config))) == ["wiki"]
 
     async def test_without_ingested_databases_a_batch_is_refused(self, tmp_path):
-        from haiku.rag.ingester.exceptions import NothingToIngestError
+        from reference_rag.ingester.exceptions import NothingToIngestError
 
         config = AppConfig(
             lancedb=LanceDBConfig(
@@ -825,7 +828,7 @@ class TestPlacingTheIngesterDatabases:
     def test_two_spellings_of_one_location_are_refused(
         self, tmp_path, monkeypatch, spellings, existing
     ):
-        from haiku.rag.store.exceptions import AmbiguousDatabaseError
+        from reference_rag.store.exceptions import AmbiguousDatabaseError
 
         monkeypatch.chdir(tmp_path)
         if existing:
@@ -846,7 +849,7 @@ class TestPlacingTheIngesterDatabases:
         assert list(self._placed(app)) == ["b"]
 
     def test_a_shared_location_is_refused_whatever_is_selected(self, tmp_path):
-        from haiku.rag.store.exceptions import AmbiguousDatabaseError
+        from reference_rag.store.exceptions import AmbiguousDatabaseError
 
         config = self._ingesting(
             {"a": str(tmp_path / "x"), "b": str(tmp_path / "x")}, ["a", "b"]
@@ -865,7 +868,7 @@ def test_run_batch_db_name_selects_the_database(monkeypatch):
         fake.run_batch.return_value = BatchReport(succeeded=1)
         return fake
 
-    monkeypatch.setattr("haiku.rag.ingester.app.IngesterApp", _app)
+    monkeypatch.setattr("reference_rag.ingester.app.IngesterApp", _app)
 
     result = runner.invoke(cli, ["run-batch", "--db-name", "papers"])
 
@@ -890,7 +893,7 @@ def test_one_shot_commands_join_the_traceparent_trace(monkeypatch, command, join
         return BatchReport()
 
     fake = MagicMock(run_batch=record, serve=record)
-    monkeypatch.setattr("haiku.rag.ingester.app.IngesterApp", lambda **_: fake)
+    monkeypatch.setattr("reference_rag.ingester.app.IngesterApp", lambda **_: fake)
     monkeypatch.setenv("TRACEPARENT", TRACEPARENT)
     monkeypatch.setenv("TRACESTATE", "vendor=value")
     monkeypatch.setenv("LOGFIRE_DISTRIBUTED_TRACING", "false")

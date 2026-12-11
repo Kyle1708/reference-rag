@@ -1,4 +1,4 @@
-"""Unit tests for haiku.rag.converters.pdf_split.
+"""Unit tests for reference_rag.converters.pdf_split.
 
 The integration test that pins split-and-merge against a real-PDF baseline
 lives in tests/converters/test_converters.py — that path requires docling installed and
@@ -13,7 +13,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 import pytest
 
-from haiku.rag.converters.pdf_split import (
+from reference_rag.converters.pdf_split import (
     convert_pdf_with_splitting,
     iter_pdf_slices,
 )
@@ -245,7 +245,7 @@ def test_concatenate_shifts_page_nos_and_unique_self_refs():
 
 def test_iter_pdf_slices_rejects_unopenable_pdf(tmp_path):
     """pdfium refuses non-PDF bytes; the caller sees UnsupportedSourceError."""
-    from haiku.rag.client.exceptions import UnsupportedSourceError
+    from reference_rag.client.exceptions import UnsupportedSourceError
 
     junk = tmp_path / "not-really.pdf"
     junk.write_bytes(b"this is not a pdf at all")
@@ -274,7 +274,7 @@ def _locked_slices(monkeypatch, tmp_path: Path) -> list[Path]:
 async def test_convert_survives_a_slice_that_cannot_be_deleted(tmp_path, monkeypatch):
     from docling_core.types.doc.document import DoclingDocument
 
-    from haiku.rag.converters import pdf_split
+    from reference_rag.converters import pdf_split
     from tests.conftest import capture_logs
 
     src = _make_pdf(4, tmp_path)
@@ -304,8 +304,8 @@ async def test_convert_survives_a_slice_that_cannot_be_deleted(tmp_path, monkeyp
 async def test_convert_raises_the_conversion_error_when_the_slice_cannot_be_deleted(
     tmp_path, monkeypatch
 ):
-    from haiku.rag.converters import pdf_split
-    from haiku.rag.converters.exceptions import ConversionTimeoutError
+    from reference_rag.converters import pdf_split
+    from reference_rag.converters.exceptions import ConversionTimeoutError
     from tests.conftest import capture_logs
 
     src = _make_pdf(2, tmp_path)
@@ -336,7 +336,7 @@ async def test_convert_raises_the_conversion_error_when_the_slice_cannot_be_dele
 async def test_convert_raises_conversion_failed_when_the_converter_refuses_a_slice(
     tmp_path, monkeypatch
 ):
-    from haiku.rag.converters.exceptions import ConversionFailedError
+    from reference_rag.converters.exceptions import ConversionFailedError
 
     src = _make_pdf(2, tmp_path)
     monkeypatch.setattr("tempfile.tempdir", str(tmp_path))

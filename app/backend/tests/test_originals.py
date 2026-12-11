@@ -4,8 +4,8 @@ from io import BytesIO
 
 from PIL import Image
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.store.models import Chunk
+from reference_rag.client import ReferenceRAG
+from reference_rag.store.models import Chunk
 from tests.support import image_bytes, letter_pdf, paged_document, served
 
 
@@ -14,7 +14,7 @@ def _sha256(data: bytes) -> str:
 
 
 async def _store_original(config, source: str, document_id: str, data: bytes):
-    async with HaikuRAG(config=config, sources=[source]) as rag:
+    async with ReferenceRAG(config=config, sources=[source]) as rag:
         await rag.document_repository.store_originals({document_id: data})
 
 
@@ -61,7 +61,7 @@ async def test_a_page_the_original_lacks_is_left_out(client, seeded):
         ),
     )
     dim = config.embeddings.model.vector_dim
-    async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+    async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
         document = await rag.import_document(
             doc,
             [
@@ -106,7 +106,7 @@ async def test_refs_drawing_nothing_say_so(client, seeded):
 
 async def test_a_document_reads_with_its_original_and_pages(client, seeded):
     config, ids = seeded
-    async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+    async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
         bare = await rag.import_document(
             paged_document("no original"), [], uri="test://alpha/bare"
         )
@@ -133,7 +133,7 @@ async def test_a_document_reads_with_its_original_and_pages(client, seeded):
 async def test_the_document_and_its_original_read_without_the_structure(
     client, seeded, monkeypatch
 ):
-    from haiku.rag.store.repositories.document import DocumentRepository
+    from reference_rag.store.repositories.document import DocumentRepository
 
     async def no_structure(self, entity_id, with_original=False):
         raise AssertionError("the structure blob was read")
@@ -211,8 +211,8 @@ async def test_the_original_answers_byte_ranges(client, seeded, monkeypatch):
 
 
 async def test_an_original_is_read_a_chunk_at_a_time(client, seeded, monkeypatch):
-    from haiku.rag.store.repositories.document import StoredOriginal
-    from haiku_rag_app import inspect
+    from reference_rag.store.repositories.document import StoredOriginal
+    from reference_rag_app import inspect
 
     monkeypatch.setattr(inspect, "_CHUNK", 256)
     reads: list[int] = []
@@ -268,7 +268,7 @@ async def test_an_original_needs_its_sha256(client, seeded):
 async def test_only_a_stored_pdf_is_served_as_the_original(client, seeded):
     config, _ = seeded
     scan_bytes = image_bytes("PNG", 30, 20)
-    async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+    async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
         bare = await rag.import_document(
             paged_document("no original"), [], uri="test://alpha/bare"
         )
@@ -292,7 +292,7 @@ async def test_only_a_stored_pdf_is_served_as_the_original(client, seeded):
 async def test_an_image_page_renders_plain(client, seeded):
     config, _ = seeded
     scan_bytes = image_bytes("PNG", 30, 20)
-    async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+    async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
         scan = await rag.import_document(
             paged_document("scan"), [], uri="test://alpha/scan.png", original=scan_bytes
         )

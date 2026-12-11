@@ -17,7 +17,7 @@ RUN pnpm build
 FROM base AS runner
 ARG VERSION
 ARG BASE_PATH
-LABEL org.opencontainers.image.source="https://github.com/ggozad/haiku.rag" \
+LABEL org.opencontainers.image.source="https://github.com/Kyle1708/reference-rag" \
       org.opencontainers.image.version="${VERSION}"
 WORKDIR /app
 

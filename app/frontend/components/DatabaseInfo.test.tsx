@@ -30,7 +30,7 @@ const info: DatabaseInfo = {
 	],
 	vector_index: { exists: true, indexed_rows: 256, unindexed_rows: 44 },
 	pending_migrations: [{ version: "0.111.0", description: "Rebuild indexes" }],
-	packages: { haiku_rag: "0.110.0" },
+	packages: { reference_rag: "0.110.0" },
 };
 
 describe("DatabaseTables", () => {

@@ -1,13 +1,13 @@
 # Chat and inspector
 
-Two terminal apps run against a database: the chat, for conversational RAG, and the inspector, for browsing documents and chunks and seeing what search returns. Both need the `tui` extra, which the full `haiku.rag` package includes, and both open the database read-only.
+Two terminal apps run against a database: the chat, for conversational RAG, and the inspector, for browsing documents and chunks and seeing what search returns. Both need the `tui` extra, which the full `reference-rag` package includes, and both open the database read-only.
 
 ## Chat
 
 ```bash
-haiku-rag chat
-haiku-rag chat --db /path/to/database.lancedb
-haiku-rag chat --model openai:gpt-4o
+reference-rag chat
+reference-rag chat --db /path/to/database.lancedb
+reference-rag chat --model openai:gpt-4o
 ```
 
 ![Chat TUI session](img/chat-qa.png)
@@ -41,7 +41,7 @@ Each answer cites the chunks it used, with source document, page numbers and sec
 
 ![Expanded citation with an inline figure](img/chat-citation-figure.png)
 
-To see a cited text chunk highlighted on its page, select the citation and run "Show visual grounding". It needs a terminal with inline images (iTerm2, WezTerm, Kitty) and a document with a stored original, which a PDF or an image ingested from a source has by default. Text added with `haiku-rag add` has none. `haiku-rag visualize CHUNK_ID` does the same from the CLI.
+To see a cited text chunk highlighted on its page, select the citation and run "Show visual grounding". It needs a terminal with inline images (iTerm2, WezTerm, Kitty) and a document with a stored original, which a PDF or an image ingested from a source has by default. Text added with `reference-rag add` has none. `reference-rag visualize CHUNK_ID` does the same from the CLI.
 
 ### Code
 
@@ -58,8 +58,8 @@ When a question needs counting, aggregation or reading across documents, the mod
 ## Inspector
 
 ```bash
-haiku-rag inspect
-haiku-rag inspect --db /path/to/database.lancedb
+reference-rag inspect
+reference-rag inspect --db /path/to/database.lancedb
 ```
 
 The inspector runs the same hybrid search and context expansion the RAG capability uses, so it shows what a model would receive for a query. Three panels list the documents (left), the selected document's chunks (top right), and the selected item's content and metadata (bottom right).

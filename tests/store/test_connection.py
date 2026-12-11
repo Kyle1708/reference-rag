@@ -4,8 +4,8 @@ from unittest.mock import AsyncMock, patch
 import pyarrow as pa
 import pytest
 
-from haiku.rag.config.models import AppConfig, LanceDBConfig
-from haiku.rag.store.engine import ConnectionMode, Store, connect_lancedb
+from reference_rag.config.models import AppConfig, LanceDBConfig
+from reference_rag.store.engine import ConnectionMode, Store, connect_lancedb
 
 
 class TestConnectionMode:
@@ -38,7 +38,7 @@ class TestConnectionMode:
 class TestConnectLancedb:
     async def test_local_passes_absolute_db_path(self, temp_db_path):
         with patch(
-            "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+            "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
         ) as mock_connect:
             await connect_lancedb(temp_db_path, AppConfig())
             mock_connect.assert_awaited_once()
@@ -50,7 +50,7 @@ class TestConnectLancedb:
         monkeypatch.chdir(tmp_path)
         relative = Path("db/rag.lancedb")
         with patch(
-            "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+            "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
         ) as mock_connect:
             await connect_lancedb(relative, AppConfig())
             mock_connect.assert_awaited_once()
@@ -63,7 +63,7 @@ class TestConnectLancedb:
             lancedb=LanceDBConfig(databases={"elsewhere": "s3://elsewhere/db.lancedb"})
         )
         with patch(
-            "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+            "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
         ) as mock_connect:
             await connect_lancedb(temp_db_path, config)
             assert mock_connect.call_args.args == (temp_db_path.absolute(),)
@@ -74,7 +74,7 @@ class TestConnectLancedb:
             lancedb=LanceDBConfig(api_key="test-key", region="us-west-2")
         )
         with patch(
-            "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+            "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
         ) as mock_connect:
             await connect_lancedb("db://my-database", config)
             mock_connect.assert_awaited_once()
@@ -93,7 +93,7 @@ class TestConnectLancedb:
             )
         )
         with patch(
-            "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+            "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
         ) as mock_connect:
             await connect_lancedb("s3://bucket/path", config)
             mock_connect.assert_awaited_once()
@@ -106,7 +106,7 @@ class TestConnectLancedb:
 
     async def test_object_storage_without_storage_options(self):
         with patch(
-            "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+            "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
         ) as mock_connect:
             await connect_lancedb("s3://bucket/path", AppConfig())
             mock_connect.assert_awaited_once()
@@ -139,7 +139,7 @@ class TestStoreConnectionMode:
         config = AppConfig(lancedb=LanceDBConfig(api_key="key", region="us-east-1"))
         with (
             patch(
-                "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+                "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
             ),
             patch.object(Store, "_init_tables", new_callable=AsyncMock),
         ):
@@ -151,7 +151,7 @@ class TestStoreConnectionMode:
     async def test_store_connection_mode_object_storage(self):
         with (
             patch(
-                "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+                "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
             ),
             patch.object(Store, "_init_tables", new_callable=AsyncMock),
         ):
@@ -172,7 +172,7 @@ class TestVacuumByConnectionMode:
     async def test_cloud_skips_vacuum(self):
         with (
             patch(
-                "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+                "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
             ),
             patch.object(Store, "_init_tables", new_callable=AsyncMock),
             patch.object(
@@ -186,7 +186,7 @@ class TestVacuumByConnectionMode:
     async def test_object_storage_runs_vacuum(self):
         with (
             patch(
-                "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+                "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
             ),
             patch.object(Store, "_init_tables", new_callable=AsyncMock),
             patch.object(
@@ -214,7 +214,7 @@ class TestVectorIndexByConnectionMode:
     async def test_cloud_skips_index_creation(self):
         with (
             patch(
-                "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+                "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
             ),
             patch.object(Store, "_init_tables", new_callable=AsyncMock),
         ):
@@ -225,7 +225,7 @@ class TestVectorIndexByConnectionMode:
     async def test_object_storage_checks_index_threshold(self):
         with (
             patch(
-                "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+                "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
             ),
             patch.object(Store, "_init_tables", new_callable=AsyncMock),
         ):
@@ -264,7 +264,7 @@ class TestInitFailureCleanup:
         async def failing_init_tables(self, *args):
             raise RuntimeError("simulated table init failure")
 
-        monkeypatch.setattr("haiku.rag.store.engine.connect_lancedb", fake_connect)
+        monkeypatch.setattr("reference_rag.store.engine.connect_lancedb", fake_connect)
         monkeypatch.setattr(Store, "_init_tables", failing_init_tables)
 
         with pytest.raises(RuntimeError, match="simulated table init failure"):
@@ -281,7 +281,7 @@ class TestInitFailureCleanup:
         async def failing_connect(*args, **kwargs):
             raise OSError("simulated connect failure")
 
-        monkeypatch.setattr("haiku.rag.store.engine.connect_lancedb", failing_connect)
+        monkeypatch.setattr("reference_rag.store.engine.connect_lancedb", failing_connect)
 
         with pytest.raises(OSError, match="simulated connect failure"):
             async with Store(temp_db_path, create=True):
@@ -290,8 +290,8 @@ class TestInitFailureCleanup:
     async def test_client_aenter_closes_store_on_init_failure(
         self, temp_db_path, monkeypatch
     ):
-        """HaikuRAG.__aenter__ must close the store if _initialize fails."""
-        from haiku.rag.client import HaikuRAG
+        """ReferenceRAG.__aenter__ must close the store if _initialize fails."""
+        from reference_rag.client import ReferenceRAG
 
         close_calls: list[bool] = []
 
@@ -311,7 +311,7 @@ class TestInitFailureCleanup:
         monkeypatch.setattr(Store, "close", tracking_close)
 
         with pytest.raises(RuntimeError, match="simulated initialize failure"):
-            async with HaikuRAG(temp_db_path, create=True):
+            async with ReferenceRAG(temp_db_path, create=True):
                 pass
 
         assert close_calls, "Store.close() was not called when _initialize raised"
@@ -399,7 +399,7 @@ class TestSessionAndConsistency:
     async def test_session_is_shared_across_connections(self):
         config = AppConfig()
         with patch(
-            "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+            "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
         ) as mock_connect:
             await connect_lancedb("s3://bucket/path", config)
             await connect_lancedb("s3://bucket/path", config)
@@ -411,7 +411,7 @@ class TestSessionAndConsistency:
         small = AppConfig(lancedb=LanceDBConfig(index_cache_size_bytes=1 << 20))
         large = AppConfig(lancedb=LanceDBConfig(index_cache_size_bytes=1 << 30))
         with patch(
-            "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+            "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
         ) as mock_connect:
             await connect_lancedb("s3://bucket/path", small)
             await connect_lancedb("s3://bucket/path", large)
@@ -428,9 +428,9 @@ class TestSessionAndConsistency:
         )
         with (
             patch(
-                "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+                "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
             ),
-            patch("haiku.rag.store.engine.lancedb.Session") as mock_session,
+            patch("reference_rag.store.engine.lancedb.Session") as mock_session,
         ):
             await connect_lancedb("s3://bucket/path", config)
 
@@ -441,7 +441,7 @@ class TestSessionAndConsistency:
     async def test_read_consistency_interval_is_forwarded(self):
         config = AppConfig(lancedb=LanceDBConfig(read_consistency_interval_seconds=5))
         with patch(
-            "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+            "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
         ) as mock_connect:
             await connect_lancedb("s3://bucket/path", config)
 
@@ -454,7 +454,7 @@ class TestSessionAndConsistency:
             lancedb=LanceDBConfig(read_consistency_interval_seconds=None)
         )
         with patch(
-            "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+            "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
         ) as mock_connect:
             await connect_lancedb("s3://bucket/path", config)
 
@@ -463,7 +463,7 @@ class TestSessionAndConsistency:
     async def test_local_connection_also_gets_session_and_consistency(self, tmp_path):
         config = AppConfig()
         with patch(
-            "haiku.rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
+            "reference_rag.store.engine.lancedb.connect_async", new_callable=AsyncMock
         ) as mock_connect:
             await connect_lancedb(tmp_path / "db.lancedb", config)
 

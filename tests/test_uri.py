@@ -1,11 +1,11 @@
-"""Tests for haiku.rag.uri."""
+"""Tests for reference_rag.uri."""
 
 import os
 from pathlib import Path, PureWindowsPath
 
 import pytest
 
-from haiku.rag.uri import is_local_uri, uri_to_path
+from reference_rag.uri import is_local_uri, uri_to_path
 
 
 @pytest.mark.parametrize(

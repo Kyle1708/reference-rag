@@ -1,4 +1,4 @@
-# haiku.rag Examples
+# reference-rag Examples
 
 Runnable examples.
 
@@ -6,7 +6,7 @@ Runnable examples.
 
 **Directory:** `docker/`
 
-Docker Compose setup with docling-serve, continuous ingestion of a watched directory through `haiku-ingester`, and a read-only MCP server.
+Docker Compose setup with docling-serve, continuous ingestion of a watched directory through `reference-rag-ingester`, and a read-only MCP server.
 
 See `docker/README.md` for setup instructions.
 
@@ -24,7 +24,7 @@ uv run python examples/custom_agent.py /path/to/db.lancedb
 
 **Script:** `custom_agent_agui.py`
 
-A Starlette app that adapts a native RAG-capable agent to AG-UI. The configuration places the database (`HAIKU_RAG_CONFIG_PATH`, or `./haiku.rag.yaml`):
+A Starlette app that adapts a native RAG-capable agent to AG-UI. The configuration places the database (`REFERENCE_RAG_CONFIG_PATH`, or `./reference-rag.yaml`):
 
 ```bash
 uv run uvicorn examples.custom_agent_agui:app --reload --port 8000

@@ -3,11 +3,11 @@
 ## Run it
 
 ```bash
-haiku-ingester serve                          # workers, pollers and API
-haiku-ingester serve --no-api                 # workers and pollers only
-haiku-ingester serve --host 0.0.0.0           # bind the API on all interfaces
-haiku-ingester serve --port 9000              # API port
-haiku-ingester serve --fd 3                   # API on an inherited listening socket
+reference-rag-ingester serve                          # workers, pollers and API
+reference-rag-ingester serve --no-api                 # workers and pollers only
+reference-rag-ingester serve --host 0.0.0.0           # bind the API on all interfaces
+reference-rag-ingester serve --port 9000              # API port
+reference-rag-ingester serve --fd 3                   # API on an inherited listening socket
 ```
 
 `--host` and `--port` override `ingester.api.host` and `ingester.api.port`, which default to `127.0.0.1:8765`. `--fd` overrides `ingester.api.fd`: the API serves on that already-listening socket, such as fd 3 from systemd socket activation, instead of binding a host and port. launchd passes no fixed descriptor: a launchd job needs a launcher that calls `launch_activate_socket()` and passes the descriptor to `--fd`. `--config`/`-c` names the configuration file.
@@ -61,8 +61,8 @@ An HTML or Markdown stall is recorded the same way but does not end the process,
 `run-batch` runs one discovery sweep over every source, drains the queue and exits. New and changed files are ingested, and, with `delete_orphans`, documents whose files are gone are deleted. It is the mode for building a database in CI or on a schedule.
 
 ```bash
-haiku-ingester run-batch                     # every database in ingester.databases
-haiku-ingester run-batch --db-name papers    # one of them
+reference-rag-ingester run-batch                     # every database in ingester.databases
+reference-rag-ingester run-batch --db-name papers    # one of them
 ```
 
 `--db-name` sweeps that database's sources and drains their jobs only. `--retry` and `--dry-run` follow the selection, and the other databases' queued jobs stay queued. `--manifest` takes a manifest from a dry run with the same `--db-name`, and refuses one naming another database's sources. It is still a writer of that database, so it must not run while `serve` writes it.
@@ -72,7 +72,7 @@ It ingests the databases that started and exits non-zero naming each skipped one
 `--retry dead`, `--retry rejected` or `--retry all` re-queues failed jobs after the sweep, and the batch drains them with the rest. A dead or rejected job records its source revision, so a sweep does not queue the unchanged file again:
 
 ```bash
-haiku-ingester run-batch --retry dead
+reference-rag-ingester run-batch --retry dead
 ```
 
 Only the latest failure of each document is re-queued, and only when nothing ingested the document after it. A dead job stays in the queue after a later success until retention removes it. A stalled conversion is re-queued too, and can stall the run again, or end the process when it wedges the converter. `Retried N job(s)` precedes the summary line, and a retried job that fails again counts as dead. `--retry` cannot be combined with `--dry-run` or `--manifest`.
@@ -80,14 +80,14 @@ Only the latest failure of each document is re-queued, and only when nothing ing
 `--dry-run` makes the same discovery without queueing anything, and writes the changes it found to a YAML manifest, `manifest-<datestamp>.yaml` unless `--output`/`-o` names one:
 
 ```bash
-haiku-ingester run-batch --dry-run
-haiku-ingester run-batch --dry-run --output manifest-20260622.yaml
+reference-rag-ingester run-batch --dry-run
+reference-rag-ingester run-batch --dry-run --output manifest-20260622.yaml
 ```
 
 `--manifest` replays exactly that changeset, without another sweep:
 
 ```bash
-haiku-ingester run-batch --manifest manifest-20260622.yaml
+reference-rag-ingester run-batch --manifest manifest-20260622.yaml
 ```
 
 Replay refuses a source with queued or claimed jobs, and a change of a database that failed to start. An upsert with a revision is checked against the source before fetching, and one that changed since the dry run dead-letters, leaving the newer version to the next dry run. A source that reports no revisions cannot prove at replay that its bytes match what the dry run saw.
@@ -131,7 +131,7 @@ A source can override the retry policy:
 ```yaml
 ingester:
   databases:
-    haiku.rag:
+    reference-rag:
       sources:
         - type: http
           id: flaky-api
@@ -150,7 +150,7 @@ After `failure_threshold` consecutive discovery failures, a source's circuit bre
 ```yaml
 ingester:
   databases:
-    haiku.rag:
+    reference-rag:
       sources:
         - type: http
           id: rate-limited
@@ -174,7 +174,7 @@ ingester:
     max_wait_s: 3600  # or this long after the first write since the last pass
 ```
 
-Vacuum keeps every existing index current: it adds rows written since the last vacuum to the full-text, scalar and vector indexes, and splits the vector index's partitions as the table grows, so a pass never retrains an index. See [Vector indexing](../configuration/storage.md#vector-indexing). The ingester's clients do not auto-vacuum while maintenance is enabled, whatever `storage.auto_vacuum` says. Other writers, `haiku-rag add-src` included, still do.
+Vacuum keeps every existing index current: it adds rows written since the last vacuum to the full-text, scalar and vector indexes, and splits the vector index's partitions as the table grows, so a pass never retrains an index. See [Vector indexing](../configuration/storage.md#vector-indexing). The ingester's clients do not auto-vacuum while maintenance is enabled, whatever `storage.auto_vacuum` says. Other writers, `reference-rag add-src` included, still do.
 
 `serve` makes every database due at start, and runs a pass `quiet_s` after its last write once none of its jobs is running, or `max_wait_s` after its first write since the last pass, whichever is sooner. A database under constant ingestion is still vacuumed every `max_wait_s`. A failed pass is logged and retried after `quiet_s`. `run-batch` and manifest replay run one pass over each database written during the run, after the queue drains and the hooks' ingester lifespans exit, and exit non-zero naming a database whose pass failed. Nothing runs on LanceDB Cloud.
 
@@ -203,7 +203,7 @@ The ingester serves a FastAPI control plane on `127.0.0.1:8765`. `ingester.api.a
 | `GET` | `/dlq` | Dead jobs, filtered by `source_id`, `limit` (default 50, at most 500), `offset` |
 | `POST` | `/dlq/{id}/retry` | Re-queue a dead job, as `/jobs/{id}/retry` does |
 | `GET` | `/stats` | Throughput over 5 minutes, 30 minutes and 1 hour, worker occupancy, oldest queued age, per-source dead, rejected and backlog counts, and, with [maintenance](#maintenance) enabled, each database's last pass as `{"finished_at", "vacuumed", "index_built", "error"}`. The dead and rejected counts count jobs kept for history, not distinct URIs |
-| `GET` | `/databases/{name}` | The report `haiku-rag info` prints, for one ingested database. 404 for any other name |
+| `GET` | `/databases/{name}` | The report `reference-rag info` prints, for one ingested database. 404 for any other name |
 | `PATCH` | `/databases/{name}/documents/{id}` | Set the document's `title` and its editor metadata `user` (`metadata.user`, see [Editor metadata](../python.md#editor-metadata)), each when given. `user` replaces the whole object, and `{}` clears it. `null` for either field answers 422. Returns `id`, `uri`, `title`, `metadata`, `created_at` and `updated_at`. 404 for a missing document or a database that is not running or is being removed |
 | `DELETE` | `/databases/{name}/documents/{id}` | Delete a document without a `source_id`, with its attachments. 409 for a source-owned document, which its next sweep would ingest again, and for an attachment of a stored PDF. 404 as for `PATCH` |
 | `GET` | `/config` | The effective configuration, defaults filled in and secrets redacted, as YAML text in a JSON `yaml` field |
@@ -275,10 +275,10 @@ INFO     Processing upsert file:///.../a.md (job 5d9a...)
 INFO     Job 5d9a... succeeded in 0.34s: file:///.../a.md
 ```
 
-With `LOGFIRE_TOKEN` set, spans are sent to Logfire with `service.name` `haiku-ingester` and `service.version`. `OTEL_SERVICE_NAME` (or `LOGFIRE_SERVICE_NAME`) names a process differently, to tell concurrent ingesters apart:
+With `LOGFIRE_TOKEN` set, spans are sent to Logfire with `service.name` `reference-rag-ingester` and `service.version`. `OTEL_SERVICE_NAME` (or `LOGFIRE_SERVICE_NAME`) names a process differently, to tell concurrent ingesters apart:
 
 ```bash
-OTEL_SERVICE_NAME=ingester-tenant-a haiku-ingester serve
+OTEL_SERVICE_NAME=ingester-tenant-a reference-rag-ingester serve
 ```
 
 Each request to the control plane is a span, except `GET /health`, `/sources`, `/providers`, `/stats` and `/jobs`, which the dashboards poll every few seconds.

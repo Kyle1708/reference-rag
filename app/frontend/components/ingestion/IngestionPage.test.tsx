@@ -96,7 +96,7 @@ const answers: Record<string, unknown> = {
 		],
 		vector_index: { exists: false, indexed_rows: 0, unindexed_rows: 0 },
 		pending_migrations: [],
-		packages: { haiku_rag: "0.107.0" },
+		packages: { reference_rag: "0.107.0" },
 	},
 	"databases/papers": { path: "/data/papers.lancedb" },
 };

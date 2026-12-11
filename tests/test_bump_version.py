@@ -15,13 +15,13 @@ def test_update_manifest_version_rewrites_only_the_version_field(tmp_path, monke
     monkeypatch.chdir(tmp_path)
     manifest = tmp_path / "plugin.json"
     manifest.write_text(
-        '{\n  "name": "haiku-rag",\n  "version": "0.1.0",\n  "license": "MIT"\n}\n'
+        '{\n  "name": "reference-rag",\n  "version": "0.1.0",\n  "license": "MIT"\n}\n'
     )
 
     bump_version.update_manifest_version(manifest, "0.2.0")
 
     assert json.loads(manifest.read_text()) == {
-        "name": "haiku-rag",
+        "name": "reference-rag",
         "version": "0.2.0",
         "license": "MIT",
     }
@@ -31,12 +31,12 @@ def test_update_manifest_version_rewrites_only_the_version_field(tmp_path, monke
 def test_the_shipped_plugin_manifests_carry_the_package_version():
     root = Path(__file__).resolve().parents[1]
     package_version = bump_version.get_current_version(
-        root / "haiku_rag_slim" / "pyproject.toml"
+        root / "reference_rag_slim" / "pyproject.toml"
     )
     for client in ("claude", "codex"):
         manifest = json.loads(
             (
-                root / "plugins" / "haiku-rag" / f".{client}-plugin" / "plugin.json"
+                root / "plugins" / "reference-rag" / f".{client}-plugin" / "plugin.json"
             ).read_text(encoding="utf-8")
         )
         assert manifest["version"] == package_version
@@ -48,14 +48,14 @@ def test_update_manifest_version_leaves_dependency_versions_alone(
     monkeypatch.chdir(tmp_path)
     manifest = tmp_path / "package.json"
     manifest.write_text(
-        '{\n\t"name": "haiku-rag-app",\n\t"version": "0.1.0",\n'
+        '{\n\t"name": "reference-rag-app",\n\t"version": "0.1.0",\n'
         '\t"dependencies": {\n\t\t"react-markdown": "10.1.0"\n\t}\n}\n'
     )
 
     bump_version.update_manifest_version(manifest, "0.2.0")
 
     assert json.loads(manifest.read_text()) == {
-        "name": "haiku-rag-app",
+        "name": "reference-rag-app",
         "version": "0.2.0",
         "dependencies": {"react-markdown": "10.1.0"},
     }
@@ -64,7 +64,7 @@ def test_update_manifest_version_leaves_dependency_versions_alone(
 def test_the_app_carries_the_package_version():
     root = Path(__file__).resolve().parents[1]
     package_version = bump_version.get_current_version(
-        root / "haiku_rag_slim" / "pyproject.toml"
+        root / "reference_rag_slim" / "pyproject.toml"
     )
     backend = root / "app" / "backend" / "pyproject.toml"
     frontend = root / "app" / "frontend" / "package.json"
@@ -80,7 +80,7 @@ def test_update_compose_version_rewrites_the_image_default(tmp_path, monkeypatch
     compose.write_text(
         "services:\n"
         "  backend:\n"
-        "    image: ghcr.io/ggozad/haiku.rag-app-backend:${HAIKU_RAG_VERSION:-0.1.0}\n"
+        "    image: ghcr.io/kyle1708/reference-rag-app-backend:${REFERENCE_RAG_VERSION:-0.1.0}\n"
         "  docling-serve:\n"
         "    image: quay.io/docling-project/docling-serve:v1.38.0\n"
     )
@@ -90,7 +90,7 @@ def test_update_compose_version_rewrites_the_image_default(tmp_path, monkeypatch
     assert compose.read_text() == (
         "services:\n"
         "  backend:\n"
-        "    image: ghcr.io/ggozad/haiku.rag-app-backend:${HAIKU_RAG_VERSION:-0.2.0}\n"
+        "    image: ghcr.io/kyle1708/reference-rag-app-backend:${REFERENCE_RAG_VERSION:-0.2.0}\n"
         "  docling-serve:\n"
         "    image: quay.io/docling-project/docling-serve:v1.38.0\n"
     )
@@ -99,8 +99,8 @@ def test_update_compose_version_rewrites_the_image_default(tmp_path, monkeypatch
 def test_the_published_compose_file_defaults_to_the_package_version():
     root = Path(__file__).resolve().parents[1]
     package_version = bump_version.get_current_version(
-        root / "haiku_rag_slim" / "pyproject.toml"
+        root / "reference_rag_slim" / "pyproject.toml"
     )
     compose = (root / "app" / "docker-compose.yml").read_text(encoding="utf-8")
-    defaults = re.findall(r"\$\{HAIKU_RAG_VERSION:-([^}]+)\}", compose)
+    defaults = re.findall(r"\$\{REFERENCE_RAG_VERSION:-([^}]+)\}", compose)
     assert defaults == [package_version] * 3

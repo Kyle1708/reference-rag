@@ -28,21 +28,21 @@ from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
 from pydantic_ai.tools import ToolDefinition
 
-from haiku.rag.capabilities.ledger import (
+from reference_rag.capabilities.ledger import (
     CapabilityEvidenceRecord,
     citation_status,
 )
-from haiku.rag.capabilities.rag import (
+from reference_rag.capabilities.rag import (
     CITATION_GRACE_REQUESTS,
     RAGCapability,
     RAGState,
     _called_own_tool,
 )
-from haiku.rag.capabilities.rag import create_capability as create_rag
-from haiku.rag.client.scope import DatabaseRef
-from haiku.rag.config.models import AppConfig, PromptsConfig
-from haiku.rag.sandbox import Sandbox, SandboxResult
-from haiku.rag.store.models.chunk import Chunk, SearchResult
+from reference_rag.capabilities.rag import create_capability as create_rag
+from reference_rag.client.scope import DatabaseRef
+from reference_rag.config.models import AppConfig, PromptsConfig
+from reference_rag.sandbox import Sandbox, SandboxResult
+from reference_rag.store.models.chunk import Chunk, SearchResult
 from tests.capabilities.helpers import (
     Deps,
     in_flight_history,
@@ -60,7 +60,7 @@ def test_rag_capability_api(temp_db_path):
     capability = create_rag(db_path=temp_db_path, config=AppConfig())
 
     assert isinstance(capability, RAGCapability)
-    assert capability.id == "haiku-rag"
+    assert capability.id == "reference-rag"
     assert capability.defer_loading is False
     assert set(capability.get_toolset().tools) == {"search", "execute_code", "cite"}
     toolset = capability.get_toolset()
@@ -80,16 +80,16 @@ def _placed(capability) -> "Path | None":
 def test_capability_factories_resolve_defaults(temp_db_path, monkeypatch):
     """The configuration places the database; the environment plays no part."""
     config = AppConfig()
-    monkeypatch.setenv("HAIKU_RAG_DB", str(temp_db_path))
+    monkeypatch.setenv("REFERENCE_RAG_DB", str(temp_db_path))
     assert _placed(create_rag(config=config)) == (
-        config.storage.data_dir / "haiku.rag.lancedb"
+        config.storage.data_dir / "reference-rag.lancedb"
     )
 
     db_path = _placed(create_rag(db_path=str(temp_db_path), config=config))
     assert db_path == temp_db_path
     assert isinstance(db_path, Path)
 
-    with patch("haiku.rag.config.get_config", return_value=config):
+    with patch("reference_rag.config.get_config", return_value=config):
         assert create_rag().config is config
 
 
@@ -98,7 +98,7 @@ class TestACapabilityFollowsTheConfiguredLocation:
     database the configuration places."""
 
     def _config(self, tmp_path, location: str) -> AppConfig:
-        from haiku.rag.config.models import LanceDBConfig, StorageConfig
+        from reference_rag.config.models import LanceDBConfig, StorageConfig
 
         return AppConfig(
             lancedb=LanceDBConfig(databases={"notes": location}),
@@ -117,11 +117,11 @@ class TestACapabilityFollowsTheConfiguredLocation:
         assert ref == DatabaseRef("notes", "s3://bucket/one.lancedb")
 
     async def test_it_opens_the_database_the_configuration_places(self, tmp_path):
-        from haiku.rag.client import HaikuRAG
+        from reference_rag.client import ReferenceRAG
 
         located = tmp_path / "notes.lancedb"
         config = self._config(tmp_path, str(located))
-        async with HaikuRAG(config=config, create=True):
+        async with ReferenceRAG(config=config, create=True):
             pass
 
         capability = create_rag(config=config)
@@ -137,8 +137,8 @@ class TestACapabilityFollowsTheConfiguredLocation:
     def test_a_path_beside_the_configured_placement_is_refused(
         self, tmp_path, names, named
     ):
-        from haiku.rag.config.models import LanceDBConfig
-        from haiku.rag.store.exceptions import AmbiguousDatabaseError
+        from reference_rag.config.models import LanceDBConfig
+        from reference_rag.store.exceptions import AmbiguousDatabaseError
 
         config = AppConfig(
             lancedb=LanceDBConfig(
@@ -153,10 +153,10 @@ class TestACapabilityFollowsTheConfiguredLocation:
 
 async def test_a_string_db_path_opens_a_store(temp_db_path):
     """Store calls `absolute()` and `exists()` on db_path, which a str lacks."""
-    from haiku.rag.client import HaikuRAG
+    from reference_rag.client import ReferenceRAG
 
     config = AppConfig()
-    async with HaikuRAG(temp_db_path, config, create=True):
+    async with ReferenceRAG(temp_db_path, config, create=True):
         pass
 
     capability = create_rag(db_path=str(temp_db_path), config=config)
@@ -168,10 +168,10 @@ async def test_a_string_db_path_opens_a_store(temp_db_path):
 
 
 async def test_concurrent_first_uses_open_one_client(temp_db_path):
-    from haiku.rag.client import HaikuRAG
+    from reference_rag.client import ReferenceRAG
 
     config = AppConfig()
-    async with HaikuRAG(temp_db_path, config, create=True):
+    async with ReferenceRAG(temp_db_path, config, create=True):
         pass
     capability = create_rag(db_path=temp_db_path, config=config)
 
@@ -272,7 +272,7 @@ async def test_deferred_request_limit_starts_after_capability_load(temp_db_path)
                 parts=[
                     ToolCallPart(
                         "load_capability",
-                        {"id": "haiku-rag"},
+                        {"id": "reference-rag"},
                     )
                 ]
             )
@@ -620,7 +620,7 @@ class TestInCodeSearchAccounting:
     async def test_each_in_code_search_opens_a_span(self, sandbox_factory, monkeypatch):
         from contextlib import nullcontext
 
-        from haiku.rag.sandbox import sandbox as sandbox_module
+        from reference_rag.sandbox import sandbox as sandbox_module
 
         spans: list[dict] = []
 
@@ -643,7 +643,7 @@ class TestInCodeSearchAccounting:
     ):
         from contextlib import nullcontext
 
-        from haiku.rag.sandbox import sandbox as sandbox_module
+        from reference_rag.sandbox import sandbox as sandbox_module
 
         spans: list[str] = []
         monkeypatch.setattr(
@@ -1035,7 +1035,7 @@ async def test_deferred_capability_loads_native_tools(temp_db_path):
         )
         if not loaded:
             return ModelResponse(
-                parts=[ToolCallPart("load_capability", {"id": "haiku-rag"})]
+                parts=[ToolCallPart("load_capability", {"id": "reference-rag"})]
             )
         return ModelResponse(parts=[TextPart("loaded")])
 
@@ -1510,7 +1510,7 @@ class TestMultipleCollectionsInstructions:
 
     @staticmethod
     def _config(**databases):
-        from haiku.rag.config.models import LanceDBConfig
+        from reference_rag.config.models import LanceDBConfig
 
         return AppConfig(lancedb=LanceDBConfig(databases=databases))
 
@@ -1522,7 +1522,7 @@ class TestMultipleCollectionsInstructions:
         return client
 
     def test_one_database_is_instructed_as_before(self):
-        from haiku.rag.capabilities.rag import instructions
+        from reference_rag.capabilities.rag import instructions
 
         one_at_a_path = create_rag(db_path=Path("/tmp/x.lancedb"), config=AppConfig())
         assert one_at_a_path.get_instructions() == instructions()
@@ -1530,7 +1530,7 @@ class TestMultipleCollectionsInstructions:
         assert one_configured.get_instructions() == instructions()
 
     def test_a_lent_client_covering_one_database_is_instructed_as_before(self):
-        from haiku.rag.capabilities.rag import instructions
+        from reference_rag.capabilities.rag import instructions
 
         config = self._config(alpha="/a.lancedb", beta="/b.lancedb")
         capability = create_rag(config=config, rag=self._client({}))
@@ -1586,9 +1586,9 @@ async def test_resuming_after_an_unanswered_retry_without_identity_fails(
     temp_db_path,
 ):
     """A rejected cite awaits the model, so it is a resumption like a pending call."""
-    from haiku.rag.client import HaikuRAG
+    from reference_rag.client import ReferenceRAG
 
-    async with HaikuRAG(temp_db_path, create=True):
+    async with ReferenceRAG(temp_db_path, create=True):
         pass
 
     async def cites_nothing(messages, _info):

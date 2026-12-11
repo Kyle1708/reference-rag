@@ -2,12 +2,12 @@
 
 ## The queue
 
-The SQLite queue is `ingester.db` in the platform data directory (`~/Library/Application Support/haiku.rag/` on macOS), or `ingester.queue.path`. `serve` creates it. To create or migrate it ahead of time:
+The SQLite queue is `ingester.db` in the platform data directory (`~/Library/Application Support/reference-rag/` on macOS), or `ingester.queue.path`. `serve` creates it. To create or migrate it ahead of time:
 
 ```bash
-haiku-ingester queue init             # create the database and schema
-haiku-ingester queue migrate          # apply pending schema changes
-haiku-ingester queue init -q /var/lib/haiku-rag/ingester.db   # at another path
+reference-rag-ingester queue init             # create the database and schema
+reference-rag-ingester queue migrate          # apply pending schema changes
+reference-rag-ingester queue init -q /var/lib/reference-rag/ingester.db   # at another path
 ```
 
 Succeeded, dead and rejected jobs are kept for history. The reaper deletes those completed more than `retention_days` ago:
@@ -15,7 +15,7 @@ Succeeded, dead and rejected jobs are kept for history. The reaper deletes those
 ```yaml
 ingester:
   queue:
-    path: /var/lib/haiku-rag/ingester.db
+    path: /var/lib/reference-rag/ingester.db
     retention_days: 30                # null keeps them all
 ```
 
@@ -26,7 +26,7 @@ ingester:
 ```yaml
 ingester:
   queue:
-    dburi: postgresql+asyncpg://ingester_rw:${QUEUE_DB_PASSWORD}@db:5432/haiku_queue
+    dburi: postgresql+asyncpg://ingester_rw:${QUEUE_DB_PASSWORD}@db:5432/reference_rag_queue
     namespace: papers
 ```
 
@@ -38,10 +38,10 @@ Several ingesters share one Postgres queue, each under its own namespace and eac
 
 #### Deployment
 
-An account that owns the queue's tables creates and migrates them, through `haiku-ingester queue init` and `queue migrate`. The ingesters run as an account that can only read and write rows. `--dburi`, or `HAIKU_RAG_QUEUE_DBURI`, gives the two commands the owner's URL, so it never appears in the configuration the ingesters read:
+An account that owns the queue's tables creates and migrates them, through `reference-rag-ingester queue init` and `queue migrate`. The ingesters run as an account that can only read and write rows. `--dburi`, or `REFERENCE_RAG_QUEUE_DBURI`, gives the two commands the owner's URL, so it never appears in the configuration the ingesters read:
 
 ```bash
-haiku-ingester queue init --dburi postgresql+asyncpg://queue_owner:${OWNER_PASSWORD}@db:5432/haiku_queue
+reference-rag-ingester queue init --dburi postgresql+asyncpg://queue_owner:${OWNER_PASSWORD}@db:5432/reference_rag_queue
 ```
 
 The owner grants the ingesters' account its rights once the tables exist, and again after a migration that adds a table:
@@ -55,12 +55,12 @@ GRANT SELECT ON schema_version TO ingester_rw;
 To keep the queue in a schema of its own, create the schema and point both accounts at it before `queue init`, with the `GRANT USAGE` above on that schema:
 
 ```sql
-CREATE SCHEMA haiku_queue;
-ALTER ROLE queue_owner SET search_path = haiku_queue;
-ALTER ROLE ingester_rw SET search_path = haiku_queue;
+CREATE SCHEMA reference_rag_queue;
+ALTER ROLE queue_owner SET search_path = reference_rag_queue;
+ALTER ROLE ingester_rw SET search_path = reference_rag_queue;
 ```
 
-A release that changes the queue schema rolls out in one order: stop every ingester, run `haiku-ingester queue migrate --dburi ...` as the owner, start the upgraded ingesters. Releases never share a queue: a new one refuses a queue that is behind, and an old one writes a migrated queue with its old statements. An upgrade from schema 3 also needs the steps below.
+A release that changes the queue schema rolls out in one order: stop every ingester, run `reference-rag-ingester queue migrate --dburi ...` as the owner, start the upgraded ingesters. Releases never share a queue: a new one refuses a queue that is behind, and an old one writes a migrated queue with its old statements. An upgrade from schema 3 also needs the steps below.
 
 Each ingester process holds at most five connections to the queue: two kept open and three more under load, closed when returned. Size `max_connections` for five per process, plus the owner's migration and any dashboard. A sweep's `sync_state` writes go in one transaction, which holds its connection for the sweep's batch. PgBouncer in transaction mode is untested.
 
@@ -69,7 +69,7 @@ Each ingester process holds at most five connections to the queue: two kept open
 Queue schema 4 adds the namespace. The migration leaves every existing row under the empty namespace, and the ingester reads only its own, so hand the rows over before it starts:
 
 1. Stop the ingester. One still running claims and prunes rows of every namespace.
-2. `haiku-ingester queue migrate --dburi ...` as the owner.
+2. `reference-rag-ingester queue migrate --dburi ...` as the owner.
 3. Assign the namespace to the migrated rows, in one transaction:
 
     ```sql
@@ -83,10 +83,10 @@ A queue that several ingesters already wrote to needs a mapping from `source_id`
 
 ## Reading the queue from Python
 
-A deployment that only runs `run-batch` has no HTTP API. The queue's read side is in `haiku.rag.ingester.queue`:
+A deployment that only runs `run-batch` has no HTTP API. The queue's read side is in `reference_rag.ingester.queue`:
 
 ```python
-from haiku.rag.ingester.queue import JobRepo, JobStatus, SyncStateRepo, open_queue
+from reference_rag.ingester.queue import JobRepo, JobStatus, SyncStateRepo, open_queue
 
 engine = await open_queue(config.ingester.queue)
 try:
@@ -96,7 +96,7 @@ finally:
     await engine.dispose()
 ```
 
-- `open_queue(queue_config)` returns the engine. It migrates a SQLite file and refuses one newer than the release. A server queue is only checked: one behind or ahead of the release is refused, naming the command to run. `haiku.rag.ingester.queue.migrations.verify_schema(engine)` makes the same check and writes nothing, for an account that can only read.
+- `open_queue(queue_config)` returns the engine. It migrates a SQLite file and refuses one newer than the release. A server queue is only checked: one behind or ahead of the release is refused, naming the command to run. `reference_rag.ingester.queue.migrations.verify_schema(engine)` makes the same check and writes nothing, for an account that can only read.
 - `JobRepo(engine, namespace)` reads with `get_job(job_id)`, `list_jobs(status=, source_id=, uri=, limit=, offset=)` (newest enqueued first), `counts_by_status()`, and `counts_by_status_since(since)`, which counts the jobs completed at or after `since`, as the `run-batch` summary does.
 - `SyncStateRepo(engine, namespace)` reads with `get_row(source_id, uri)`, `list_known_uris(source_id)` and `list_ingested_uris(source_id)`.
 
@@ -104,16 +104,16 @@ Pass the namespace the ingester runs under, `ingester.queue.namespace`, which is
 
 ## Which source a document came from
 
-A document the ingester fetches carries `metadata["source_id"]`, the id of the source that ingested it. Documents added with `haiku-rag add-src` have none. Neither do PDF attachments, which belong to their parent document and are deleted with it.
+A document the ingester fetches carries `metadata["source_id"]`, the id of the source that ingested it. Documents added with `reference-rag add-src` have none. Neither do PDF attachments, which belong to their parent document and are deleted with it.
 
-Only ingestion sets `source_id`, and `HaikuRAG.set_document_source`, which startup reconciliation uses. Passing it as metadata does nothing, and re-adding an ingested document by hand keeps it.
+Only ingestion sets `source_id`, and `ReferenceRAG.set_document_source`, which startup reconciliation uses. Passing it as metadata does nothing, and re-adding an ingested document by hand keeps it.
 
 A source id is an identity. An `fs` source without an `id` derives it from its root (`fs:{resolved_root}`), and an `s3` source from its bucket and prefix (`s3:{bucket}/{prefix}`). Moving the directory or prefix, or renaming an `id`, detaches every document ingested under the old one. Set `id` on a source whose location may move:
 
 ```yaml
 ingester:
   databases:
-    haiku.rag:
+    reference-rag:
       sources:
         - type: fs
           id: handbook
@@ -154,7 +154,7 @@ To clear them:
 **1. Run one batch and check it succeeds.**
 
 ```bash
-haiku-ingester --config /etc/haiku/haiku.rag.yaml run-batch
+reference-rag-ingester --config /etc/reference-rag/reference-rag.yaml run-batch
 echo $?    # must be 0
 ```
 
@@ -163,7 +163,7 @@ Reconciliation attributes what the queue records, and the sweep attributes what 
 **2. List what is left.**
 
 ```bash
-haiku-rag --config /etc/haiku/haiku.rag.yaml list \
+reference-rag --config /etc/reference-rag/reference-rag.yaml list \
   -f "metadata NOT LIKE '%\"source_id\"%' AND metadata NOT LIKE '%\"parent_uri\"%'"
 ```
 
@@ -180,7 +180,7 @@ PDF attachments are listed with `-f "metadata LIKE '%\"parent_uri\"%'"`. An atta
 **3. Delete what you confirm.**
 
 ```bash
-haiku-rag --config /etc/haiku/haiku.rag.yaml delete <id>
+reference-rag --config /etc/reference-rag/reference-rag.yaml delete <id>
 ```
 
 Read the URIs first. A hand-added document whose file has since moved looks the same as a document lost by the ingester.

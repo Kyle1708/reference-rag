@@ -1,0 +1,26 @@
+{
+  "name": "reference-rag",
+  "version": "0.114.1",
+  "description": "Search, read and analyze your reference-rag knowledge base from Codex.",
+  "author": {
+    "name": "Yiorgis Gozadinos",
+    "email": "ggozadinos@gmail.com",
+    "url": "https://github.com/ggozad"
+  },
+  "homepage": "https://github.com/Kyle1708/reference-rag/blob/main/docs/mcp.md",
+  "repository": "https://github.com/Kyle1708/reference-rag",
+  "license": "MIT",
+  "keywords": ["rag", "knowledge-base", "search", "documents", "mcp"],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "reference-rag",
+    "shortDescription": "Search and analyze your reference-rag knowledge base",
+    "longDescription": "Search, read, and compute over documents in your local reference-rag knowledge base through MCP tools.",
+    "developerName": "Yiorgis Gozadinos",
+    "category": "Productivity",
+    "capabilities": ["Interactive", "Read"],
+    "websiteURL": "https://github.com/Kyle1708/reference-rag/blob/main/docs/index.md",
+    "defaultPrompt": "Search my reference-rag knowledge base and cite the relevant documents."
+  }
+}

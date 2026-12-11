@@ -4,8 +4,8 @@ from contextlib import asynccontextmanager
 
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.hooks import Hook
+from reference_rag.client import ReferenceRAG
+from reference_rag.hooks import Hook
 
 from .helpers import _config, _seed
 
@@ -38,7 +38,7 @@ def _register_spies(monkeypatch, spies):
 
             return factory
 
-    monkeypatch.setattr("haiku.rag.hooks.entry_points", lambda group: [_EntryPoint()])
+    monkeypatch.setattr("reference_rag.hooks.entry_points", lambda group: [_EntryPoint()])
 
 
 @pytest.mark.asyncio
@@ -52,7 +52,7 @@ async def test_federated_search_fires_hooks_once(tmp_path, monkeypatch):
     await _seed(config, "a", ["alpha one"])
     await _seed(config, "b", ["beta one"])
 
-    async with HaikuRAG(config=config) as client:
+    async with ReferenceRAG(config=config) as client:
         results = await client.search("one", search_type="fts")
 
     assert {r.source for r in results} == {"a", "b"}
@@ -74,7 +74,7 @@ async def test_single_database_selection_fires_hooks_once(tmp_path, monkeypatch)
     await _seed(config, "a", ["alpha one"])
     await _seed(config, "b", ["beta one"])
 
-    async with HaikuRAG(config=config) as client:
+    async with ReferenceRAG(config=config) as client:
         results = await client.search("one", search_type="fts", sources=["a"])
 
     assert [r.source for r in results] == ["a"]
@@ -92,7 +92,7 @@ async def test_facades_borrow_without_hooks(tmp_path, monkeypatch):
     await _seed(config, "b", ["beta one"])
     built = len(spies)
 
-    async with HaikuRAG(config=config) as client:
+    async with ReferenceRAG(config=config) as client:
         [facade] = await client.clients_for(["a"])
         reader = await client.reader_for("b")
         assert facade._hooks == []
@@ -119,7 +119,7 @@ async def test_lifespans_run_for_owners_not_facades(tmp_path):
     config = _config(tmp_path, ["a", "b"])
     await _seed(config, "a", ["alpha one"])
 
-    client = HaikuRAG(config=config)
+    client = ReferenceRAG(config=config)
     client._hooks = [_LifespanHook()]
     async with client:
         assert log == ["enter"]

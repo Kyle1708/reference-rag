@@ -15,23 +15,23 @@ from docling_core.types.doc.labels import DocItemLabel
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import FunctionModel
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.documents import (
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.documents import (
     DocumentImport,
     _prepare_document_from_docling,
     check_source_accessible,
 )
-from haiku.rag.client.processing import _write_fetch_body
-from haiku.rag.config import get_config
-from haiku.rag.converters.exceptions import (
+from reference_rag.client.processing import _write_fetch_body
+from reference_rag.config import get_config
+from reference_rag.converters.exceptions import (
     ConversionTimeoutError,
     ConverterWedgedError,
 )
-from haiku.rag.embeddings import EmbedderWrapper
-from haiku.rag.sources.base import FetchResult
-from haiku.rag.store.compression import decompress_json
-from haiku.rag.store.models.chunk import Chunk
-from haiku.rag.store.models.document import Document
+from reference_rag.embeddings import EmbedderWrapper
+from reference_rag.sources.base import FetchResult
+from reference_rag.store.compression import decompress_json
+from reference_rag.store.models.chunk import Chunk
+from reference_rag.store.models.document import Document
 from tests.conftest import (
     capture_logs,
     fake_ingest_fetch_result,
@@ -44,15 +44,15 @@ from tests.platform import requires_symlinks
 
 
 async def test_a_string_db_path_is_accepted(temp_db_path):
-    """The documented `HaikuRAG("knowledge.lancedb")` form: Store calls
+    """The documented `ReferenceRAG("knowledge.lancedb")` form: Store calls
     `exists()` and `absolute()` on db_path, which a str lacks."""
-    async with HaikuRAG(str(temp_db_path), create=True) as client:
+    async with ReferenceRAG(str(temp_db_path), create=True) as client:
         assert client.store.db_path == temp_db_path
         assert isinstance(client.store.db_path, Path)
 
 
 async def test_prepare_document_from_docling_runs_off_event_loop_thread(monkeypatch):
-    import haiku.rag.client.documents as documents
+    import reference_rag.client.documents as documents
 
     event_loop_thread = threading.current_thread()
     called_from: list[threading.Thread] = []
@@ -81,7 +81,7 @@ async def test_prepare_document_from_docling_runs_off_event_loop_thread(monkeypa
 
 
 async def test_write_fetch_body_runs_off_event_loop_thread(monkeypatch):
-    import haiku.rag.client.processing as processing
+    import reference_rag.client.processing as processing
 
     event_loop_thread = threading.current_thread()
     called_from: list[threading.Thread] = []
@@ -108,8 +108,8 @@ async def test_write_fetch_body_runs_off_event_loop_thread(monkeypatch):
 
 @pytest.mark.vcr()
 async def test_client_document_crud(qa_corpus: list[dict[str, str]], temp_db_path):
-    """Test HaikuRAG CRUD operations for documents."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    """Test ReferenceRAG CRUD operations for documents."""
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Get test data
         first_doc = qa_corpus[0]
         document_text = first_doc["document_extracted"]
@@ -179,7 +179,7 @@ async def test_client_document_crud(qa_corpus: list[dict[str, str]], temp_db_pat
 
 async def test_client_resolve_document(temp_db_path):
     """Test resolve_document finds documents by ID, title, or URI."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Insert document directly via repository (no embeddings needed)
         doc = Document(
             content="Test content",
@@ -216,7 +216,7 @@ async def test_client_resolve_document(temp_db_path):
 @pytest.mark.vcr()
 async def test_client_update_document(qa_corpus: list[dict[str, str]], temp_db_path):
     """Test updating document with individual parameters."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Get test data
         first_doc = qa_corpus[0]
         document_text = first_doc["document_extracted"]
@@ -305,7 +305,7 @@ async def test_client_update_document(qa_corpus: list[dict[str, str]], temp_db_p
 @pytest.mark.vcr()
 async def test_client_create_document_from_source(temp_db_path):
     """Test creating a document from a file source."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             test_content = "This is test content from a file."
             temp_path = Path(temp_dir) / "test.txt"
@@ -344,7 +344,7 @@ async def test_client_create_document_from_source(temp_db_path):
 @pytest.mark.vcr()
 async def test_client_update_title_noop_behavior(temp_db_path):
     """When content is unchanged, updating title should update document without re-chunking."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir) / "test_update_title.txt"
             temp_path.write_text("Original content")
@@ -367,7 +367,7 @@ async def test_client_update_title_noop_behavior(temp_db_path):
 @pytest.mark.vcr()
 async def test_client_create_document_from_source_with_uri_override(temp_db_path):
     """A `uri` override is honored as the canonical document identifier."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir) / "2412.06611v2.pdf-ish.txt"
             temp_path.write_text("Synthetic content for URI-override test.")
@@ -391,7 +391,7 @@ async def test_client_create_document_from_source_with_uri_override(temp_db_path
 @pytest.mark.vcr()
 async def test_client_create_document_from_source_uri_override_dedupes(temp_db_path):
     """Re-creating from the same source with the same override is a no-op."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir) / "doc.txt"
             temp_path.write_text("Stable content for dedup test.")
@@ -411,7 +411,7 @@ async def test_client_create_document_from_source_uri_override_rejected_for_dir(
     temp_db_path,
 ):
     """Directory sources reject the `uri` override (would collide on multiple files)."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             (Path(temp_dir) / "a.txt").write_text("a")
             (Path(temp_dir) / "b.txt").write_text("b")
@@ -425,7 +425,7 @@ async def test_client_create_document_from_source_uri_override_rejected_for_dir(
 @pytest.mark.vcr()
 async def test_client_create_document_from_source_unsupported(temp_db_path):
     """Test creating a document from an unsupported file type."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Create a temporary file with unsupported extension
         with tempfile.NamedTemporaryFile(
             mode="w", suffix=".unsupported", delete=False
@@ -441,7 +441,7 @@ async def test_client_create_document_from_source_unsupported(temp_db_path):
 @pytest.mark.vcr()
 async def test_client_create_document_from_source_nonexistent(temp_db_path):
     """Test creating a document from a non-existent file."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         non_existent_path = Path("/non/existent/file.txt")
 
         # Should raise ValueError when file doesn't exist
@@ -452,7 +452,7 @@ async def test_client_create_document_from_source_nonexistent(temp_db_path):
 @pytest.mark.vcr()
 async def test_client_create_document_from_directory(temp_db_path):
     """Test creating documents from a directory recursively."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             test_dir = Path(temp_dir) / "test_docs"
             test_dir.mkdir()
@@ -491,7 +491,7 @@ async def test_directory_ingest_skips_symlinks_escaping_the_tree(temp_db_path):
     one resolving inside it is. Matches FSSource.discover."""
     import os
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "tree"
             outside = Path(temp_dir) / "outside"
@@ -524,7 +524,7 @@ async def test_directory_ingest_raises_on_unreadable_subdirectory(
     (sub / "b.txt").write_text("Unreadable.")
     sub.chmod(0)
     try:
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             with pytest.raises(PermissionError):
                 await client.create_document_from_source(tmp_path)
             assert await client.count_documents() == 0
@@ -545,7 +545,7 @@ async def test_directory_ingest_logs_a_failed_file_and_continues(
     temp_db_path, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(
-        "haiku.rag.client.documents._ingest_fetch_result",
+        "reference_rag.client.documents._ingest_fetch_result",
         _failing_on("a.md", ValueError("cannot parse")),
     )
     docs = tmp_path / "docs"
@@ -554,9 +554,9 @@ async def test_directory_ingest_logs_a_failed_file_and_continues(
     (docs / "b.md").write_text("# B")
 
     with capture_logs(
-        logging.getLogger("haiku.rag.client.documents"), logging.ERROR
+        logging.getLogger("reference_rag.client.documents"), logging.ERROR
     ) as records:
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             stored = await client.create_document_from_source(docs)
             listed = await client.list_documents()
 
@@ -572,7 +572,7 @@ async def test_directory_ingest_collects_the_failed_files(
     temp_db_path, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(
-        "haiku.rag.client.documents._ingest_fetch_result",
+        "reference_rag.client.documents._ingest_fetch_result",
         _failing_on("a.md", ValueError("cannot parse")),
     )
     docs = tmp_path / "docs"
@@ -581,7 +581,7 @@ async def test_directory_ingest_collects_the_failed_files(
     (docs / "b.md").write_text("# B")
     failed: list[str] = []
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await client.create_document_from_source(docs, failed=failed)
 
     assert failed == [(docs / "a.md").as_uri()]
@@ -591,7 +591,7 @@ async def test_directory_ingest_of_a_relative_directory_continues_past_a_failure
     temp_db_path, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(
-        "haiku.rag.client.documents._ingest_fetch_result",
+        "reference_rag.client.documents._ingest_fetch_result",
         _failing_on("a.md", ValueError("cannot parse")),
     )
     docs = tmp_path / "docs"
@@ -601,9 +601,9 @@ async def test_directory_ingest_of_a_relative_directory_continues_past_a_failure
     monkeypatch.chdir(tmp_path)
 
     with capture_logs(
-        logging.getLogger("haiku.rag.client.documents"), logging.ERROR
+        logging.getLogger("reference_rag.client.documents"), logging.ERROR
     ) as records:
-        async with HaikuRAG(temp_db_path, create=True) as client:
+        async with ReferenceRAG(temp_db_path, create=True) as client:
             stored = await client.create_document_from_source("docs")
 
     assert isinstance(stored, list)
@@ -617,7 +617,7 @@ async def test_directory_ingest_stops_on_a_wedged_converter(
     temp_db_path, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(
-        "haiku.rag.client.documents._ingest_fetch_result",
+        "reference_rag.client.documents._ingest_fetch_result",
         _failing_on("a.md", ConverterWedgedError("wedged")),
     )
     docs = tmp_path / "docs"
@@ -625,7 +625,7 @@ async def test_directory_ingest_stops_on_a_wedged_converter(
     (docs / "a.md").write_text("# A")
     (docs / "b.md").write_text("# B")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with pytest.raises(ConverterWedgedError):
             await client.create_document_from_source(docs)
         assert await client.count_documents() == 0
@@ -635,7 +635,7 @@ async def test_directory_ingest_stops_on_the_timeout_that_wedges_the_converter(
     temp_db_path, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(
-        "haiku.rag.client.documents._ingest_fetch_result",
+        "reference_rag.client.documents._ingest_fetch_result",
         _failing_on("a.md", ConversionTimeoutError("timed out", converter_wedged=True)),
     )
     docs = tmp_path / "docs"
@@ -643,7 +643,7 @@ async def test_directory_ingest_stops_on_the_timeout_that_wedges_the_converter(
     (docs / "a.md").write_text("# A")
     (docs / "b.md").write_text("# B")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with pytest.raises(ConversionTimeoutError):
             await client.create_document_from_source(docs)
         assert await client.count_documents() == 0
@@ -653,7 +653,7 @@ async def test_directory_ingest_continues_past_a_timeout_that_left_the_converter
     temp_db_path, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(
-        "haiku.rag.client.documents._ingest_fetch_result",
+        "reference_rag.client.documents._ingest_fetch_result",
         _failing_on(
             "a.md", ConversionTimeoutError("timed out", converter_wedged=False)
         ),
@@ -663,7 +663,7 @@ async def test_directory_ingest_continues_past_a_timeout_that_left_the_converter
     (docs / "a.md").write_text("# A")
     (docs / "b.md").write_text("# B")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         stored = await client.create_document_from_source(docs)
 
     assert isinstance(stored, list)
@@ -673,7 +673,7 @@ async def test_directory_ingest_continues_past_a_timeout_that_left_the_converter
 @pytest.mark.vcr()
 async def test_client_create_document_from_url(temp_db_path):
     """Test creating a document from a URL."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Mock the HTTP response
 
         with serving_url(
@@ -700,7 +700,7 @@ async def test_client_create_document_from_url_with_different_content_types(
     temp_db_path,
 ):
     """Test creating documents from URLs with different content types."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Test JSON content
 
         with serving_url(
@@ -738,7 +738,7 @@ async def test_client_create_document_from_url_with_different_content_types(
 @pytest.mark.vcr()
 async def test_client_create_document_from_url_unsupported_content(temp_db_path):
     """Test creating a document from URL with unsupported content type."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Mock response with unsupported content type
 
         with serving_url(b"binary content", "application/octet-stream"):
@@ -751,7 +751,7 @@ async def test_client_create_document_from_url_unsupported_content(temp_db_path)
 @pytest.mark.vcr()
 async def test_client_create_document_from_url_http_error(temp_db_path):
     """Test handling HTTP errors when creating document from URL."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with serving_url(b"", "text/html", status=404):
             with pytest.raises(httpx.HTTPStatusError):
                 await client.create_document_from_source(
@@ -761,7 +761,7 @@ async def test_client_create_document_from_url_http_error(temp_db_path):
 
 def test_get_extension_from_content_type_or_url():
     """Test the helper function for determining file extensions."""
-    from haiku.rag.client.processing import get_extension_from_content_type_or_url
+    from reference_rag.client.processing import get_extension_from_content_type_or_url
 
     # Content type mappings
     assert get_extension_from_content_type_or_url("", "text/html") == ".html"
@@ -796,7 +796,7 @@ async def test_client_metadata_content_type_and_md5(temp_db_path):
     """Test that content_type and md5 metadata are correctly set."""
     import hashlib
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Create a temporary file with known content
         test_content = "Test content for MD5 calculation."
         expected_md5 = hashlib.md5(test_content.encode()).hexdigest()
@@ -824,7 +824,7 @@ async def test_client_metadata_content_type_and_md5(temp_db_path):
 @pytest.mark.vcr()
 async def test_client_create_update_no_op_behavior(temp_db_path):
     """Test create/update/no-op behavior based on MD5 changes."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Create a temporary file
         test_content = "Original content for testing."
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -870,7 +870,7 @@ async def test_client_create_update_no_op_behavior(temp_db_path):
 @pytest.mark.vcr()
 async def test_client_url_create_update_no_op_behavior(temp_db_path):
     """Test create/update/no-op behavior for URLs based on MD5 changes."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         url = "https://example.com/test.txt"
         original_content = b"Original URL content"
         updated_content = b"Updated URL content"
@@ -899,8 +899,8 @@ async def test_client_url_create_update_no_op_behavior(temp_db_path):
 
 @pytest.mark.vcr()
 async def test_client_search(temp_db_path):
-    """Test HaikuRAG search functionality."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    """Test ReferenceRAG search functionality."""
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Add multiple documents to search from
         doc1_text = "Python is a high-level programming language known for its simplicity and readability."
         doc2_text = "Machine learning algorithms help computers learn patterns from data without explicit programming."
@@ -946,7 +946,7 @@ async def test_client_import_document_with_custom_chunks(temp_db_path):
     from docling_core.types.doc.document import DoclingDocument
     from docling_core.types.doc.labels import DocItemLabel
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Create a DoclingDocument
         docling_doc = DoclingDocument(name="test")
         docling_doc.add_text(label=DocItemLabel.TEXT, text="Full document content")
@@ -1004,7 +1004,7 @@ async def test_client_import_documents_single_version_per_table(temp_db_path):
     config = get_config().model_copy(deep=True)
     config.storage.auto_vacuum = False
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         imports = [
             document_import("a", "Alpha document body", uri="mem://a", title="Alpha"),
             document_import("b", "Beta document body", uri="mem://b", title="Beta"),
@@ -1049,7 +1049,7 @@ async def test_client_import_documents_rolls_back_on_failure(temp_db_path):
     """A failure mid-batch restores all tables: nothing is persisted."""
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         good = document_import("good", "Good document body", uri="mem://good")
         bad = DocumentImport(
             docling_document=docling_doc("bad", "Bad document body"),
@@ -1065,7 +1065,7 @@ async def test_client_import_documents_rolls_back_on_failure(temp_db_path):
 
 async def test_client_import_documents_empty(temp_db_path):
     """import_documents([]) returns [] and bumps no versions."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         before = await client.store.current_table_versions()
         result = await client.import_documents([])
         after = await client.store.current_table_versions()
@@ -1091,7 +1091,7 @@ async def test_client_import_documents_batches_embeddings(temp_db_path):
     dim = get_config().embeddings.model.vector_dim
     embedder = _CountingEmbedder(dim)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client.store.embedder = embedder
         imports = [
             DocumentImport(
@@ -1124,7 +1124,7 @@ async def test_single_and_batch_import_store_the_same_document(temp_db_path):
     the same input has to land as the same stored document."""
     dim = get_config().embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client.store.embedder = _CountingEmbedder(dim)
 
         single = await client.import_document(
@@ -1170,7 +1170,7 @@ async def test_create_document_embeds_in_one_pass(temp_db_path):
     dim = get_config().embeddings.model.vector_dim
     embedder = _CountingEmbedder(dim)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client.store.embedder = embedder
         await client.create_document("Alpha document body")
 
@@ -1183,7 +1183,7 @@ async def test_client_import_documents_mixed_embeddings(temp_db_path):
     dim = get_config().embeddings.model.vector_dim
     embedder = _CountingEmbedder(dim)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client.store.embedder = embedder
         pre_embedded = DocumentImport(
             docling_document=docling_doc("b", "Beta document body"),
@@ -1231,7 +1231,7 @@ async def test_client_update_document_replaces_rows_with_bounded_versions(
     config = get_config().model_copy(deep=True)
     config.storage.auto_vacuum = False
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         created = await client.import_document(
             docling_doc("original", "Original body"),
             [Chunk(content="Original body", embedding=[0.1] * dim, order=0)],
@@ -1283,7 +1283,7 @@ async def test_metadata_only_update_does_not_advance_documents_table(temp_db_pat
     config = get_config().model_copy(deep=True)
     config.storage.auto_vacuum = False
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         created = await client.import_document(
             docling_doc("doc", "Body text"),
             [Chunk(content="Body text", embedding=[0.1] * dim, order=0)],
@@ -1324,7 +1324,7 @@ async def test_metadata_only_update_does_not_advance_documents_table(temp_db_pat
 async def test_close_releases_the_connection(temp_db_path):
     """A caller managing the client itself closes it directly; leaving the
     context goes through the session instead."""
-    client = HaikuRAG(temp_db_path, create=True)
+    client = ReferenceRAG(temp_db_path, create=True)
     await client.__aenter__()
     store = client.store
     assert store.db.is_open()
@@ -1341,7 +1341,7 @@ async def test_delete_marks_vacuum_dirty(temp_db_path, auto_vacuum):
     config = get_config().model_copy(deep=True)
     config.storage.auto_vacuum = auto_vacuum
     dim = config.embeddings.model.vector_dim
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         doc = await client.import_document(
             docling_doc("d", "body"),
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -1356,7 +1356,7 @@ async def test_delete_marks_vacuum_dirty(temp_db_path, auto_vacuum):
 
 async def test_delete_document_without_a_uri(temp_db_path):
     dim = get_config().embeddings.model.vector_dim
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc("d", "body"),
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -1371,7 +1371,7 @@ async def test_delete_document_for_a_source_skips_another_sources_document(
     temp_db_path,
 ):
     dim = get_config().embeddings.model.vector_dim
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc("d", "body"),
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -1390,7 +1390,7 @@ async def test_delete_document_for_a_source_cascades_to_unattributed_attachments
     temp_db_path,
 ):
     dim = get_config().embeddings.model.vector_dim
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         parent = await client.import_document(
             docling_doc("p", "parent"),
             [Chunk(content="parent", embedding=[0.1] * dim, order=0)],
@@ -1425,7 +1425,7 @@ async def test_delete_rolls_back_on_partial_failure(temp_db_path, monkeypatch):
     config = get_config().model_copy(deep=True)
     config.storage.auto_vacuum = False
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         doc = await client.import_document(
             docling_doc("d", "body"),
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -1462,7 +1462,7 @@ async def test_cascade_delete_is_atomic(temp_db_path, monkeypatch):
     config = get_config().model_copy(deep=True)
     config.storage.auto_vacuum = False
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         parent = await client.import_document(
             docling_doc("p", "parent"),
             [Chunk(content="parent", embedding=[0.1] * dim, order=0)],
@@ -1500,7 +1500,7 @@ async def test_cascade_delete_is_atomic(temp_db_path, monkeypatch):
 async def test_delete_missing_id_returns_false_without_vacuum(temp_db_path):
     """Deleting an id that doesn't exist returns False and owes no vacuum (the
     existence check is inside the lock, so a no-op delete stays a no-op)."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._session._vacuum_dirty = False
         assert await client.delete_document("does-not-exist") is False
         assert client._session._vacuum_dirty is False
@@ -1509,7 +1509,7 @@ async def test_delete_missing_id_returns_false_without_vacuum(temp_db_path):
 @pytest.mark.vcr()
 async def test_client_ask(allow_model_requests, temp_db_path):
     """Test asking questions through the native RAG capability."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Create a test document for the agent to search
         await client.create_document(
             content="Python is a high-level programming language.", uri="test.txt"
@@ -1527,7 +1527,7 @@ async def test_ask_returns_the_cited_chunk_with_its_provenance(
 ):
     """`ask` resolves what the model cites into citations naming the chunk and
     its document."""
-    from haiku.rag.utils import models as rag_models
+    from reference_rag.utils import models as rag_models
 
     text = "Lucy Lawless was born on 29 March 1968."
 
@@ -1547,7 +1547,7 @@ async def test_ask_returns_the_cited_chunk_with_its_provenance(
         rag_models, "get_model", lambda *args, **kwargs: FunctionModel(model_function)
     )
     dim = get_config().embeddings.model.vector_dim
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = DoclingDocument(name="Lucy Lawless")
         doc.add_text(label=DocItemLabel.TEXT, text=text)
         document = await client.import_document(
@@ -1572,7 +1572,7 @@ async def test_ask_returns_the_cited_chunk_with_its_provenance(
 @pytest.mark.vcr()
 async def test_client_ask_runs_code(allow_model_requests, temp_db_path):
     """A corpus-level question is answered through the capability's sandbox."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         await client.create_document("First document about cats.", title="Doc 1")
         await client.create_document("Second document about dogs.", title="Doc 2")
         await client.create_document("Third document about birds.", title="Doc 3")
@@ -1590,7 +1590,7 @@ async def test_client_update_document_content_docling_mutually_exclusive(
     from docling_core.types.doc.document import DoclingDocument
     from docling_core.types.doc.labels import DocItemLabel
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content="Initial content")
         assert doc.id is not None
 
@@ -1612,7 +1612,7 @@ async def test_client_update_document_with_docling_rechunks(temp_db_path):
     from docling_core.types.doc.document import DoclingDocument
     from docling_core.types.doc.labels import DocItemLabel
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Create initial document
         doc = await client.create_document(content="Initial content")
         assert doc.id is not None
@@ -1653,7 +1653,7 @@ async def test_client_update_document_docling_with_chunks(temp_db_path):
     from docling_core.types.doc.document import DoclingDocument
     from docling_core.types.doc.labels import DocItemLabel
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         # Create initial document
         doc = await client.create_document(content="Initial content")
         assert doc.id is not None
@@ -1698,14 +1698,14 @@ def _patch_embed_chunks(monkeypatch):
             chunk.embedding = [0.0] * 2560
         return chunks
 
-    monkeypatch.setattr("haiku.rag.embeddings.embed_chunks", fake_embed_chunks)
+    monkeypatch.setattr("reference_rag.embeddings.embed_chunks", fake_embed_chunks)
 
 
 async def test_create_document_with_url_prefixed_content(temp_db_path, monkeypatch):
     """Text whose first line is a URL must be stored as text, not fetched."""
     _patch_embed_chunks(monkeypatch)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         content = "https://example.com/foo\n\n# Heading\n\nBody text here."
         doc = await client.create_document(content=content, uri="test://url-prefixed")
 
@@ -1718,7 +1718,7 @@ async def test_update_document_with_url_prefixed_content(temp_db_path, monkeypat
     """update_document(content=...) with URL-prefixed text must not fetch it."""
     _patch_embed_chunks(monkeypatch)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(
             content="initial body", uri="test://update-url"
         )
@@ -1738,7 +1738,7 @@ async def test_update_document_with_chunks_keeps_the_structure(
     record back as-is, so its structure and original survive the round trip."""
     _patch_embed_chunks(monkeypatch)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content="initial body", uri="test://pages")
         assert doc.id is not None
         before = await client.document_repository.get_by_id(doc.id, include_blobs=True)
@@ -1764,11 +1764,11 @@ async def test_rebuild_rechunk_with_url_prefixed_stored_content(
     temp_db_path, monkeypatch
 ):
     """RECHUNK rebuild must handle stored markdown whose first line is a URL."""
-    from haiku.rag.client import RebuildMode
+    from reference_rag.client import RebuildMode
 
     _patch_embed_chunks(monkeypatch)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(
             content="plain seed content", uri="file:///nonexistent/path.txt"
         )
@@ -1801,7 +1801,7 @@ async def test_metadata_only_update_waits_for_write_lock(temp_db_path, monkeypat
     docling_doc = DoclingDocument(name="d")
     docling_doc.add_text(label=DocItemLabel.TEXT, text="body")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc,
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -1828,7 +1828,7 @@ async def test_metadata_only_update_keeps_keys_written_while_it_waited(
     docling_doc = DoclingDocument(name="d")
     docling_doc.add_text(label=DocItemLabel.TEXT, text="body")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc,
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -1860,7 +1860,7 @@ async def test_content_update_keeps_metadata_written_while_it_waited(
     docling_doc = DoclingDocument(name="d")
     docling_doc.add_text(label=DocItemLabel.TEXT, text="body")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc,
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -1891,13 +1891,13 @@ async def test_content_update_keeps_metadata_written_while_it_waited(
 async def test_metadata_refresh_with_nothing_to_write_returns_the_stored_record(
     temp_db_path,
 ):
-    from haiku.rag.client.documents import _refresh_doc_metadata
+    from reference_rag.client.documents import _refresh_doc_metadata
 
     dim = get_config().embeddings.model.vector_dim
     docling_doc = DoclingDocument(name="d")
     docling_doc.add_text(label=DocItemLabel.TEXT, text="body")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         stale = await client.import_document(
             docling_doc,
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -1919,13 +1919,13 @@ async def test_metadata_refresh_with_nothing_to_write_returns_the_stored_record(
 
 
 async def test_metadata_refresh_without_auto_vacuum_schedules_none(temp_db_path):
-    from haiku.rag.client.documents import _refresh_doc_metadata
+    from reference_rag.client.documents import _refresh_doc_metadata
 
     config = get_config().model_copy(deep=True)
     config.storage.auto_vacuum = False
     dim = config.embeddings.model.vector_dim
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         doc = await client.import_document(
             docling_doc("d", "body"),
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -1947,13 +1947,13 @@ async def test_metadata_refresh_without_auto_vacuum_schedules_none(temp_db_path)
 async def test_metadata_refresh_of_a_document_deleted_while_it_waited_raises(
     temp_db_path, monkeypatch
 ):
-    from haiku.rag.client.documents import _refresh_doc_metadata
+    from reference_rag.client.documents import _refresh_doc_metadata
 
     dim = get_config().embeddings.model.vector_dim
     docling_doc = DoclingDocument(name="d")
     docling_doc.add_text(label=DocItemLabel.TEXT, text="body")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             docling_doc,
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -2050,7 +2050,7 @@ class _CountingSource:
 async def test_adhoc_source_is_closed_after_ingest(temp_db_path, monkeypatch):
     """An ad-hoc fetcher is built for this one call, so this call has to close
     it — HTTP and WebDAV adapters hold an httpx connection pool."""
-    from haiku.rag import sources as sources_module
+    from reference_rag import sources as sources_module
 
     uri = "https://example.com/counting.md"
     fetcher = _CountingSource(uri, b"# Counting\n\nAd-hoc fetched body.")
@@ -2058,7 +2058,7 @@ async def test_adhoc_source_is_closed_after_ingest(temp_db_path, monkeypatch):
         sources_module, "resolve_adhoc_fetcher", lambda *a, **kw: fetcher
     )
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document_from_source(uri)
         assert not isinstance(doc, list)
 
@@ -2072,7 +2072,7 @@ async def test_configured_source_is_not_closed_after_ingest(temp_db_path):
     uri = "https://example.com/configured.md"
     fetcher = _CountingSource(uri, b"# Configured\n\nCaller-owned body.")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document_from_source(uri, sources=[fetcher])
         assert not isinstance(doc, list)
 
@@ -2083,12 +2083,12 @@ async def test_configured_source_is_not_closed_after_ingest(temp_db_path):
 @pytest.mark.parametrize("auto_vacuum", [True, False])
 async def test_import_documents_schedules_vacuum_per_config(temp_db_path, auto_vacuum):
     """A batch import runs a background vacuum only when auto_vacuum is on."""
-    from haiku.rag.config import AppConfig
+    from reference_rag.config import AppConfig
 
     config = AppConfig()
     config.storage.auto_vacuum = auto_vacuum
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as client:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as client:
         docling_doc = await client.convert("Batch imported body.")
         chunks = await client.chunk(docling_doc)
 
@@ -2114,7 +2114,7 @@ async def test_import_documents_schedules_vacuum_per_config(temp_db_path, auto_v
 @pytest.mark.vcr()
 async def test_reingesting_a_source_applies_an_explicit_title(temp_db_path):
     """Re-adding a changed source with a title updates both, in place."""
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with tempfile.TemporaryDirectory() as temp_dir:
             source = Path(temp_dir) / "retitled.txt"
             source.write_text("stable content")
@@ -2134,6 +2134,6 @@ async def test_reingesting_a_source_applies_an_explicit_title(temp_db_path):
 
 
 async def test_update_document_rejects_unknown_id(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with pytest.raises(ValueError, match="not found"):
             await client.update_document("no-such-document", content="x")

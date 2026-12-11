@@ -4,7 +4,7 @@ import lancedb
 from lancedb.pydantic import LanceModel, Vector
 from pydantic import Field
 
-from haiku.rag.store.schema import DocumentItemRecord
+from reference_rag.store.schema import DocumentItemRecord
 
 
 class _SettingsRecord(LanceModel):

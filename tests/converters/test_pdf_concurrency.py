@@ -3,8 +3,8 @@ import threading
 
 import pypdfium2 as pdfium
 
-from haiku.rag.client.documents import _extract_pdf_attachments
-from haiku.rag.converters.pdf_split import iter_pdf_slices
+from reference_rag.client.documents import _extract_pdf_attachments
+from reference_rag.converters.pdf_split import iter_pdf_slices
 
 
 def _make_pdf(pages: int, attachment: tuple[str, bytes] | None) -> bytes:

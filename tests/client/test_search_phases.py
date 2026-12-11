@@ -1,7 +1,7 @@
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config.models import AppConfig
+from reference_rag.client import ReferenceRAG
+from reference_rag.config.models import AppConfig
 
 
 class _EmptyReranker:
@@ -15,8 +15,8 @@ async def test_a_reranked_text_search_fetches_the_configured_pool(
 ):
     config = AppConfig()
     config.search.rerank_pool_factor = factor
-    monkeypatch.setattr(HaikuRAG, "reranker", property(lambda self: _EmptyReranker()))
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    monkeypatch.setattr(ReferenceRAG, "reranker", property(lambda self: _EmptyReranker()))
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         seen = {}
 
         async def fake_search(

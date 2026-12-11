@@ -3,11 +3,11 @@
 from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import get_config
-from haiku.rag.config.models import AppConfig, LanceDBConfig
-from haiku.rag.store.models import Chunk
-from haiku.rag.utils.paths import locate_database
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import get_config
+from reference_rag.config.models import AppConfig, LanceDBConfig
+from reference_rag.store.models import Chunk
+from reference_rag.utils.paths import locate_database
 
 
 def _config(tmp_path, names) -> AppConfig:
@@ -22,7 +22,7 @@ async def _seed(config, name, contents):
     """Precomputed embeddings and FTS queries keep the embedder out of the way:
     these tests are about fusion, not retrieval quality."""
     dim = get_config().embeddings.model.vector_dim
-    async with HaikuRAG(config=config, create=True, sources=[name]) as rag:
+    async with ReferenceRAG(config=config, create=True, sources=[name]) as rag:
         for content in contents:
             doc = DoclingDocument(name=content)
             doc.add_text(label=DocItemLabel.TEXT, text=content)
@@ -67,7 +67,7 @@ async def _seed_expandable(config, name, sentences):
     doc = DoclingDocument(name=name)
     for sentence in sentences:
         doc.add_text(label=DocItemLabel.TEXT, text=sentence)
-    async with HaikuRAG(config=config, create=True, sources=[name]) as rag:
+    async with ReferenceRAG(config=config, create=True, sources=[name]) as rag:
         await rag.import_document(
             doc,
             [

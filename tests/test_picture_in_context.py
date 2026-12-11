@@ -8,12 +8,12 @@ import pytest
 from PIL import Image as PILImageModule
 from pydantic_ai.messages import BinaryContent, ToolReturn
 
-from haiku.rag.capabilities.rag import RAGState, create_capability
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.search import populate_image_data
-from haiku.rag.config import AppConfig
-from haiku.rag.store.models.chunk import Chunk, SearchResult
-from haiku.rag.store.models.document_item import DocumentItem
+from reference_rag.capabilities.rag import RAGState, create_capability
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.search import populate_image_data
+from reference_rag.config import AppConfig
+from reference_rag.store.models.chunk import Chunk, SearchResult
+from reference_rag.store.models.document_item import DocumentItem
 from tests.conftest import writing
 from tests.documents import fetch_and_expand
 
@@ -29,7 +29,7 @@ PICTURE_B64 = base64.b64encode(PICTURE_BYTES).decode("ascii")
 
 
 async def test_populate_image_data_attaches_base64(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await rag.document_item_repository.create_items(
             "doc-1",
             [
@@ -79,7 +79,7 @@ async def test_populate_image_data_attaches_picture_via_caption(temp_db_path):
     picture itself) gets the picture bytes attached, resolved through the
     caption's adjacent picture. This is the common case: the prose chunk
     carrying a figure's caption ranks, while the picture is its own chunk."""
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await rag.document_item_repository.create_items(
             "doc-1",
             [
@@ -117,7 +117,7 @@ async def test_populate_image_data_attaches_picture_via_caption(temp_db_path):
 
 async def test_client_search_include_images_false_skips_lookup(temp_db_path):
     """include_images=False must short-circuit the picture-bytes lookup."""
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await rag.document_item_repository.create_items(
             "doc-1",
             [
@@ -135,7 +135,7 @@ async def test_client_search_include_images_false_skips_lookup(temp_db_path):
             wraps=rag.document_item_repository.get_pictures_grouped
         )
 
-        from haiku.rag.client.search import search
+        from reference_rag.client.search import search
 
         # A real picture-carrying result, so not fetching is the assertion
         # rather than there being nothing to fetch.
@@ -163,7 +163,7 @@ async def test_client_search_include_images_false_skips_lookup(temp_db_path):
 
 async def test_expand_context_preserves_picture_refs_with_empty_text(temp_db_path):
     """A picture item with empty text must keep its self_ref through expansion."""
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         # Build an items table with a section header + a paragraph match + an
         # adjacent picture row that has no text. The expansion must keep
         # picture self_refs even when item.text is empty so picture bytes
@@ -225,14 +225,14 @@ async def test_expand_context_preserves_picture_refs_with_empty_text(temp_db_pat
 @pytest.mark.vcr()
 async def test_rechunk_preserves_picture_data(temp_db_path):
     """``rebuild --rechunk`` keeps ``picture_data`` for every picture row."""
-    from haiku.rag.client import RebuildMode
-    from haiku.rag.client.documents import _store_document_with_chunks
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client import RebuildMode
+    from reference_rag.client.documents import _store_document_with_chunks
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     docling_doc = docling_doc_with_picture()
 
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         document = Document(content="x", uri="test://doc")
         document.set_docling(docling_doc)
         created = await _store_document_with_chunks(
@@ -253,11 +253,11 @@ async def test_embed_only_preserves_picture_vectors(temp_db_path, monkeypatch):
     """``rebuild --embed-only`` must re-embed picture chunks through the image
     path. With a multimodal embedder, picture vectors must survive the rebuild
     instead of being overwritten by a text embedding of the caption."""
-    from haiku.rag.client import RebuildMode
-    from haiku.rag.client.documents import _store_document_with_chunks
-    from haiku.rag.config import EmbeddingModelConfig, EmbeddingsConfig
-    from haiku.rag.embeddings import EmbedderWrapper, embed_chunks
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client import RebuildMode
+    from reference_rag.client.documents import _store_document_with_chunks
+    from reference_rag.config import EmbeddingModelConfig, EmbeddingsConfig
+    from reference_rag.embeddings import EmbedderWrapper, embed_chunks
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     TEXT_VEC = [0.1, 0.1, 0.1, 0.1]
@@ -276,7 +276,7 @@ async def test_embed_only_preserves_picture_vectors(temp_db_path, monkeypatch):
             return list(IMAGE_VEC)
 
     monkeypatch.setattr(
-        "haiku.rag.store.engine.get_embedder",
+        "reference_rag.store.engine.get_embedder",
         lambda *a, **kw: StubMultimodalEmbedder(),
     )
 
@@ -296,7 +296,7 @@ async def test_embed_only_preserves_picture_vectors(temp_db_path, monkeypatch):
         assert len(picture_rows) == 1
         return picture_rows[0]
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         chunks = await rag.chunk(docling_doc)
         embedded = await embed_chunks(chunks, rag.embedder, rag._config)
         document = Document(content="x", uri="test://doc")
@@ -322,7 +322,7 @@ async def test_expand_context_does_not_attach_expansion_added_pictures(temp_db_p
     expansion. The expansion-added picture ref still rides along in
     doc_item_refs for cross-referencing, but image_data stays empty so the
     multimodal payload is bounded by what search originally returned."""
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await rag.document_item_repository.create_items(
             "doc-1",
             [
@@ -369,7 +369,7 @@ async def test_expand_context_does_not_attach_expansion_added_pictures(temp_db_p
 
 
 def test_build_picture_chunks_uses_live_uri():
-    from haiku.rag.client.processing import build_picture_chunks
+    from reference_rag.client.processing import build_picture_chunks
     from tests.documents import docling_doc_with_picture
 
     doc = docling_doc_with_picture()
@@ -387,7 +387,7 @@ def test_build_picture_chunks_uses_live_uri():
 def test_build_picture_chunks_falls_back_to_existing_picture_data():
     """When the live docling has its picture URIs stripped, the snapshot
     fills the gap so rebuild round-trips don't lose picture chunks."""
-    from haiku.rag.client.processing import build_picture_chunks
+    from reference_rag.client.processing import build_picture_chunks
     from tests.documents import docling_doc_with_picture
 
     doc = docling_doc_with_picture()
@@ -405,7 +405,7 @@ def test_build_picture_chunks_falls_back_to_existing_picture_data():
 
 
 def test_build_picture_chunks_skips_pictures_without_bytes():
-    from haiku.rag.client.processing import build_picture_chunks
+    from reference_rag.client.processing import build_picture_chunks
     from tests.documents import docling_doc_with_picture
 
     doc = docling_doc_with_picture()
@@ -433,7 +433,7 @@ def test_build_picture_chunks_dedupes_identical_bytes():
     first occurrence. A watermark repeated on every page embeds once."""
     from PIL import Image as PILImageModule
 
-    from haiku.rag.client.processing import build_picture_chunks
+    from reference_rag.client.processing import build_picture_chunks
 
     red = PILImageModule.new("RGB", (100, 100), "red")
     blue = PILImageModule.new("RGB", (100, 100), "blue")
@@ -448,7 +448,7 @@ def test_build_picture_chunks_dedupes_identical_bytes():
 def test_build_picture_chunks_content_carries_picture_text():
     from PIL import Image as PILImageModule
 
-    from haiku.rag.client.processing import build_picture_chunks
+    from reference_rag.client.processing import build_picture_chunks
     from tests.documents import add_picture_text
 
     doc = _doc_with_picture_images(PILImageModule.new("RGB", (100, 100), "red"))
@@ -463,8 +463,8 @@ def test_skipped_picture_text_reaches_its_row_but_no_chunk():
     """A picture too small to chunk keeps its text on its document_items row only."""
     from PIL import Image as PILImageModule
 
-    from haiku.rag.client.processing import build_picture_chunks
-    from haiku.rag.store.models.document_item import extract_items
+    from reference_rag.client.processing import build_picture_chunks
+    from reference_rag.store.models.document_item import extract_items
     from tests.documents import add_picture_text
 
     doc = _doc_with_picture_images(PILImageModule.new("RGB", (16, 16), "red"))
@@ -482,7 +482,7 @@ def test_build_picture_chunks_skips_small_pictures():
     """Pictures whose smaller side is under min_picture_size are not chunked."""
     from PIL import Image as PILImageModule
 
-    from haiku.rag.client.processing import build_picture_chunks
+    from reference_rag.client.processing import build_picture_chunks
 
     icon = PILImageModule.new("RGB", (16, 16), "red")
     figure = PILImageModule.new("RGB", (100, 100), "blue")
@@ -501,7 +501,7 @@ def test_build_picture_chunks_measures_snapshot_bytes():
 
     from PIL import Image as PILImageModule
 
-    from haiku.rag.client.processing import build_picture_chunks
+    from reference_rag.client.processing import build_picture_chunks
 
     icon_png = io.BytesIO()
     PILImageModule.new("RGB", (16, 16), "red").save(icon_png, format="PNG")
@@ -521,7 +521,7 @@ def test_build_picture_chunks_measures_snapshot_bytes():
 def test_build_picture_chunks_keeps_unmeasurable_bytes():
     """Bytes PIL can't parse are kept — the filter only drops what it can
     measure."""
-    from haiku.rag.client.processing import build_picture_chunks
+    from reference_rag.client.processing import build_picture_chunks
     from tests.documents import docling_doc_with_picture
 
     doc = docling_doc_with_picture()
@@ -540,9 +540,9 @@ def test_build_picture_chunks_keeps_unmeasurable_bytes():
 async def test_chunk_filters_small_pictures_by_config(monkeypatch):
     """``chunk()`` applies ``processing.min_picture_size`` — with the default
     config, icon-sized pictures don't become picture chunks."""
-    from haiku.rag.client.processing import chunk
-    from haiku.rag.embeddings import EmbedderWrapper
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.client.processing import chunk
+    from reference_rag.embeddings import EmbedderWrapper
+    from reference_rag.store.models.chunk import Chunk
     from tests.documents import docling_doc_with_picture
 
     class StubMultimodalEmbedder(EmbedderWrapper):
@@ -556,7 +556,7 @@ async def test_chunk_filters_small_pictures_by_config(monkeypatch):
             return [Chunk(content="text", metadata={"doc_item_refs": ["#/texts/0"]})]
 
     monkeypatch.setattr(
-        "haiku.rag.chunkers.get_chunker", lambda *a, **kw: StubChunker()
+        "reference_rag.chunkers.get_chunker", lambda *a, **kw: StubChunker()
     )
 
     doc = docling_doc_with_picture()  # 8x8 picture, below the 64px default
@@ -571,9 +571,9 @@ async def test_chunk_interleaves_picture_in_structural_order(monkeypatch):
     ``doc_item_ref``'s position in ``iterate_items()``, so picture chunks
     sit where they appear in the document, not appended at the end.
     """
-    from haiku.rag.client.processing import chunk
-    from haiku.rag.embeddings import EmbedderWrapper
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.client.processing import chunk
+    from reference_rag.embeddings import EmbedderWrapper
+    from reference_rag.store.models.chunk import Chunk
 
     class StubMultimodalEmbedder(EmbedderWrapper):
         supports_images = True
@@ -598,7 +598,7 @@ async def test_chunk_interleaves_picture_in_structural_order(monkeypatch):
             ]
 
     monkeypatch.setattr(
-        "haiku.rag.chunkers.get_chunker", lambda *a, **kw: StubChunker()
+        "reference_rag.chunkers.get_chunker", lambda *a, **kw: StubChunker()
     )
 
     from docling_core.types.doc.document import DoclingDocument, ImageRef
@@ -630,8 +630,8 @@ async def test_embed_chunks_dispatches_text_vs_picture():
     """embed_chunks routes text chunks through embed_documents (batched) and
     picture chunks through embed_image (one at a time), reassembling
     in original order."""
-    from haiku.rag.embeddings import EmbedderWrapper, embed_chunks
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.embeddings import EmbedderWrapper, embed_chunks
+    from reference_rag.store.models.chunk import Chunk
 
     text_calls: list[list[str]] = []
     image_calls: list[bytes] = []
@@ -671,8 +671,8 @@ async def test_embed_chunks_dispatches_text_vs_picture():
 
 
 async def test_embed_chunks_raises_on_picture_chunks_with_text_only_embedder():
-    from haiku.rag.embeddings import EmbedderWrapper, embed_chunks
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.embeddings import EmbedderWrapper, embed_chunks
+    from reference_rag.store.models.chunk import Chunk
 
     class TextOnlyEmbedder(EmbedderWrapper):
         def __init__(self):
@@ -693,9 +693,9 @@ async def test_ingest_emits_picture_chunks_with_multimodal_embedder(
     """End-to-end: ingest a docling doc with one picture under a stub
     multimodal embedder; chunks_table contains a picture-labelled chunk
     pointing at the picture's self_ref."""
-    from haiku.rag.client.documents import _store_document_with_chunks
-    from haiku.rag.embeddings import EmbedderWrapper, embed_chunks
-    from haiku.rag.store.models.document import Document
+    from reference_rag.client.documents import _store_document_with_chunks
+    from reference_rag.embeddings import EmbedderWrapper, embed_chunks
+    from reference_rag.store.models.document import Document
     from tests.documents import docling_doc_with_picture
 
     class StubMultimodalEmbedder(EmbedderWrapper):
@@ -711,13 +711,13 @@ async def test_ingest_emits_picture_chunks_with_multimodal_embedder(
             return [0.9] * 4
 
     monkeypatch.setattr(
-        "haiku.rag.store.engine.get_embedder",
+        "reference_rag.store.engine.get_embedder",
         lambda *a, **kw: StubMultimodalEmbedder(),
     )
 
     docling_doc = docling_doc_with_picture()
 
-    from haiku.rag.config import EmbeddingModelConfig, EmbeddingsConfig
+    from reference_rag.config import EmbeddingModelConfig, EmbeddingsConfig
 
     config = AppConfig(
         embeddings=EmbeddingsConfig(
@@ -727,7 +727,7 @@ async def test_ingest_emits_picture_chunks_with_multimodal_embedder(
     # The fixture picture is 8x8; disable the size filter so it still chunks.
     config.processing.min_picture_size = 0
 
-    async with HaikuRAG(temp_db_path, config=config, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, config=config, create=True) as rag:
         chunks = await rag.chunk(docling_doc)
         embedded = await embed_chunks(chunks, rag.embedder, rag._config)
 
@@ -781,7 +781,7 @@ def test_build_picture_chunks_records_provenance_pages():
     from docling_core.types.doc.base import BoundingBox
     from docling_core.types.doc.document import ProvenanceItem
 
-    from haiku.rag.client.processing import build_picture_chunks
+    from reference_rag.client.processing import build_picture_chunks
     from tests.documents import docling_doc_with_picture
 
     doc = docling_doc_with_picture()

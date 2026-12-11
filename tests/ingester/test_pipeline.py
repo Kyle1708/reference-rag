@@ -14,21 +14,21 @@ from obstore.exceptions import (
     UnknownConfigurationKeyError,
 )
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.exceptions import UnsupportedSourceError
-from haiku.rag.converters.exceptions import ConversionFailedError
-from haiku.rag.hooks import Hook
-from haiku.rag.ingester.exceptions import PermanentError, TransientError
-from haiku.rag.ingester.queue.models import Job, JobOp, JobStatus
-from haiku.rag.ingester.workers.pipeline import run_job
-from haiku.rag.sources.base import FetchResult, FileTooLargeError, Source
-from haiku.rag.sources.fs import FSSource
-from haiku.rag.sources.http import HTTPSource
-from haiku.rag.store.models.document import Document
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.exceptions import UnsupportedSourceError
+from reference_rag.converters.exceptions import ConversionFailedError
+from reference_rag.hooks import Hook
+from reference_rag.ingester.exceptions import PermanentError, TransientError
+from reference_rag.ingester.queue.models import Job, JobOp, JobStatus
+from reference_rag.ingester.workers.pipeline import run_job
+from reference_rag.sources.base import FetchResult, FileTooLargeError, Source
+from reference_rag.sources.fs import FSSource
+from reference_rag.sources.http import HTTPSource
+from reference_rag.store.models.document import Document
 from tests.conftest import capture_logs
 from tests.platform import converts_pdf_locally
 
-_PIPELINE_LOGGER = logging.getLogger("haiku.rag.ingester.workers.pipeline")
+_PIPELINE_LOGGER = logging.getLogger("reference_rag.ingester.workers.pipeline")
 
 
 def _job(
@@ -56,7 +56,7 @@ def _job(
 
 
 def _mock_client() -> AsyncMock:
-    client = AsyncMock(spec=HaikuRAG)
+    client = AsyncMock(spec=ReferenceRAG)
     client.delete_document.return_value = True
     return client
 
@@ -92,7 +92,7 @@ async def test_upsert_ingests_and_returns_metadata():
 async def test_upsert_threads_configured_sources_to_client():
     """The list of configured Source adapters reaches the client so
     resolve_fetcher can pick the right one by source_id."""
-    from haiku.rag.sources.http import HTTPSource
+    from reference_rag.sources.http import HTTPSource
 
     client = _mock_client()
     client._ingest_observed.return_value = Document(
@@ -408,7 +408,7 @@ async def test_delete_proceeds_when_head_probe_raises():
 
 
 def _hook_error(cause: BaseException):
-    from haiku.rag.hooks import HookError
+    from reference_rag.hooks import HookError
 
     try:
         raise HookError("pkg.Hook.before_ingest failed for file:///a.md") from cause
@@ -578,7 +578,7 @@ async def test_conversion_deadline_is_permanent_and_fatal_only_to_a_wedged_conve
 ):
     """The document that exceeded the deadline is dead. Only a process that
     abandoned the shared converter cannot convert again."""
-    from haiku.rag.converters.exceptions import ConversionTimeoutError
+    from reference_rag.converters.exceptions import ConversionTimeoutError
 
     client = _mock_client()
     client._ingest_observed.side_effect = ConversionTimeoutError(
@@ -595,7 +595,7 @@ async def test_conversion_deadline_is_permanent_and_fatal_only_to_a_wedged_conve
 async def test_wedged_converter_is_transient_and_never_kills_the_document():
     """A document refused by a converter another document wedged is not at
     fault, so it must not be dead-lettered."""
-    from haiku.rag.converters.exceptions import ConverterWedgedError
+    from reference_rag.converters.exceptions import ConverterWedgedError
 
     client = _mock_client()
     client._ingest_observed.side_effect = ConverterWedgedError("restart the process")
@@ -644,8 +644,8 @@ async def test_upsert_calls_the_provider_for_pdf_attachments(tmp_path, temp_db_p
     """End to end through a real client: the source's provider is called for
     the fetched PDF and each attachment, with the job's source id, and only
     the fetched document is attributed to the source."""
-    from haiku.rag.client.documents import parent_uri_filter
-    from haiku.rag.sources.fs import FSSource
+    from reference_rag.client.documents import parent_uri_filter
+    from reference_rag.sources.fs import FSSource
     from tests.conftest import build_pdf
 
     pdf_path = tmp_path / "parent.pdf"
@@ -653,7 +653,7 @@ async def test_upsert_calls_the_provider_for_pdf_attachments(tmp_path, temp_db_p
     source = FSSource(root=tmp_path, source_id="src")
     provider = _MetadataProvider({"team": "docs"})
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         result = await run_job(
             client,
             _job(uri=pdf_path.as_uri()),
@@ -680,11 +680,11 @@ async def test_delete_keeps_a_document_transferred_while_the_job_ran(temp_db_pat
     and before the delete takes the write lock, keeps the document."""
     from docling_core.types.doc.document import DoclingDocument
 
-    from haiku.rag.config import get_config
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.config import get_config
+    from reference_rag.store.models.chunk import Chunk
 
     dim = get_config().embeddings.model.vector_dim
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.import_document(
             DoclingDocument(name="d"),
             [Chunk(content="body", embedding=[0.1] * dim, order=0)],
@@ -722,7 +722,7 @@ async def test_delete_keeps_a_document_transferred_while_the_job_ran(temp_db_pat
 async def test_delete_removes_a_url_taken_out_of_the_http_source(kept):
     """The server still answers the removed URL with an ETag, which the probe
     must not read as the resource coming back."""
-    from haiku.rag.sources.http import HTTPSource
+    from reference_rag.sources.http import HTTPSource
 
     removed = "https://example.com/removed.md"
     transport = httpx.MockTransport(
@@ -758,10 +758,10 @@ async def test_after_ingest_hook_failure_does_not_fail_job(
 
     fs = FSSource(root=tmp_path, source_id="src")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [_ThrowingIngestHook()]
 
-        with caplog.at_level(logging.ERROR, logger="haiku.rag.hooks"):
+        with caplog.at_level(logging.ERROR, logger="reference_rag.hooks"):
             result = await run_job(client, _job(uri=str(file_path)), sources=[fs])
 
         assert result.document_id is not None
@@ -774,7 +774,7 @@ class _RejectHook(Hook):
         self.suffix = suffix
 
     async def before_ingest(self, client, request):
-        from haiku.rag.hooks import DocumentRejected
+        from reference_rag.hooks import DocumentRejected
 
         if request.uri.endswith(self.suffix):
             raise DocumentRejected("draft")
@@ -786,7 +786,7 @@ async def test_a_rejected_document_is_a_permanent_failure(temp_db_path, tmp_path
     path.write_text("hello")
     fs = FSSource(root=tmp_path, source_id="src")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [_RejectHook("doc.md")]
         with pytest.raises(PermanentError) as raised:
             await run_job(client, _job(uri=path.as_uri()), sources=[fs])
@@ -802,14 +802,14 @@ async def test_a_rejected_attachment_leaves_its_parent_job_succeeding(
 ):
     """The other attachment is stored and the parent gets the md5 that
     short-circuits an unchanged re-ingest."""
-    from haiku.rag.client.documents import parent_uri_filter
+    from reference_rag.client.documents import parent_uri_filter
     from tests.conftest import build_pdf
 
     pdf_path = tmp_path / "parent.pdf"
     pdf_path.write_bytes(build_pdf([("a.txt", b"alpha notes"), ("b.txt", b"beta")]))
     fs = FSSource(root=tmp_path, source_id="src")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [_RejectHook("#attachment=b.txt")]
         result = await run_job(client, _job(uri=pdf_path.as_uri()), sources=[fs])
         parent = await client.get_document_by_uri(pdf_path.as_uri())
@@ -834,14 +834,14 @@ async def test_a_hook_span_nests_under_the_job_that_classifies_its_failure(
     path.write_text("hello")
     fs = FSSource(root=tmp_path, source_id="src")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         client._hooks = [_RaisingIngestHook()]
         with pytest.raises(PermanentError):
             await run_job(client, _job(uri=path.as_uri()), sources=[fs])
 
     tree = Tree(exporter)
     assert tree.parent_of("hook.before_ingest") == "ingester.job"
-    assert tree.exceptions("hook.before_ingest") == ["haiku.rag.hooks.HookError"]
+    assert tree.exceptions("hook.before_ingest") == ["reference_rag.hooks.HookError"]
     assert tree.exceptions("ingester.job") == [
-        "haiku.rag.ingester.exceptions.PermanentError"
+        "reference_rag.ingester.exceptions.PermanentError"
     ]

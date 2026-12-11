@@ -4,9 +4,9 @@ import lancedb
 import lancedb.query
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.search import _attach_picture_data, populate_image_data
-from haiku.rag.store.models import Chunk, DocumentItem, SearchResult
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.search import _attach_picture_data, populate_image_data
+from reference_rag.store.models import Chunk, DocumentItem, SearchResult
 
 
 def _picture_result(document_id: str, ref: str) -> SearchResult:
@@ -19,7 +19,7 @@ def _picture_result(document_id: str, ref: str) -> SearchResult:
     )
 
 
-async def _seed(rag: HaikuRAG, document_ids: list[str]) -> None:
+async def _seed(rag: ReferenceRAG, document_ids: list[str]) -> None:
     """Each document gets the same self_refs, which is what real documents do:
     `#/pictures/0` exists in every one of them."""
     for document_id in document_ids:
@@ -70,7 +70,7 @@ def item_queries(monkeypatch):
 async def test_enrichment_query_count_does_not_grow_with_documents(
     temp_db_path, item_queries
 ):
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await _seed(rag, [f"doc-{i}" for i in range(6)])
 
         results = [_picture_result("doc-0", "#/pictures/0")]
@@ -91,7 +91,7 @@ async def test_enrichment_query_count_does_not_grow_with_documents(
 async def test_each_document_gets_its_own_pictures(temp_db_path):
     """self_refs collide across documents, so a batched fetch keyed on self_ref
     alone would hand one document another's picture."""
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await _seed(rag, ["doc-a", "doc-b"])
 
         results = [
@@ -109,7 +109,7 @@ async def test_each_document_gets_its_own_pictures(temp_db_path):
 async def test_a_picture_reached_directly_and_by_caption_attaches_to_both(
     temp_db_path,
 ):
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await rag.document_item_repository.create_items(
             "doc-a",
             [
@@ -142,7 +142,7 @@ async def test_a_picture_reached_directly_and_by_caption_attaches_to_both(
 
 
 async def test_pictures_without_stored_bytes_attach_nothing(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await _seed(rag, ["doc-a"])
         stored_and_missing = SearchResult(
             chunk_id="doc-a-both",
@@ -166,7 +166,7 @@ async def test_caption_ranked_results_take_at_most_four_queries(
     """The worst case: results ranked on a caption, so the dependent
     caption-to-picture mapping runs too. Two for that, one for the blobs and
     their text. Still flat in document count."""
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         for i in range(4):
             document_id = f"doc-{i}"
             await rag.document_item_repository.create_items(
@@ -201,7 +201,7 @@ async def test_caption_ranked_results_take_at_most_four_queries(
     assert counts == [3, 3], counts
 
 
-async def _seed_expandable(rag: HaikuRAG, document_ids: list[str]) -> None:
+async def _seed_expandable(rag: ReferenceRAG, document_ids: list[str]) -> None:
     """A section header and two text items, so expansion has something to widen
     into. Positions and self_refs repeat across documents."""
     for document_id in document_ids:
@@ -246,7 +246,7 @@ def _text_result(document_id: str) -> SearchResult:
 async def test_expansion_query_count_is_flat_in_document_count(
     temp_db_path, item_queries
 ):
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await _seed_expandable(rag, [f"doc-{i}" for i in range(5)])
 
         counts = []
@@ -263,7 +263,7 @@ async def test_expansion_query_count_is_flat_in_document_count(
 async def test_expansion_widens_each_document_with_its_own_items(temp_db_path):
     """Positions repeat across documents, so a batched window fetch keyed on
     position alone would splice one document's text into another's context."""
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await _seed_expandable(rag, ["doc-a", "doc-b"])
 
         expanded = await rag.expand_context(
@@ -291,7 +291,7 @@ async def test_reranker_blob_fetch_is_one_query_for_any_document_count(
 ):
     """This path runs over `limit * 10` candidates, so per-document fetching
     costs the most here."""
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await _seed(rag, [f"doc-{i}" for i in range(10)])
 
         counts = []
@@ -310,7 +310,7 @@ async def test_reranker_blob_fetch_is_one_query_for_any_document_count(
 
 
 async def test_reranker_gives_each_chunk_its_own_document_picture(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await _seed(rag, ["doc-a", "doc-b"])
 
         chunks = [
@@ -328,7 +328,7 @@ async def test_reranker_gives_each_chunk_its_own_document_picture(temp_db_path):
 async def test_expansion_keeps_document_order_for_tied_scores(temp_db_path):
     """The score sort is stable, so equal-scored results must come back in the
     order they arrived, whether or not their document expands."""
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await _seed_expandable(rag, ["doc-expandable"])
 
         passthrough = SearchResult(

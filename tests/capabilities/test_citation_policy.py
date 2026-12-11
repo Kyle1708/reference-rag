@@ -17,16 +17,16 @@ from pydantic_ai import (
 from pydantic_ai.messages import ModelResponse, TextPart, ThinkingPart, ToolCallPart
 from pydantic_ai.models.function import DeltaToolCall, FunctionModel
 
-from haiku.rag.capabilities.policy import (
+from reference_rag.capabilities.policy import (
     CITATION_REDIRECT_TAG,
     REDIRECT_HINT,
 )
-from haiku.rag.capabilities.policy import (
+from reference_rag.capabilities.policy import (
     create_capability as create_policy,
 )
-from haiku.rag.capabilities.rag import RAGCapability
-from haiku.rag.capabilities.rag import create_capability as create_rag
-from haiku.rag.config.models import AppConfig
+from reference_rag.capabilities.rag import RAGCapability
+from reference_rag.capabilities.rag import create_capability as create_rag
+from reference_rag.config.models import AppConfig
 from tests.capabilities.helpers import Deps, scripted, stub_search
 
 
@@ -109,7 +109,7 @@ async def test_a_question_that_gathered_no_evidence_is_left_alone(temp_db_path):
 async def test_a_violation_is_recorded_when_the_cite_tool_is_gone(temp_db_path):
     """Asking for a withdrawn tool costs the agent's unknown-tool retries."""
     with patch(
-        "haiku.rag.capabilities.rag.RAGCapability.cite_available",
+        "reference_rag.capabilities.rag.RAGCapability.cite_available",
         new_callable=lambda: property(lambda self: False),
     ):
         _, deps, sent = await run_with_policy(
@@ -194,7 +194,7 @@ async def test_a_violation_with_nowhere_to_record_it_does_not_fail_the_run(
 
     with (
         patch(
-            "haiku.rag.capabilities.rag.RAGCapability.cite_available",
+            "reference_rag.capabilities.rag.RAGCapability.cite_available",
             new_callable=lambda: property(lambda self: False),
         ),
         patch.object(RAGCapability, "_search", stub_search),

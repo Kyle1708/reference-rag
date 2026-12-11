@@ -85,7 +85,7 @@ export async function reconcile(
 	return { session, outcome };
 }
 
-const ACTIVE_KEY = "haiku.rag.activeSession";
+const ACTIVE_KEY = "reference-rag.activeSession";
 
 export function activeSessionId(): string | null {
 	try {

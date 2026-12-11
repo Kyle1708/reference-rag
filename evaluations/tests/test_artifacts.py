@@ -22,7 +22,7 @@ def _spec() -> DatasetSpec:
 def console(tmp_path: Path) -> Iterator[MagicMock]:
     """Places the data directory under tmp_path and yields the patched console."""
     with (
-        patch("haiku.rag.utils.paths.get_default_data_dir", return_value=tmp_path),
+        patch("reference_rag.utils.paths.get_default_data_dir", return_value=tmp_path),
         patch("evaluations.artifacts.console") as console,
     ):
         yield console

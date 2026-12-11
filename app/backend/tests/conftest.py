@@ -1,10 +1,10 @@
 import pytest
 from pydantic_ai import models
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config.models import AppConfig, LanceDBConfig
-from haiku.rag.store.models import Chunk
-from haiku.rag.store.models.document_item import DocumentItem
+from reference_rag.client import ReferenceRAG
+from reference_rag.config.models import AppConfig, LanceDBConfig
+from reference_rag.store.models import Chunk
+from reference_rag.store.models.document_item import DocumentItem
 from tests.support import image_bytes, letter_pdf, paged_document, served
 
 models.ALLOW_MODEL_REQUESTS = False
@@ -14,7 +14,7 @@ async def seed(config: AppConfig, name: str) -> dict[str, str]:
     """One paged document with a chunk and four stored pictures: PNG, JPEG,
     bytes no image library reads, and a truncated PNG."""
     dim = config.embeddings.model.vector_dim
-    async with HaikuRAG(config=config, create=True, sources=[name]) as rag:
+    async with ReferenceRAG(config=config, create=True, sources=[name]) as rag:
         document = await rag.import_document(
             paged_document(f"{name} content"),
             [
@@ -98,7 +98,7 @@ async def seeded(tmp_path):
 
 @pytest.fixture
 def query_embedding(monkeypatch, seeded):
-    from haiku.rag.embeddings import EmbedderWrapper
+    from reference_rag.embeddings import EmbedderWrapper
 
     config, _ = seeded
     dim = config.embeddings.model.vector_dim

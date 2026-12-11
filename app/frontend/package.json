@@ -1,5 +1,5 @@
 {
-	"name": "haiku-rag-app",
+	"name": "reference-rag-app",
 	"version": "0.114.1",
 	"private": true,
 	"packageManager": "pnpm@12.18.0",

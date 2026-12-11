@@ -16,15 +16,15 @@ from docling_core.types.doc.base import Size
 from docling_core.types.doc.document import DoclingDocument, ImageRef
 from PIL import Image
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.store.compression import compress_json
-from haiku.rag.store.engine import ConnectionMode, Store
-from haiku.rag.store.exceptions import MigrationRequiredError
-from haiku.rag.store.models.document import Document
-from haiku.rag.store.repositories.document import DocumentRepository
-from haiku.rag.store.repositories.settings import SettingsRepository
-from haiku.rag.store.upgrades import get_pending_upgrades
-from haiku.rag.store.upgrades.v0_113_0 import _apply_original_columns
+from reference_rag.client import ReferenceRAG
+from reference_rag.store.compression import compress_json
+from reference_rag.store.engine import ConnectionMode, Store
+from reference_rag.store.exceptions import MigrationRequiredError
+from reference_rag.store.models.document import Document
+from reference_rag.store.repositories.document import DocumentRepository
+from reference_rag.store.repositories.settings import SettingsRepository
+from reference_rag.store.upgrades import get_pending_upgrades
+from reference_rag.store.upgrades.v0_113_0 import _apply_original_columns
 from tests.conftest import capture_logs
 
 SIZES = {1: (612.0, 792.0), 2: (792.0, 612.0)}
@@ -100,7 +100,7 @@ async def test_a_new_database_needs_no_migration(temp_db_path):
     async with Store(temp_db_path, create=True) as store:
         recorded = await SettingsRepository(store).get_current_settings()
 
-    assert recorded["version"] == metadata.version("haiku.rag-slim")
+    assert recorded["version"] == metadata.version("reference-rag-slim")
     assert get_pending_upgrades(recorded["version"]) == []
 
 
@@ -149,7 +149,7 @@ async def test_a_tag_keeps_its_page_images_and_needs_migrating(temp_db_path):
     async with Store(temp_db_path, skip_migration_check=True) as store:
         await store.create_tag("before")
 
-    with capture_logs(logging.getLogger("haiku.rag"), logging.WARNING) as records:
+    with capture_logs(logging.getLogger("reference_rag"), logging.WARNING) as records:
         async with Store(temp_db_path, skip_migration_check=True) as store:
             await store.migrate()
             tagged = (await store.list_tags())["before"].tables["documents"]
@@ -160,7 +160,7 @@ async def test_a_tag_keeps_its_page_images_and_needs_migrating(temp_db_path):
     assert all(len(pages) > 0 for pages in dataset.column(0).to_pylist())
     assert any("before" in r.getMessage() for r in records)
     with pytest.raises(MigrationRequiredError):
-        async with HaikuRAG(temp_db_path, tag="before"):
+        async with ReferenceRAG(temp_db_path, tag="before"):
             pass
 
 
@@ -206,7 +206,7 @@ async def test_a_skipped_vacuum_fails_the_migration(temp_db_path):
     async with Store(temp_db_path, skip_migration_check=True) as store:
         with (
             patch.object(Store, "vacuum", return_value=False),
-            pytest.raises(RuntimeError, match="haiku-rag migrate"),
+            pytest.raises(RuntimeError, match="reference-rag migrate"),
         ):
             await store.migrate()
     async with Store(temp_db_path, skip_migration_check=True) as store:
@@ -220,7 +220,7 @@ _MIGRATE_RSS = textwrap.dedent(
     import asyncio, sys, threading, time
     from pathlib import Path
     import psutil
-    from haiku.rag.store.engine import Store
+    from reference_rag.store.engine import Store
 
     proc = psutil.Process()
     peak = {"v": 0}

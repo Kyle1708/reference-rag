@@ -11,8 +11,8 @@ DB = ROOT / "work" / "guide.lancedb"
 
 
 def client_for(db: Path, *, write: bool = False):
-    from haiku.rag.client import HaikuRAG
-    from haiku.rag.config.models import AppConfig
+    from reference_rag.client import ReferenceRAG
+    from reference_rag.config.models import AppConfig
 
     config = AppConfig.model_validate({
         "embeddings": {"model": {"provider": "sentence-transformers",
@@ -23,7 +23,7 @@ def client_for(db: Path, *, write: bool = False):
     })
     if write:
         db.parent.mkdir(parents=True, exist_ok=True)
-    return HaikuRAG(db, create=write, read_only=not write, config=config)
+    return ReferenceRAG(db, create=write, read_only=not write, config=config)
 
 
 async def search_library(db: Path, question: str, k: int = 3, *, expand: bool = True) -> list[Hit]:

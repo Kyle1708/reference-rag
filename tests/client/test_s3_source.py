@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from haiku.rag.client import HaikuRAG
+from reference_rag.client import ReferenceRAG
 
 
 @pytest.fixture
@@ -35,7 +35,7 @@ def _get_result(data: bytes, etag: str = '"abc123"') -> MagicMock:
 
 
 def test_make_s3_store_accepts_lancedb_keys():
-    from haiku.rag.s3 import make_s3_store
+    from reference_rag.s3 import make_s3_store
 
     store = make_s3_store(
         "my-bucket",
@@ -51,7 +51,7 @@ def test_make_s3_store_accepts_lancedb_keys():
 
 
 def test_make_s3_store_no_options_uses_default_chain():
-    from haiku.rag.s3 import make_s3_store
+    from reference_rag.s3 import make_s3_store
 
     store = make_s3_store("my-bucket", None)
     assert store is not None
@@ -60,9 +60,9 @@ def test_make_s3_store_no_options_uses_default_chain():
 def test_make_s3_store_missing_obstore_raises_actionable_error(monkeypatch):
     monkeypatch.setitem(sys.modules, "obstore.store", None)
 
-    from haiku.rag.s3 import make_s3_store
+    from reference_rag.s3 import make_s3_store
 
-    with pytest.raises(ImportError, match=r"haiku\.rag-slim\[s3\]"):
+    with pytest.raises(ImportError, match=r"reference-rag-slim\[s3\]"):
         make_s3_store("my-bucket", {})
 
 
@@ -73,7 +73,7 @@ async def test_create_document_from_s3_new(fake_obstore_io, temp_db_path):
     head_async.return_value = _meta('"abc123"')
     get_async.return_value = _get_result(text)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document_from_source("s3://my-bucket/folder/file.txt")
 
     assert doc.uri == "s3://my-bucket/folder/file.txt"
@@ -93,7 +93,7 @@ async def test_create_document_from_s3_skips_when_etag_unchanged(
     head_async.return_value = _meta('"abc123"')
     get_async.return_value = _get_result(text)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         first = await client.create_document_from_source("s3://my-bucket/file.txt")
 
         # Second call with the same ETag must not GET.
@@ -119,7 +119,7 @@ async def test_create_document_from_s3_etag_changed_md5_same_skips_rechunk(
     head_async.return_value = _meta('"abc123"')
     get_async.return_value = _get_result(text)
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         first = await client.create_document_from_source("s3://my-bucket/file.txt")
         original_md5 = first.metadata["md5"]
         original_updated_at = first.updated_at
@@ -145,7 +145,7 @@ async def test_create_document_from_s3_etag_changed_md5_changed_rechunks(
     head_async.return_value = _meta('"abc123"')
     get_async.return_value = _get_result(b"original text")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         first = await client.create_document_from_source("s3://my-bucket/file.txt")
 
         head_async.return_value = _meta('"new999"')
@@ -162,7 +162,7 @@ async def test_create_document_from_s3_etag_changed_md5_changed_rechunks(
 async def test_create_document_from_s3_rejects_invalid_uri(
     fake_obstore_io, temp_db_path
 ):
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with pytest.raises(ValueError, match="Invalid S3 URI"):
             await client.create_document_from_source("s3://only-bucket-no-key")
 
@@ -173,7 +173,7 @@ async def test_create_document_from_s3_rejects_unsupported_extension(
     _, get_async = fake_obstore_io
     get_async.return_value = _get_result(b"unsupported content")
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         with pytest.raises(ValueError, match="Unsupported content type"):
             await client.create_document_from_source("s3://my-bucket/file.unsupported")
 
@@ -185,7 +185,7 @@ async def test_create_document_from_s3_uri_override(fake_obstore_io, temp_db_pat
     head_async.return_value = _meta('"abc"')
     get_async.return_value = _get_result(b"override target content", '"abc"')
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document_from_source(
             "s3://my-bucket/file.txt", uri="arxiv:2401.00001"
         )

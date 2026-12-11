@@ -6,12 +6,12 @@ import pytest
 HEAVY = "{'lancedb', 'pyarrow', 'pydantic_ai'}"
 
 ENTRY_POINTS = [
-    "import haiku.rag.client.scope",
-    "import haiku.rag.client.exceptions",
-    "import haiku.rag.sources.registry",
-    "from haiku.rag.config import AppConfig\n"
-    "from haiku.rag.ingester.app import IngesterApp\n"
-    "config = AppConfig.model_validate({'ingester': {'databases': {'haiku.rag': "
+    "import reference_rag.client.scope",
+    "import reference_rag.client.exceptions",
+    "import reference_rag.sources.registry",
+    "from reference_rag.config import AppConfig\n"
+    "from reference_rag.ingester.app import IngesterApp\n"
+    "config = AppConfig.model_validate({'ingester': {'databases': {'reference-rag': "
     "{'sources': [{'type': 'fs', 'root': '/tmp'}]}}}})\n"
     "IngesterApp(config=config)",
 ]

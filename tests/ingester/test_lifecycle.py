@@ -8,20 +8,20 @@ from types import SimpleNamespace
 
 import pytest
 
-from haiku.rag.client.scope import DatabaseScope
-from haiku.rag.config import (
+from reference_rag.client.scope import DatabaseScope
+from reference_rag.config import (
     AppConfig,
     FSSourceConfig,
     SourceConfig,
 )
-from haiku.rag.ingester.app import IngesterApp
-from haiku.rag.ingester.exceptions import PermanentError
-from haiku.rag.ingester.queue.migrations import open_queue
-from haiku.rag.ingester.queue.models import Job, JobOp, JobStatus
-from haiku.rag.ingester.queue.repository import JobRepo, SyncStateRepo
-from haiku.rag.ingester.reconcile import reconcile
-from haiku.rag.sources.base import SourceEvent, SourceEventKind
-from haiku.rag.store.exceptions import MigrationRequiredError, UpgradeRequiredError
+from reference_rag.ingester.app import IngesterApp
+from reference_rag.ingester.exceptions import PermanentError
+from reference_rag.ingester.queue.migrations import open_queue
+from reference_rag.ingester.queue.models import Job, JobOp, JobStatus
+from reference_rag.ingester.queue.repository import JobRepo, SyncStateRepo
+from reference_rag.ingester.reconcile import reconcile
+from reference_rag.sources.base import SourceEvent, SourceEventKind
+from reference_rag.store.exceptions import MigrationRequiredError, UpgradeRequiredError
 from tests.conftest import capture_logs
 from tests.ingester.conftest import (
     _api,
@@ -358,7 +358,7 @@ async def test_a_database_failing_to_open_on_add_leaves_the_app_as_it_was(
         yield papers
 
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG", covering_stub(lambda scope, *a, **k: _open(scope))
+        "reference_rag.client.ReferenceRAG", covering_stub(lambda scope, *a, **k: _open(scope))
     )
     config = _papers_only(tmp_path)
     app = IngesterApp(config=config)
@@ -389,9 +389,9 @@ async def test_a_database_failing_to_reconcile_on_add_is_closed(
         return await reconcile(rag, sync, source_ids)
 
     async with _serving(app):
-        monkeypatch.setattr("haiku.rag.ingester.app.reconcile", _fails_for_wiki)
+        monkeypatch.setattr("reference_rag.ingester.app.reconcile", _fails_for_wiki)
         monkeypatch.setattr(
-            "haiku.rag.sources.fs.FSSource.aclose",
+            "reference_rag.sources.fs.FSSource.aclose",
             lambda self: _record(closed, self.source_id),
         )
         with pytest.raises(RuntimeError, match="store unreachable"):
@@ -476,7 +476,7 @@ async def test_a_failed_client_close_is_retried_by_the_next_removal(
 ):
     opened = _FailsToCloseOnce(_mock_client())
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG", covering_stub(lambda scope, *a, **k: opened)
+        "reference_rag.client.ReferenceRAG", covering_stub(lambda scope, *a, **k: opened)
     )
     app = IngesterApp(config=_papers_only(tmp_path))
 
@@ -501,7 +501,7 @@ async def test_a_database_with_an_unknown_metadata_provider_is_never_opened_on_a
         opened.append(scope.names[0])
         return papers
 
-    monkeypatch.setattr("haiku.rag.client.HaikuRAG", covering_stub(_covering))
+    monkeypatch.setattr("reference_rag.client.ReferenceRAG", covering_stub(_covering))
     config = _papers_only(tmp_path)
     app = IngesterApp(config=config)
     ref, sources = _wiki(config, tmp_path)
@@ -523,7 +523,7 @@ async def test_a_failed_close_at_shutdown_still_closes_the_other_databases(
         "wiki": _FailsToCloseOnce(_mock_client()),
     }
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG",
+        "reference_rag.client.ReferenceRAG",
         covering_stub(lambda scope, *a, **k: opened[scope.names[0]]),
     )
 
@@ -536,14 +536,14 @@ async def test_a_failed_close_at_shutdown_still_closes_the_other_databases(
 async def test_a_failed_close_after_a_failed_startup_still_closes_the_others(
     tmp_path, monkeypatch
 ):
-    from haiku.rag.store.exceptions import AmbiguousDatabaseError
+    from reference_rag.store.exceptions import AmbiguousDatabaseError
 
     opened = {
         "papers": _FailsToCloseOnce(_mock_client()),
         "wiki": _Opened(_mock_client()),
     }
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG",
+        "reference_rag.client.ReferenceRAG",
         covering_stub(lambda scope, *a, **k: opened[scope.names[0]]),
     )
     app = IngesterApp(config=_two_databases(tmp_path))
@@ -551,7 +551,7 @@ async def test_a_failed_close_after_a_failed_startup_still_closes_the_others(
     def _shared(refs):
         raise AmbiguousDatabaseError("one location")
 
-    monkeypatch.setattr("haiku.rag.ingester.app._refuse_shared_locations", _shared)
+    monkeypatch.setattr("reference_rag.ingester.app._refuse_shared_locations", _shared)
 
     with pytest.raises(RuntimeError, match="close failed") as raised:
         await app.run_batch()
@@ -576,7 +576,7 @@ async def test_a_shutdown_closes_the_sources_of_an_interrupted_removal(
         assert app._jobs is not None
         monkeypatch.setattr(app._jobs, "cancel_sources", _stalls)
         monkeypatch.setattr(
-            "haiku.rag.sources.fs.FSSource.aclose",
+            "reference_rag.sources.fs.FSSource.aclose",
             lambda self: _record(closed, self.source_id),
         )
         removal = asyncio.create_task(app.remove_database("papers"))
@@ -616,7 +616,7 @@ def _reconcile_failing(names: set[str]):
     return _reconcile
 
 
-_APP_LOGGER = logging.getLogger("haiku.rag.ingester.app")
+_APP_LOGGER = logging.getLogger("reference_rag.ingester.app")
 
 
 @pytest.mark.parametrize("error", [MigrationRequiredError, UpgradeRequiredError])
@@ -625,12 +625,12 @@ async def test_a_database_failing_to_open_at_startup_is_skipped(
 ):
     papers = _mock_client()
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG",
+        "reference_rag.client.ReferenceRAG",
         _opening({"papers": _Opened(papers)}, refused={"wiki": error}),
     )
     closed = []
     monkeypatch.setattr(
-        "haiku.rag.sources.fs.FSSource.aclose",
+        "reference_rag.sources.fs.FSSource.aclose",
         lambda self: _record(closed, self.source_id),
     )
     app = IngesterApp(config=_two_databases(tmp_path))
@@ -666,10 +666,10 @@ async def test_a_database_failing_to_reconcile_at_startup_is_skipped(
 ):
     papers, wiki = _Opened(_mock_client()), _Opened(_mock_client())
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG", _opening({"papers": papers, "wiki": wiki})
+        "reference_rag.client.ReferenceRAG", _opening({"papers": papers, "wiki": wiki})
     )
     monkeypatch.setattr(
-        "haiku.rag.ingester.app.reconcile", _reconcile_failing({"wiki"})
+        "reference_rag.ingester.app.reconcile", _reconcile_failing({"wiki"})
     )
     app = IngesterApp(config=_two_databases(tmp_path))
 
@@ -692,10 +692,10 @@ async def test_a_skipped_database_failing_to_close_is_logged_and_dropped(
 ):
     papers, wiki = _Opened(_mock_client()), _FailsToCloseOnce(_mock_client())
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG", _opening({"papers": papers, "wiki": wiki})
+        "reference_rag.client.ReferenceRAG", _opening({"papers": papers, "wiki": wiki})
     )
     monkeypatch.setattr(
-        "haiku.rag.ingester.app.reconcile", _reconcile_failing({"wiki"})
+        "reference_rag.ingester.app.reconcile", _reconcile_failing({"wiki"})
     )
     app = IngesterApp(config=_two_databases(tmp_path))
 
@@ -723,7 +723,7 @@ async def test_a_database_with_an_unknown_metadata_provider_is_never_opened(
         opened.append(scope.names[0])
         return papers
 
-    monkeypatch.setattr("haiku.rag.client.HaikuRAG", covering_stub(_covering))
+    monkeypatch.setattr("reference_rag.client.ReferenceRAG", covering_stub(_covering))
     config = _two_databases(tmp_path)
     config.ingester.databases["wiki"].sources[0].metadata_provider = "missing"
     app = IngesterApp(config=config)
@@ -733,13 +733,13 @@ async def test_a_database_with_an_unknown_metadata_provider_is_never_opened(
             assert opened == ["papers"]
             assert "unknown metadata provider 'missing'" in app._failed["wiki"]
     assert [record.getMessage() for record in records] == [
-        "Database 'wiki' failed to start and is skipped: Source 'wiki' references unknown metadata provider 'missing'; no entry point registered under 'haiku.rag.metadata_providers'."
+        "Database 'wiki' failed to start and is skipped: Source 'wiki' references unknown metadata provider 'missing'; no entry point registered under 'reference_rag.metadata_providers'."
     ]
 
 
 async def test_every_adapter_of_a_skipped_database_is_closed(tmp_path, monkeypatch):
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG",
+        "reference_rag.client.ReferenceRAG",
         _opening(
             {"papers": _Opened(_mock_client())},
             refused={"wiki": MigrationRequiredError},
@@ -759,7 +759,7 @@ async def test_every_adapter_of_a_skipped_database_is_closed(tmp_path, monkeypat
         if self.source_id == "wiki":
             raise RuntimeError("adapter close failed")
 
-    monkeypatch.setattr("haiku.rag.sources.fs.FSSource.aclose", _aclose)
+    monkeypatch.setattr("reference_rag.sources.fs.FSSource.aclose", _aclose)
     app = IngesterApp(config=config)
 
     with capture_logs(_APP_LOGGER, logging.ERROR) as records:
@@ -773,7 +773,7 @@ async def test_every_adapter_of_a_skipped_database_is_closed(tmp_path, monkeypat
 
 def _closing_database(config, tmp_path, opened, *failures: BaseException | None):
     """A database whose adapters fail to close with `failures`, in order."""
-    from haiku.rag.ingester.app import _Database
+    from reference_rag.ingester.app import _Database
 
     async def _aclose(failure):
         if failure is not None:
@@ -818,7 +818,7 @@ async def test_closing_a_database_raises_a_cancellation_over_a_failure(tmp_path)
 async def test_startup_fails_when_every_database_fails_and_deletes_no_job(
     tmp_path, monkeypatch, step
 ):
-    from haiku.rag.ingester.exceptions import NoDatabaseStartedError
+    from reference_rag.ingester.exceptions import NoDatabaseStartedError
 
     if step == "open":
         stub = _opening(
@@ -830,10 +830,10 @@ async def test_startup_fails_when_every_database_fails_and_deletes_no_job(
             {"papers": _Opened(_mock_client()), "wiki": _Opened(_mock_client())}
         )
         monkeypatch.setattr(
-            "haiku.rag.ingester.app.reconcile",
+            "reference_rag.ingester.app.reconcile",
             _reconcile_failing({"papers", "wiki"}),
         )
-    monkeypatch.setattr("haiku.rag.client.HaikuRAG", stub)
+    monkeypatch.setattr("reference_rag.client.ReferenceRAG", stub)
     config = _two_databases(tmp_path)
     await _seed_unconfigured_jobs(config)
 
@@ -890,9 +890,9 @@ async def test_run_batch_runs_its_jobs_inside_the_ingester_lifespans(
         log.append("reconcile")
         return await reconcile(rag, sync, source_ids)
 
-    monkeypatch.setattr("haiku.rag.ingester.app.reconcile", _reconcile)
+    monkeypatch.setattr("reference_rag.ingester.app.reconcile", _reconcile)
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG", _opening({"papers": _Closing(papers)})
+        "reference_rag.client.ReferenceRAG", _opening({"papers": _Closing(papers)})
     )
 
     report = await IngesterApp(config=_papers_only(tmp_path)).run_batch()
@@ -904,7 +904,7 @@ async def test_run_batch_runs_its_jobs_inside_the_ingester_lifespans(
 async def test_run_batch_ingests_past_a_database_whose_ingester_lifespan_fails(
     tmp_path, monkeypatch
 ):
-    from haiku.rag.ingester.app import FailedDatabase
+    from reference_rag.ingester.app import FailedDatabase
 
     papers, wiki = _mock_client(), _mock_client()
 
@@ -915,7 +915,7 @@ async def test_run_batch_ingests_past_a_database_whose_ingester_lifespan_fails(
 
     wiki._ingester_lifespans = _refused
     opened = {"papers": _Opened(papers), "wiki": _Opened(wiki)}
-    monkeypatch.setattr("haiku.rag.client.HaikuRAG", _opening(opened))
+    monkeypatch.setattr("reference_rag.client.ReferenceRAG", _opening(opened))
 
     with capture_logs(_APP_LOGGER, logging.ERROR) as records:
         report = await IngesterApp(config=_two_databases(tmp_path)).run_batch()
@@ -933,11 +933,11 @@ async def test_run_batch_ingests_past_a_database_whose_ingester_lifespan_fails(
 
 
 async def test_run_batch_ingests_the_databases_that_started(tmp_path, monkeypatch):
-    from haiku.rag.ingester.app import FailedDatabase
+    from reference_rag.ingester.app import FailedDatabase
 
     papers = _mock_client()
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG",
+        "reference_rag.client.ReferenceRAG",
         _opening({"papers": _Opened(papers)}, refused={"wiki": MigrationRequiredError}),
     )
 
@@ -962,7 +962,7 @@ async def test_a_manifest_replay_refuses_a_change_of_a_skipped_database(
     config = _two_databases(tmp_path)
     manifest = (await IngesterApp(config=config).run_batch_dry_run()).manifest
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG",
+        "reference_rag.client.ReferenceRAG",
         _opening(
             {"papers": _Opened(_mock_client())},
             refused={"wiki": MigrationRequiredError},
@@ -988,7 +988,7 @@ async def test_a_manifest_replay_without_changes_of_a_skipped_database_reports_i
     manifest = (await IngesterApp(config=config).run_batch_dry_run()).manifest
     assert {change.source_id for change in manifest.changes} == {"papers"}
     monkeypatch.setattr(
-        "haiku.rag.client.HaikuRAG",
+        "reference_rag.client.ReferenceRAG",
         _opening({"papers": _Opened(papers)}, refused={"wiki": MigrationRequiredError}),
     )
 

@@ -1,6 +1,6 @@
 # Remote processing
 
-haiku.rag can send conversion and chunking to [docling-serve](https://github.com/docling-project/docling-serve), a REST service running docling, instead of running docling in-process. It moves docling's memory and CPU out of the haiku.rag process, and lets `haiku.rag-slim` run without the `docling` extra. haiku.rag is tested against docling-serve 1.39.0.
+reference-rag can send conversion and chunking to [docling-serve](https://github.com/docling-project/docling-serve), a REST service running docling, instead of running docling in-process. It moves docling's memory and CPU out of the reference-rag process, and lets `reference-rag-slim` run without the `docling` extra. reference-rag is tested against docling-serve 1.39.0.
 
 ## Running docling-serve
 

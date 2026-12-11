@@ -3,13 +3,13 @@
 import pytest
 from pydantic_ai import ModelRetry
 
-from haiku.rag.capabilities.rag import RAGState, create_capability
-from haiku.rag.client import HaikuRAG
-from haiku.rag.store.exceptions import (
+from reference_rag.capabilities.rag import RAGState, create_capability
+from reference_rag.client import ReferenceRAG
+from reference_rag.store.exceptions import (
     AmbiguousCitationError,
 )
-from haiku.rag.store.models import SearchResult
-from haiku.rag.store.models.citation import Citation, resolve_citations
+from reference_rag.store.models import SearchResult
+from reference_rag.store.models.citation import Citation, resolve_citations
 from tests.multi_db.helpers import (
     _config,
     _seed,
@@ -31,7 +31,7 @@ class TestSharedChunkIds:
             SearchResult(content="alpha", score=0.5, chunk_id="shared", source="alpha"),
         ]
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             expanded = await rag.expand_context(fused)
 
         assert [(r.source, r.chunk_id) for r in expanded] == [
@@ -129,7 +129,7 @@ class TestSharedChunkIds:
         )
         shutil.copytree(tmp_path / "alpha.lancedb", tmp_path / "beta.lancedb")
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             alpha = (await rag.clients_for(["alpha"]))[0]
             chunks = await alpha.chunk_repository.list_all()
             [aardvark] = [c for c in chunks if "aardvark" in c.content]
@@ -157,7 +157,7 @@ class TestSharedChunkIds:
         )
         await _seed(config, "beta", ["beta document about dogs"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             alpha = (await rag.clients_for(["alpha"]))[0]
             chunks = await alpha.chunk_repository.list_all()
             [aardvark] = [c for c in chunks if "aardvark" in c.content]
@@ -334,7 +334,7 @@ class TestCiteFallback:
         )
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             alpha = (await rag.clients_for(["alpha"]))[0]
             chunks = await alpha.chunk_repository.list_all()
             [aardvark] = [c for c in chunks if "aardvark" in c.content]
@@ -368,7 +368,7 @@ class TestCiteFallback:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about dogs"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             beta = (await rag.clients_for(["beta"]))[0]
             [outside] = await beta.chunk_repository.list_all(limit=1)
             assert outside.id is not None
@@ -392,7 +392,7 @@ class TestCiteFallback:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             alpha = (await rag.clients_for(["alpha"]))[0]
             [chunk] = await alpha.chunk_repository.list_all(limit=1)
             assert chunk.id is not None

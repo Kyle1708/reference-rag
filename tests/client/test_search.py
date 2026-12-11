@@ -1,14 +1,14 @@
 import pytest
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.config import get_config
-from haiku.rag.store.models import SearchResult
+from reference_rag.client import ReferenceRAG
+from reference_rag.config import get_config
+from reference_rag.store.models import SearchResult
 
 
 @pytest.mark.vcr()
 async def test_search_qa_corpus(qa_corpus: list[dict[str, str]], temp_db_path):
     """Test that documents can be found by searching with their associated questions."""
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         # Load unique documents (limited to 10)
@@ -59,7 +59,7 @@ async def test_search_qa_corpus(qa_corpus: list[dict[str, str]], temp_db_path):
 @pytest.mark.vcr()
 async def test_search_chunk_includes_document_provenance(temp_db_path):
     """Test that raw chunk search results include document URI, metadata, and ID."""
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         # Create a document with URI and metadata but no title
@@ -96,7 +96,7 @@ async def test_search_chunk_includes_document_provenance(temp_db_path):
 @pytest.mark.vcr()
 async def test_search_score_types(temp_db_path):
     """Test that different search types return appropriate score ranges."""
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         # Create multiple documents with different content
@@ -165,7 +165,7 @@ async def test_search_score_types(temp_db_path):
 @pytest.mark.vcr()
 async def test_search_result_has_provenance_and_formats_for_the_agent(temp_db_path):
     """Test that client.search() returns SearchResult with provenance info."""
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         await client.create_document(
@@ -201,9 +201,9 @@ async def test_search_result_has_provenance_and_formats_for_the_agent(temp_db_pa
 @pytest.mark.vcr()
 async def test_search_graceful_degradation(temp_db_path):
     """Test search works when docling data is unavailable."""
-    from haiku.rag.store.models import Chunk
+    from reference_rag.store.models import Chunk
 
-    async with HaikuRAG(
+    async with ReferenceRAG(
         db_path=temp_db_path, config=get_config(), create=True
     ) as client:
         # Import document with custom chunks (no docling document)
@@ -235,9 +235,9 @@ async def test_fts_search_targets_content_fts_column(temp_db_path):
     content column. Regression guard against upstream default-column changes
     in LanceDB's nearest_to_text().
     """
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.store.models.chunk import Chunk
 
-    async with HaikuRAG(temp_db_path, create=True) as client:
+    async with ReferenceRAG(temp_db_path, create=True) as client:
         doc = await client.create_document(content="seed", uri="test://doc")
         assert doc.id is not None
 
@@ -273,7 +273,7 @@ def exploding_reranker(monkeypatch):
     def boom(self):
         raise AssertionError("reranker built for a query that cannot use it")
 
-    monkeypatch.setattr(HaikuRAG, "reranker", property(boom), raising=True)
+    monkeypatch.setattr(ReferenceRAG, "reranker", property(boom), raising=True)
 
 
 def _png_bytes_query() -> bytes:
@@ -299,8 +299,8 @@ async def test_an_image_query_searches_vectors_only_through_embed_image(
 ):
     """An image query embeds through `embed_image` and runs a vector-only search,
     whatever `search_type` asks for, and builds no reranker."""
-    from haiku.rag.embeddings import EmbedderWrapper
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.embeddings import EmbedderWrapper
+    from reference_rag.store.models.chunk import Chunk
 
     query = make_query()
     image_calls: list = []
@@ -316,7 +316,7 @@ async def test_an_image_query_searches_vectors_only_through_embed_image(
             return [0.5, 0.5, 0.5, 0.5]
 
     monkeypatch.setattr(
-        "haiku.rag.store.engine.get_embedder",
+        "reference_rag.store.engine.get_embedder",
         lambda *a, **kw: StubMultimodal(),
     )
 
@@ -348,7 +348,7 @@ async def test_an_image_query_searches_vectors_only_through_embed_image(
             for i, score in enumerate([0.91, 0.8, 0.7, 0.6])
         ]
 
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         rag.chunk_repository.search = fake_chunk_search  # type: ignore[method-assign]
         results = await rag.search(
             query, limit=3, include_images=False, **search_kwargs
@@ -371,7 +371,7 @@ async def test_an_image_query_searches_vectors_only_through_embed_image(
 async def test_reranker_built_once_across_searches(temp_db_path, monkeypatch):
     """The reranker is constructed once per client and reused across searches,
     rather than rebuilt (reloading model weights) on every query."""
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.store.models.chunk import Chunk
 
     build_count = 0
 
@@ -384,12 +384,12 @@ async def test_reranker_built_once_across_searches(temp_db_path, monkeypatch):
         build_count += 1
         return StubReranker()
 
-    monkeypatch.setattr("haiku.rag.client.client.get_reranker", fake_get_reranker)
+    monkeypatch.setattr("reference_rag.client.client.get_reranker", fake_get_reranker)
 
     async def fake_chunk_search(query, limit, search_type, filter, query_vector):
         return [(Chunk(content="x", metadata={}), 0.5)]
 
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         rag.chunk_repository.search = fake_chunk_search  # type: ignore[method-assign]
         await rag.search("first", include_images=False)
         await rag.search("second", include_images=False)
@@ -405,8 +405,8 @@ async def test_search_attaches_picture_bytes_for_multimodal_reranker(
     """With reranking.multimodal on, picture chunks reach the reranker with
     their picture bytes attached; text chunks and the multimodal-off path are
     untouched."""
-    from haiku.rag.store.models.chunk import Chunk
-    from haiku.rag.store.models.document_item import DocumentItem
+    from reference_rag.store.models.chunk import Chunk
+    from reference_rag.store.models.document_item import DocumentItem
 
     captured = {}
 
@@ -436,7 +436,7 @@ async def test_search_attaches_picture_bytes_for_multimodal_reranker(
     async def fake_chunk_search(query, limit, search_type, filter, query_vector):
         return [(text_chunk, 0.9), (picture_chunk, 0.8), (detached_chunk, 0.7)]
 
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         await rag.document_item_repository.create_items(
             "doc-1",
             [
@@ -470,7 +470,7 @@ async def test_search_with_bytes_query_raises_for_text_only_embedder(
 ):
     """A text-only embedder configured for QA must reject image queries
     with a clear error rather than silently degrading."""
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         with pytest.raises(ValueError, match="multimodal embedder"):
             await rag.search(b"\x89PNG\r\n\x1a\n")
 
@@ -497,7 +497,7 @@ def _picture_only_result(
 def test_dedup_keeps_higher_scoring_picture_chunk(first_score, second_score):
     """Two results referencing the same single picture self_ref collapse
     to the one with the higher score."""
-    from haiku.rag.client.search import _dedup_picture_chunks
+    from reference_rag.client.search import _dedup_picture_chunks
 
     text_chunk = _picture_only_result("#/pictures/0", score=first_score)
     pic_chunk = _picture_only_result("#/pictures/0", score=second_score)
@@ -514,7 +514,7 @@ def test_dedup_keeps_higher_scoring_picture_chunk(first_score, second_score):
 def test_dedup_preserves_wider_chunks_referencing_same_picture():
     """A wider chunk that contains the picture plus surrounding items
     is independent signal — keep it alongside a picture-only chunk."""
-    from haiku.rag.client.search import _dedup_picture_chunks
+    from reference_rag.client.search import _dedup_picture_chunks
 
     pic_only = _picture_only_result("#/pictures/0", score=0.9)
     wider = SearchResult(
@@ -532,7 +532,7 @@ def test_dedup_preserves_wider_chunks_referencing_same_picture():
 
 def test_dedup_does_not_collapse_across_documents():
     """Same self_ref in different documents is different content."""
-    from haiku.rag.client.search import _dedup_picture_chunks
+    from reference_rag.client.search import _dedup_picture_chunks
 
     a = _picture_only_result("#/pictures/0", score=0.5, document_id="doc-1")
     b = _picture_only_result("#/pictures/0", score=0.9, document_id="doc-2")
@@ -546,38 +546,38 @@ def test_dedup_does_not_collapse_across_documents():
 
 async def test_expand_context_passes_through_results_without_document(temp_db_path):
     """A result with no document_id can't be expanded; it is returned as-is."""
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         orphan = SearchResult(content="loose text", score=0.5, chunk_id="c1")
         assert await rag.expand_context([orphan]) == [orphan]
 
 
 async def test_visualize_chunk_returns_empty_for_no_chunks(temp_db_path):
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         assert await rag.visualize_chunk([]) == []
 
 
 async def test_visualize_chunk_returns_empty_without_document_id(temp_db_path):
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.store.models.chunk import Chunk
 
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         assert await rag.visualize_chunk(Chunk(content="x", metadata={})) == []
 
 
 async def test_visualize_chunk_returns_empty_when_document_missing(temp_db_path):
-    from haiku.rag.store.models.chunk import Chunk
+    from reference_rag.store.models.chunk import Chunk
 
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         chunk = Chunk(content="x", document_id="does-not-exist", metadata={})
         assert await rag.visualize_chunk(chunk) == []
 
 
 async def test_visualize_chunk_returns_empty_when_docling_blob_absent(temp_db_path):
     """A markdown-ingested document has no docling structure to resolve boxes in."""
-    from haiku.rag.store.models.chunk import Chunk
-    from haiku.rag.store.models.document import Document
-    from haiku.rag.store.repositories.document import DocumentRepository
+    from reference_rag.store.models.chunk import Chunk
+    from reference_rag.store.models.document import Document
+    from reference_rag.store.repositories.document import DocumentRepository
 
-    async with HaikuRAG(temp_db_path, create=True) as rag:
+    async with ReferenceRAG(temp_db_path, create=True) as rag:
         doc = await DocumentRepository(rag.store).create(
             Document(content="plain body", uri="test://plain")
         )

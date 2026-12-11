@@ -1,6 +1,6 @@
 # Configuration
 
-haiku.rag reads its configuration from a YAML file. Every setting has a default, so a file sets only what differs. An unknown or misspelled key fails validation at load.
+reference-rag reads its configuration from a YAML file. Every setting has a default, so a file sets only what differs. An unknown or misspelled key fails validation at load.
 
 !!! note
     The embedding model in the configuration must match the one a database was built with. See [Operational constraints](storage.md#operational-constraints) for what a mismatch does and how to reconcile it.
@@ -10,21 +10,21 @@ haiku.rag reads its configuration from a YAML file. Every setting has a default,
 Generate a configuration file with defaults:
 
 ```bash
-haiku-rag init-config
+reference-rag init-config
 ```
 
-This writes `haiku.rag.yaml` in the current directory with every setting and its default. `haiku-rag settings` prints the configuration in effect.
+This writes `reference-rag.yaml` in the current directory with every setting and its default. `reference-rag settings` prints the configuration in effect.
 
 ## Configuration file locations
 
-`haiku.rag` searches for configuration files in this order:
+`reference-rag` searches for configuration files in this order:
 
-1. Path specified via `--config` flag: `haiku-rag --config /path/to/config.yaml <command>`, or the `HAIKU_RAG_CONFIG_PATH` environment variable, which library use reads too. A path that does not exist is an error.
-2. `./haiku.rag.yaml` (current directory)
+1. Path specified via `--config` flag: `reference-rag --config /path/to/config.yaml <command>`, or the `REFERENCE_RAG_CONFIG_PATH` environment variable, which library use reads too. A path that does not exist is an error.
+2. `./reference-rag.yaml` (current directory)
 3. Platform-specific user directory:
-    - **Linux**: `~/.local/share/haiku.rag/haiku.rag.yaml`
-    - **macOS**: `~/Library/Application Support/haiku.rag/haiku.rag.yaml`
-    - **Windows**: `C:/Users/<USER>/AppData/Roaming/haiku.rag/haiku.rag.yaml`
+    - **Linux**: `~/.local/share/reference-rag/reference-rag.yaml`
+    - **macOS**: `~/Library/Application Support/reference-rag/reference-rag.yaml`
+    - **Windows**: `C:/Users/<USER>/AppData/Roaming/reference-rag/reference-rag.yaml`
 
 ## Environment variables
 
@@ -33,14 +33,14 @@ Any string value can reference an environment variable, so secrets stay out of t
 ```yaml
 ingester:
   queue:
-    dburi: postgresql+asyncpg://haiku:${POSTGRES_PASSWORD}@db:5432/haiku_rag
+    dburi: postgresql+asyncpg://reference_rag:${POSTGRES_PASSWORD}@db:5432/reference_rag
     namespace: ${SOURCE}
 ```
 
 - `${VAR}` is replaced with the value of `VAR`. If `VAR` is unset or empty, loading fails with an error naming the variable.
 - `${VAR:-default}` uses `default` when `VAR` is unset or empty.
 - `$$` produces a literal `$`.
-- `${HAIKU_RAG_CONFIG_DIR}` is the absolute directory of the config file, so `${HAIKU_RAG_CONFIG_DIR}/papers.lancedb` places a database next to it. The environment cannot override it.
+- `${REFERENCE_RAG_CONFIG_DIR}` is the absolute directory of the config file, so `${REFERENCE_RAG_CONFIG_DIR}/papers.lancedb` places a database next to it. The environment cannot override it.
 
 Substitution happens after the YAML is parsed, so a value containing `:`, `@`, or `#` fills the string verbatim and never changes the document structure.
 
@@ -49,7 +49,7 @@ Substitution happens after the YAML is parsed, so a value containing `:`, `@`, o
 `databases_include` names a directory of files that each add databases, so a provisioner can own one file per database and leave the main file alone:
 
 ```yaml
-# haiku.rag.yaml
+# reference-rag.yaml
 databases_include: databases.d
 ```
 
@@ -57,7 +57,7 @@ databases_include: databases.d
 # databases.d/notes.yaml
 lancedb:
   databases:
-    notes: ${HAIKU_RAG_CONFIG_DIR}/notes.lancedb
+    notes: ${REFERENCE_RAG_CONFIG_DIR}/notes.lancedb
 ingester:
   databases:
     notes:
@@ -70,7 +70,7 @@ ingester:
 - Every `*.yaml` file in it loads in name order. Dotfiles and other extensions are skipped.
 - A fragment may set only `lancedb.databases` and `ingester.databases`. Any other key fails loading with an error naming the file.
 - A database name defined twice, in two fragments or in a fragment and the main file, fails loading with an error naming both files.
-- Environment variables and `${file:path}` expand in a fragment as in the main file, and `${HAIKU_RAG_CONFIG_DIR}` is the main file's directory.
+- Environment variables and `${file:path}` expand in a fragment as in the main file, and `${REFERENCE_RAG_CONFIG_DIR}` is the main file's directory.
 - The ingester's [reload](../ingester/running.md#reloading-databases) reads the directory again, so adding or deleting a fragment adds or removes its database.
 
 Only configuration loaded from a file reads fragments. A host that builds `AppConfig` itself places no fragment databases.
@@ -82,7 +82,7 @@ Use `${file:path}` in any string value to read a mounted secret:
 ```yaml
 ingester:
   queue:
-    dburi: postgresql+asyncpg://haiku:${file:/run/secrets/db_password}@db:5432/haiku_rag
+    dburi: postgresql+asyncpg://reference_rag:${file:/run/secrets/db_password}@db:5432/reference_rag
   api:
     auth_token: ${file:/run/secrets/ingester_token}
 ```
@@ -103,7 +103,7 @@ A minimal configuration file with defaults. These `qa.model` values are the defa
 
 
 ```yaml
-# haiku.rag.yaml
+# reference-rag.yaml
 environment: production
 
 embeddings:
@@ -121,12 +121,12 @@ qa:
 
 ## Programmatic configuration
 
-When using haiku.rag as a Python library, you can pass configuration directly to the `HaikuRAG` client:
+When using reference_rag as a Python library, you can pass configuration directly to the `ReferenceRAG` client:
 
 ```python
-from haiku.rag.config import AppConfig
-from haiku.rag.config.models import EmbeddingModelConfig, ModelConfig, QAConfig, EmbeddingsConfig
-from haiku.rag.client import HaikuRAG
+from reference_rag.config import AppConfig
+from reference_rag.config.models import EmbeddingModelConfig, ModelConfig, QAConfig, EmbeddingsConfig
+from reference_rag.client import ReferenceRAG
 
 # Create custom configuration
 custom_config = AppConfig(
@@ -148,7 +148,7 @@ custom_config = AppConfig(
 )
 
 # Pass configuration to the client
-async with HaikuRAG(config=custom_config) as client:
+async with ReferenceRAG(config=custom_config) as client:
     ...
 ```
 

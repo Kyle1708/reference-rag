@@ -1,4 +1,4 @@
-from haiku.rag.ingester.workers.retry import RetryPolicy, compute_backoff
+from reference_rag.ingester.workers.retry import RetryPolicy, compute_backoff
 
 
 def test_backoff_past_the_float_range_is_the_cap():

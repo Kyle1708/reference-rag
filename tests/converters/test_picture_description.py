@@ -3,9 +3,9 @@
 import logging
 from typing import Any
 
-from haiku.rag.config import AppConfig
-from haiku.rag.providers import picture_description
-from haiku.rag.providers.picture_description import describe_pictures
+from reference_rag.config import AppConfig
+from reference_rag.providers import picture_description
+from reference_rag.providers.picture_description import describe_pictures
 from tests.conftest import capture_logs
 
 
@@ -35,12 +35,12 @@ def _patch_agent(monkeypatch, outputs: list[Any]) -> _StubAgent:
     returns a single shared StubAgent."""
     stub = _StubAgent(outputs)
     monkeypatch.setattr(
-        "haiku.rag.providers.picture_description.Agent",
+        "reference_rag.providers.picture_description.Agent",
         lambda **kwargs: stub,
     )
     # Skip real model construction — we don't use the returned model anyway.
     monkeypatch.setattr(
-        "haiku.rag.providers.picture_description.get_model",
+        "reference_rag.providers.picture_description.get_model",
         lambda model_config, app_config: object(),
     )
     return stub

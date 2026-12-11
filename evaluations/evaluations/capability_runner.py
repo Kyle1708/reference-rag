@@ -17,10 +17,10 @@ from pydantic_ai.messages import (
 from pydantic_ai.models import Model
 
 from evaluations.config import Turn
-from haiku.rag.capabilities.compaction import create_capability as create_compaction
-from haiku.rag.capabilities.ledger import citation_status
-from haiku.rag.capabilities.rag import SEARCH_TOOL, RAGCapability, RAGState
-from haiku.rag.config.models import AppConfig
+from reference_rag.capabilities.compaction import create_capability as create_compaction
+from reference_rag.capabilities.ledger import citation_status
+from reference_rag.capabilities.rag import SEARCH_TOOL, RAGCapability, RAGState
+from reference_rag.config.models import AppConfig
 
 CapabilityFactory = Callable[..., RAGCapability]
 

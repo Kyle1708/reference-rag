@@ -3,10 +3,10 @@
 import pytest
 from pydantic import ValidationError
 
-from haiku.rag.client import HaikuRAG
-from haiku.rag.client.scope import DatabaseScope
-from haiku.rag.config.models import AppConfig, DatabaseEntry, LanceDBConfig
-from haiku.rag.store.exceptions import (
+from reference_rag.client import ReferenceRAG
+from reference_rag.client.scope import DatabaseScope
+from reference_rag.config.models import AppConfig, DatabaseEntry, LanceDBConfig
+from reference_rag.store.exceptions import (
     AmbiguousDatabaseError,
     SourceUnavailableError,
     UnknownDatabaseError,
@@ -76,7 +76,7 @@ class TestNamingADatabaseDirectly:
         config = _config(tmp_path, names)
 
         with pytest.raises(AmbiguousDatabaseError, match="alpha") as raised:
-            async with HaikuRAG(temp_db_path, config=config, create=True):
+            async with ReferenceRAG(temp_db_path, config=config, create=True):
                 pass
         assert str(temp_db_path) in str(raised.value)
         assert not temp_db_path.exists()
@@ -88,7 +88,7 @@ class TestNamingADatabaseDirectly:
         config = _config(tmp_path, ["alpha"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert not rag.covers_multiple
             assert rag.source == "alpha"
             results = await rag.search("cats", search_type="fts", limit=10)
@@ -107,7 +107,7 @@ class TestOneConfiguredLocation:
         located = tmp_path / "notes.lancedb"
         config = self._config(located)
 
-        async with HaikuRAG(config=config, create=True) as rag:
+        async with ReferenceRAG(config=config, create=True) as rag:
             assert rag.store.db_path == located
             assert rag.source == "notes"
         assert located.exists()
@@ -118,7 +118,7 @@ class TestOneConfiguredLocation:
         config = self._config(tmp_path / "typo.lancedb")
 
         with pytest.raises(SourceUnavailableError, match="notes") as caught:
-            async with HaikuRAG(config=config):
+            async with ReferenceRAG(config=config):
                 pass
         assert "typo.lancedb" not in str(caught.value)
         assert not (tmp_path / "typo.lancedb").exists()
@@ -131,7 +131,7 @@ class TestSessionsOwnTheRef:
     async def test_a_session_opens_the_location_with_the_undivided_config(
         self, tmp_path
     ):
-        from haiku.rag.client.session import SingleDatabaseSession
+        from reference_rag.client.session import SingleDatabaseSession
 
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
@@ -151,7 +151,7 @@ class TestSessionsOwnTheRef:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        async with HaikuRAG(config=config, sources=["alpha"]) as rag:
+        async with ReferenceRAG(config=config, sources=["alpha"]) as rag:
             assert rag._config is config
             assert set(rag._config.lancedb.databases) == {"alpha", "beta"}
             assert rag.store.location == tmp_path / "alpha.lancedb"
@@ -162,7 +162,7 @@ class TestSelection:
         config = _config(tmp_path, ["alpha", "beta"])
 
         with pytest.raises(UnknownDatabaseError, match="nope"):
-            async with HaikuRAG(config=config, sources=["nope"]):
+            async with ReferenceRAG(config=config, sources=["nope"]):
                 pass
 
     async def test_no_matches_anywhere_returns_nothing(self, tmp_path):
@@ -170,7 +170,7 @@ class TestSelection:
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        async with HaikuRAG(config=config) as rag:
+        async with ReferenceRAG(config=config) as rag:
             assert await rag.search("aardvarks", search_type="fts") == []
 
 
@@ -183,7 +183,7 @@ class TestPlacingADatabase:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config, read_only=True) as rag:
+        async with ReferenceRAG(config=config, read_only=True) as rag:
             assert rag.covers_multiple
             assert rag.source_names == ("alpha", "beta")
             assert rag.source is None
@@ -194,7 +194,7 @@ class TestPlacingADatabase:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
 
-        rag = HaikuRAG(config=config, read_only=True, sources=["alpha"])
+        rag = ReferenceRAG(config=config, read_only=True, sources=["alpha"])
         async with rag:
             assert not rag.covers_multiple
             assert rag.source == "alpha"
@@ -208,35 +208,35 @@ class TestPlacingADatabase:
         assert {r.source for r in results} == {"alpha"}
 
     async def test_a_database_at_a_path_is_named_by_its_stem(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             assert rag.source_names == (temp_db_path.stem,)
             assert rag.source == temp_db_path.stem
 
     async def test_the_default_database_is_selectable_by_name(self, tmp_path):
-        """Nothing configured is the one entry `haiku.rag`, an ordinary
+        """Nothing configured is the one entry `reference-rag`, an ordinary
         configured database that `sources` can name."""
-        from haiku.rag.config.models import StorageConfig
+        from reference_rag.config.models import StorageConfig
 
         config = AppConfig(storage=StorageConfig(data_dir=tmp_path))
 
-        async with HaikuRAG(config=config, sources=["haiku.rag"], create=True) as rag:
-            assert rag.source == "haiku.rag"
-            assert rag.store.db_path == tmp_path / "haiku.rag.lancedb"
+        async with ReferenceRAG(config=config, sources=["reference-rag"], create=True) as rag:
+            assert rag.source == "reference-rag"
+            assert rag.store.db_path == tmp_path / "reference-rag.lancedb"
 
     def test_coverage_is_known_before_the_client_opens(self, tmp_path):
         """Coverage is a fact of the resolved scope, readable before entering,
         and `source_names` and `covers_multiple` agree on it."""
         config = _config(tmp_path, ["alpha", "beta"])
 
-        covering = HaikuRAG(config=config)
+        covering = ReferenceRAG(config=config)
         assert covering.source_names == ("alpha", "beta")
         assert covering.covers_multiple
 
-        narrowed = HaikuRAG(config=config, sources=["beta"])
+        narrowed = ReferenceRAG(config=config, sources=["beta"])
         assert narrowed.source_names == ("beta",)
         assert not narrowed.covers_multiple
 
-        at_path = HaikuRAG(tmp_path / "other.lancedb")
+        at_path = ReferenceRAG(tmp_path / "other.lancedb")
         assert at_path.source_names == ("other",)
         assert not at_path.covers_multiple
 
@@ -245,7 +245,7 @@ class TestPlacingADatabase:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config, read_only=True) as rag:
+        async with ReferenceRAG(config=config, read_only=True) as rag:
             reader = await rag.reader_for("beta")
 
             assert reader is not None
@@ -254,7 +254,7 @@ class TestPlacingADatabase:
             assert await rag.reader_for("beta") is reader
 
     async def test_a_client_reading_one_database_is_its_own_reader(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             assert await rag.reader_for(None) is rag
 
     def test_one_type_answers_for_a_name_nothing_covers(self, tmp_path):
@@ -281,7 +281,7 @@ class TestPlacingADatabase:
 
         for sources in ([], ["alpha"], ["nope"]):
             with pytest.raises(AmbiguousDatabaseError, match="pass one of them"):
-                HaikuRAG(tmp_path / "alpha.lancedb", config=config, sources=sources)
+                ReferenceRAG(tmp_path / "alpha.lancedb", config=config, sources=sources)
 
     async def test_one_database_refuses_a_name_it_does_not_cover(self, tmp_path):
         """A citation naming another database must not get this database's
@@ -290,13 +290,13 @@ class TestPlacingADatabase:
         await _seed(config, "alpha", ["alpha one"])
         await _seed(config, "beta", ["beta one"])
 
-        async with HaikuRAG(config=config, sources=["alpha"]) as alpha:
+        async with ReferenceRAG(config=config, sources=["alpha"]) as alpha:
             assert await alpha.reader_for("alpha") is alpha
             with pytest.raises(UnknownDatabaseError, match="beta"):
                 await alpha.reader_for("beta")
 
     async def test_a_database_at_a_path_answers_to_its_stem_alone(self, temp_db_path):
-        async with HaikuRAG(temp_db_path, create=True) as rag:
+        async with ReferenceRAG(temp_db_path, create=True) as rag:
             assert await rag.reader_for(temp_db_path.stem) is rag
             with pytest.raises(UnknownDatabaseError, match=temp_db_path.stem):
                 await rag.reader_for("anything")
@@ -306,7 +306,7 @@ class TestPlacingADatabase:
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha one"])
 
-        async with HaikuRAG(config=config, read_only=True) as rag:
+        async with ReferenceRAG(config=config, read_only=True) as rag:
             assert await rag.reader_for(None) is None
 
 
@@ -316,14 +316,14 @@ class TestNamingOneOfTheSetOnTheCommandLine:
     quietly answers from the wrong database."""
 
     async def test_a_named_database_is_the_one_read(self, tmp_path, capsys):
-        from haiku.rag.app import HaikuRAGApp
+        from reference_rag.app import ReferenceRAGApp
 
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
         scope = DatabaseScope.resolve(config).select(["beta"])
-        app = HaikuRAGApp(scope=scope, config=config, read_only=True)
+        app = ReferenceRAGApp(scope=scope, config=config, read_only=True)
         await app.list_documents()
 
         # Rich wraps long lines, so match the unwrapped part of the URI.
@@ -332,13 +332,13 @@ class TestNamingOneOfTheSetOnTheCommandLine:
         assert "test://alpha/" not in printed
 
     async def test_naming_none_of_them_covers_the_set(self, tmp_path, capsys):
-        from haiku.rag.app import HaikuRAGApp
+        from reference_rag.app import ReferenceRAGApp
 
         config = _config(tmp_path, ["alpha", "beta"])
         await _seed(config, "alpha", ["alpha document about cats"])
         await _seed(config, "beta", ["beta document about cats"])
 
-        app = HaikuRAGApp(
+        app = ReferenceRAGApp(
             scope=DatabaseScope.resolve(config), config=config, read_only=True
         )
         await app.list_documents()

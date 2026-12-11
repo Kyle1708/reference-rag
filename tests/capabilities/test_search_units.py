@@ -13,10 +13,10 @@ from pydantic_ai.messages import (
 from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.run import AgentRunResult
 
-from haiku.rag.capabilities.ledger import CapabilityEvidenceRecord
-from haiku.rag.capabilities.rag import RAGState
-from haiku.rag.capabilities.rag import create_capability as create_rag
-from haiku.rag.config.models import AppConfig
+from reference_rag.capabilities.ledger import CapabilityEvidenceRecord
+from reference_rag.capabilities.rag import RAGState
+from reference_rag.capabilities.rag import create_capability as create_rag
+from reference_rag.config.models import AppConfig
 from tests.capabilities.helpers import Deps, make_result, png, stub_client
 
 

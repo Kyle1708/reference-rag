@@ -4,15 +4,15 @@ from unittest.mock import AsyncMock, patch
 import httpx
 import pytest
 
-from haiku.rag.client.downloads import download_models
-from haiku.rag.config import get_config
-from haiku.rag.config.models import ModelConfig
+from reference_rag.client.downloads import download_models
+from reference_rag.config import get_config
+from reference_rag.config.models import ModelConfig
 
 
 @pytest.fixture
 def mock_to_thread():
     """Patch asyncio.to_thread to skip docling/tokenizer downloads."""
-    with patch("haiku.rag.client.downloads.asyncio.to_thread", new_callable=AsyncMock):
+    with patch("reference_rag.client.downloads.asyncio.to_thread", new_callable=AsyncMock):
         yield
 
 
@@ -33,7 +33,7 @@ async def test_download_models_ollama_connect_error(mock_to_thread):
         yield  # unreachable, but needed for generator syntax
 
     with patch(
-        "haiku.rag.client.downloads.httpx.AsyncClient",
+        "reference_rag.client.downloads.httpx.AsyncClient",
         return_value=_mock_httpx_client(failing_stream),
     ):
         with pytest.raises(
@@ -71,7 +71,7 @@ async def test_download_models_ollama_pulls_models(mock_to_thread):
         yield mock_resp
 
     with patch(
-        "haiku.rag.client.downloads.httpx.AsyncClient",
+        "reference_rag.client.downloads.httpx.AsyncClient",
         return_value=_mock_httpx_client(mock_stream),
     ):
         events = []
@@ -107,7 +107,7 @@ async def test_download_models_ollama_pulls_models(mock_to_thread):
 
 async def test_download_models_no_ollama_models(mock_to_thread):
     """When no Ollama models are configured, no Ollama pull events are yielded."""
-    from haiku.rag.config import AppConfig
+    from reference_rag.config import AppConfig
 
     config = AppConfig()
     config.embeddings.model.provider = "openai"
@@ -164,7 +164,7 @@ async def test_ollama_models_from_every_config_slot_are_pulled(
     mock_to_thread, configure, expected_model
 ):
     """Each config slot that can name an ollama model contributes to the pull set."""
-    from haiku.rag.config import AppConfig
+    from reference_rag.config import AppConfig
 
     config = AppConfig()
     configure(config)
@@ -180,7 +180,7 @@ async def test_ollama_models_from_every_config_slot_are_pulled(
         yield mock_resp
 
     with patch(
-        "haiku.rag.client.downloads.httpx.AsyncClient",
+        "reference_rag.client.downloads.httpx.AsyncClient",
         return_value=_mock_httpx_client(mock_stream),
     ):
         pulled = {

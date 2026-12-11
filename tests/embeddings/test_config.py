@@ -1,13 +1,13 @@
 import pytest
 
-from haiku.rag.config import (
+from reference_rag.config import (
     AppConfig,
     EmbeddingModelConfig,
     EmbeddingsConfig,
     OllamaConfig,
     ProvidersConfig,
 )
-from haiku.rag.embeddings import get_embedder
+from reference_rag.embeddings import get_embedder
 
 
 def test_unsupported_provider_raises():
@@ -48,7 +48,7 @@ def test_embedder_base_url_ends_in_one_v1(provider, suffix):
 
 
 def test_vector_dim_property_reports_configured_dimension():
-    from haiku.rag.embeddings import EmbedderWrapper
+    from reference_rag.embeddings import EmbedderWrapper
 
     assert EmbedderWrapper(embedder=None, vector_dim=512).vector_dim == 512
 
@@ -84,7 +84,7 @@ def test_sdk_providers_are_wired_without_a_request(
 def test_cohere_floats_rejects_missing_embeddings():
     from types import SimpleNamespace
 
-    from haiku.rag.embeddings.cohere import _floats
+    from reference_rag.embeddings.cohere import _floats
 
     result = SimpleNamespace(embeddings=SimpleNamespace(float_=None))
 
@@ -93,7 +93,7 @@ def test_cohere_floats_rejects_missing_embeddings():
 
 
 def test_voyageai_to_pil_rejects_unsupported_type():
-    from haiku.rag.embeddings.voyageai import _to_pil
+    from reference_rag.embeddings.voyageai import _to_pil
 
     with pytest.raises(TypeError, match="Unsupported image type"):
         _to_pil("not an image")  # ty: ignore[invalid-argument-type]

@@ -1,9 +1,9 @@
 from lancedb.index import BTree
 
-from haiku.rag.store.engine import Store
-from haiku.rag.store.models import Document
-from haiku.rag.store.repositories.document import DocumentRepository
-from haiku.rag.store.upgrades.v0_75_0 import _apply_index_hot_lookup_keys
+from reference_rag.store.engine import Store
+from reference_rag.store.models import Document
+from reference_rag.store.repositories.document import DocumentRepository
+from reference_rag.store.upgrades.v0_75_0 import _apply_index_hot_lookup_keys
 
 # The indexes a pre-0.75.0 database lacked.
 LEGACY_DROPPED = {
